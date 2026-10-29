@@ -4,13 +4,13 @@ Self-hosted AI CCTV for my home: detect people and vehicles, recognise family an
 
 ## How to work with me (most important)
 
-- **Teach while building.** Before writing code for a new component, explain the concept, the alternatives, and why we pick this one, in a few short paragraphs.
-- **I write the core logic.** For core CV/ML logic (tracking, matching, fusion, rules, training loops), give me a skeleton with TODOs and hints, then review what I write. Write boilerplate (configs, CLI, logging, tests scaffolding) yourself.
-- **Small steps.** One component at a time; run it and show the result before moving on.
-- **After each step**, ask me 2 to 3 interview-style questions about it and point out its failure cases.
-- **Record everything.** After a benchmark or experiment, append results to `docs/metrics.md` and the choice + reason to `docs/decisions.md`.
+- **You write ALL the code**, including core CV/ML logic. I study it after each phase, so keep it readable: short comments on the WHY, clear names, no clever tricks.
+- **No teaching stops before each component.** At the end of each phase, write `docs/concepts/<phase>.md` in plain words (what it does, alternatives, why this choice, failure cases) plus 10 interview Q&As with answers.
+- **Small verified steps.** Run each thing and check it works before moving on.
+- **Real numbers only.** Every number in `docs/metrics.md` must come from a real run: state the machine, command and date. Never invent numbers.
+- **Record choices** in `docs/decisions.md` (choice, alternatives, why).
 - Never install packages with `sudo pip` or apt's `python3-torch`; use `uv add`.
-- After each step works, commit with a clear message and `git push`. Show me the message first.
+- Commit and `git push` after each logical step with a clear message. No need to wait for approval; list the commit messages in the end-of-batch report.
 
 ## Machines
 
@@ -43,17 +43,19 @@ Self-hosted AI CCTV for my home: detect people and vehicles, recognise family an
 ## Repo layout
 
 ```
-configs/            cameras.yaml, zones.yaml, rules.yaml
-homeguard/ingest/   threaded RTSP readers, reconnect
-homeguard/vision/   detect.py, track.py, face.py, reid.py, pose.py, identity.py
-homeguard/events/   rule engine, tamper and offline checks
-homeguard/storage/  DB models, clip saver, retention
-homeguard/bot/      Telegram alerts + guest flow
-homeguard/api/      FastAPI dashboard
-training/           dataset prep, fine-tune, evaluation
-tests/              unit tests + tests/videos for replay tests
-docs/               decisions.md, metrics.md, concepts/
-docker/             Dockerfiles, compose.yaml
+configs/                cameras.yaml, detector.yaml, zones.yaml, rules.yaml
+src/homeguard/          config.py, logging_setup.py, main.py
+src/homeguard/ingest/   threaded RTSP readers, reconnect
+src/homeguard/vision/   detect.py, track.py, face.py, reid.py, pose.py, identity.py
+src/homeguard/events/   rule engine, tamper and offline checks
+src/homeguard/storage/  DB models, clip saver, retention
+src/homeguard/bot/      Telegram alerts + guest flow
+src/homeguard/api/      FastAPI dashboard
+scripts/                runnable demos, benchmarks, soak tests
+training/               dataset prep, fine-tune, evaluation
+tests/                  unit tests + tests/videos for replay tests
+docs/                   decisions.md, metrics.md, concepts/
+docker/                 Dockerfiles, compose.yaml
 ```
 
 ## Phases (current phase is noted at the bottom)
@@ -82,4 +84,7 @@ nvidia-smi                           # GPU and VRAM check
 
 ## Current status
 
-Phase 0: not started.
+- Phase 0 done: uv + Python 3.12, torch 2.15.0+cu132 sees the RTX 2000 Ada 16 GB, YOLO26n runs, repo pushed.
+- Phase 1 in progress: phone stream works.
+
+Data, weights and recordings live outside the repo in `~/hg-data/`.
