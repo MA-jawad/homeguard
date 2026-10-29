@@ -1,0 +1,24 @@
+# Camera sources. Credentials never go here: write ${CAMERA_USER} / ${CAMERA_PASSWORD}
+# and put the real values in .env (git-ignored). They are filled in when the config loads.
+
+defaults:
+  expected_fps: 30          # what the camera is set to send; used to sanity-check live fps
+  stale_after_s: 2.0        # a frame older than this means the feed is frozen or dead
+  open_timeout_s: 5.0       # give up on a connection attempt after this long
+  read_timeout_s: 5.0       # a blocked read() longer than this counts as a failure
+  reconnect:
+    initial_delay_s: 0.5    # first retry is quick: most drops are short Wi-Fi blips
+    max_delay_s: 30.0       # cap so a camera that comes back is found within 30 s
+    multiplier: 2.0         # delay doubles after each failed attempt
+    jitter: 0.2             # +/- 20% random spread so many cameras don't retry in lockstep
+
+cameras:
+  - id: phone
+    name: Phone (IP Webcam app)
+    url: rtsp://172.16.88.114:8080/h264_ulaw.sdp
+    expected_fps: 30
+
+  # Example of a real camera later (values come from .env):
+  # - id: door
+  #   name: Front door
+  #   url: rtsp://${CAMERA_USER}:${CAMERA_PASSWORD}@192.168.1.50:554/stream1
