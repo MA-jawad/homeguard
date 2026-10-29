@@ -1,0 +1,28 @@
+# Python-generated files
+__pycache__/
+*.py[oc]
+build/
+dist/
+wheels/
+*.egg-info
+
+# Virtual environments
+.venv/
+
+# Model weights and exports (built per machine)
+*.pt
+*.onnx
+*.engine
+
+# Experiment outputs
+runs/
+mlruns/
+
+# Data and footage (privacy: never commit)
+datasets/
+recordings/
+*.mp4
+bus.jpg
+
+# Secrets
+.env
