@@ -10,6 +10,7 @@ Self-hosted AI CCTV for my home: detect people and vehicles, recognise family an
 - **After each step**, ask me 2 to 3 interview-style questions about it and point out its failure cases.
 - **Record everything.** After a benchmark or experiment, append results to `docs/metrics.md` and the choice + reason to `docs/decisions.md`.
 - Never install packages with `sudo pip` or apt's `python3-torch`; use `uv add`.
+- After each step works, commit with a clear message and `git push`. Show me the message first.
 
 ## Machines
 
