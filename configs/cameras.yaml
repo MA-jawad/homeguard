@@ -18,6 +18,12 @@ cameras:
     url: rtsp://172.16.89.91:8080/h264_ulaw.sdp
     expected_fps: 30
 
+  # Fake camera: scripts/fake_camera.py loops ~/hg-data/videos/coco_loop.mp4 through MediaMTX.
+  - id: replay
+    name: Replay (COCO loop via MediaMTX)
+    url: rtsp://127.0.0.1:8554/cam1
+    expected_fps: 30
+
   # Example of a real camera later (values come from .env):
   # - id: door
   #   name: Front door
