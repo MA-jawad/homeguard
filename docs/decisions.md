@@ -61,3 +61,10 @@ One entry per choice: what we picked, the alternatives, and why.
 - **Alternatives:** loop over all models in one process and call `torch.cuda.empty_cache()` between them.
 - **Why:** PyTorch's caching allocator, cuDNN workspaces and the CUDA context stay alive inside a process, so "peak VRAM" of the second model would include the first one's leftovers. A new process starts from zero, the same as the real service does.
 - **Trade-offs / revisit if:** each run pays a few seconds of startup. That is fine for 6 runs.
+
+### 2026-10-30: Detector = YOLO26m, FP16, imgsz 640
+
+- **Choice:** `yolo26m.pt` with FP16 on GPU, imgsz 640, conf 0.35, classes person/bicycle/car/motorcycle (`configs/detector.yaml`).
+- **Alternatives:** yolo26n and yolo26s (FP32 or FP16); yolo26m FP32. Larger models (l/x) were not benchmarked.
+- **Why:** measured on the lab PC (docs/metrics.md, 2026-10-30). On the 4-class COCO val, m FP16 has mAP50-95 0.527, against 0.486 for s and 0.402 for n. Bicycle (+0.04 over s) and car (+0.05) matter for the "bike moved" and vehicle rules. It costs 5.4 ms p50 per frame against 4.9 ms for s, because n and s are overhead-bound at batch 1. It runs at 182.7 FPS and uses 266 MB of process VRAM, far below the 5 GB runtime budget. Live on the fake camera, it processed every frame of a 30 fps stream. FP16 gave the same mAP as FP32 (0.527 for both), with 34% less inference time and 74 MB less VRAM.
+- **Trade-offs / revisit if:** the laptop RTX 4060 hasn't been measured yet. With 4+ cameras plus face/ReID/pose on the same GPU, per-frame time could matter more, so fall back to yolo26s FP16 (−0.041 mAP) if the full pipeline can't keep up. In phase 9, TensorRT FP16 should cut the overhead that currently makes n and s equally fast. COCO mAP is not CCTV night accuracy; phase 8 fine-tuning re-evaluates this.

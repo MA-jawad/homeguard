@@ -42,6 +42,47 @@ Lag = (PC time - stream PTS) minus the minimum of that value within the run, i.e
 
 ## Detection (Phase 2)
 
+**Data sources.** Speed numbers (FPS, per-stage latency, VRAM) use the **synthetic video** `~/hg-data/videos/coco_loop.mp4`: 60 public COCO val2017 images that contain our classes, letterboxed to 1280x720, each held 1 s, 30 fps, built by `scripts/make_coco_video.py`. Every 5th frame was used, so 50 warm-up + 300 timed frames cover the 60 images. **Accuracy comes from the COCO val2017 mAP**: Ultralytics val on all 5000 images (2090 without any of our classes), 13 376 boxes of person / bicycle / car / motorcycle, imgsz 640, conf 0.001. The synthetic video is not used for accuracy. No home footage was used.
+
+Setup: batch 1 (like the live pipeline), imgsz 640, conf 0.35, classes filtered to the 4. "total" is wall time around the whole `Detector.detect_timed()` call. pre / infer / post are Ultralytics' own GPU-synchronised stage timers. Process VRAM = what `nvidia-smi` charges to the benchmark process (CUDA context + PyTorch pool), read after the timed loop and before mAP val. Each row ran in its own fresh process.
+
+| Machine | Model | Prec. | FPS | total p50 / p95 ms | pre p50 ms | infer p50 / p95 ms | post p50 ms | Process VRAM MB | torch peak alloc MB | mAP50-95 | mAP50 |
+|---|---|---|---|---|---|---|---|---|---|---|---|
+| lab PC, RTX 2000 Ada 16 GB | yolo26n | FP32 | 203.5 | 4.8 / 5.6 | 0.6 | 3.3 / 3.5 | 0.6 | 202 | 50 | 0.403 | 0.632 |
+| lab PC, RTX 2000 Ada 16 GB | yolo26n | FP16 | 205.1 | 4.8 / 5.2 | 0.6 | 3.3 / 3.5 | 0.6 | 206 | 41 | 0.402 | 0.630 |
+| lab PC, RTX 2000 Ada 16 GB | yolo26s | FP32 | 201.7 | 4.9 / 5.7 | 0.6 | 3.3 / 3.9 | 0.6 | 246 | 84 | 0.486 | 0.717 |
+| lab PC, RTX 2000 Ada 16 GB | yolo26s | FP16 | 201.2 | 4.9 / 5.3 | 0.6 | 3.4 / 3.6 | 0.6 | 216 | 58 | 0.486 | 0.718 |
+| lab PC, RTX 2000 Ada 16 GB | yolo26m | FP32 | 130.6 | 7.6 / 7.8 | 0.6 | 6.1 / 6.2 | 0.6 | 340 | 134 | 0.527 | 0.763 |
+| lab PC, RTX 2000 Ada 16 GB | **yolo26m** | **FP16** | 182.7 | 5.4 / 5.6 | 0.6 | 4.0 / 4.0 | 0.6 | 266 | 83 | 0.527 | 0.763 |
+| laptop RTX 4060 8 GB | | | | | | | | | | | |
+
+Per-class mAP50-95 (COCO val2017):
+
+| Machine | Model | Prec. | person | bicycle | car | motorcycle |
+|---|---|---|---|---|---|---|
+| lab PC, RTX 2000 Ada 16 GB | yolo26n | FP32 | 0.517 | 0.291 | 0.371 | 0.431 |
+| lab PC, RTX 2000 Ada 16 GB | yolo26n | FP16 | 0.517 | 0.290 | 0.370 | 0.431 |
+| lab PC, RTX 2000 Ada 16 GB | yolo26s | FP32 | 0.596 | 0.370 | 0.469 | 0.509 |
+| lab PC, RTX 2000 Ada 16 GB | yolo26s | FP16 | 0.596 | 0.369 | 0.469 | 0.510 |
+| lab PC, RTX 2000 Ada 16 GB | yolo26m | FP32 | 0.631 | 0.410 | 0.521 | 0.546 |
+| lab PC, RTX 2000 Ada 16 GB | yolo26m | FP16 | 0.630 | 0.410 | 0.520 | 0.548 |
+| laptop RTX 4060 8 GB | | | | | | |
+
+- Command: `uv run python scripts/benchmark_detect.py`, 2026-10-30, 18:02:45 to 18:06:16. Raw results: `~/hg-data/logs/benchmark_detect_20261030_180245.json`.
+- **VRAM budget check:** the largest detector process used 340 MB (yolo26m FP32), and the chosen yolo26m FP16 used 266 MB. Both are far under the 5 GB runtime budget, leaving room for face, ReID and pose models (phases 4–8). This covers the detector alone; the full pipeline must be re-checked in phase 9.
+- Reading: n and s run at the same speed (about 3.3 ms inference). At batch 1 on this GPU, both are limited by fixed per-call overhead (kernel launches, Python), not by compute, so FP16 doesn't help them either. Only m is big enough for FP16 to pay off (6.1 → 4.0 ms). FP16 changed mAP by at most 0.002.
+
+### Live pipeline (CameraReader → Detector) on the fake RTSP camera
+
+| Machine | Model | Source | Duration | Processed fps | detect p50 / p95 ms | Frame age when the result is ready p50 / p95 ms | Reconnects |
+|---|---|---|---|---|---|---|---|
+| lab PC, RTX 2000 Ada 16 GB | yolo26n FP16 | replay, coco_loop.mp4 1280x720 30 fps | 30 s | 30.0 | 7.5 / 8.8 | 8.0 / 9.5 | 0 |
+| lab PC, RTX 2000 Ada 16 GB | yolo26m FP16 | replay, coco_loop.mp4 1280x720 30 fps | 60 s | 30.0 | 7.7 / 9.3 | 8.2 / 9.7 | 0 |
+| laptop RTX 4060 8 GB | | | | | | | |
+
+- Commands: `uv run python scripts/run_detect_live.py --camera replay --model yolo26n.pt --headless --seconds 30` (2026-10-30, about 18:02) and `uv run python scripts/run_detect_live.py --camera replay --headless --seconds 60` (2026-10-30, 18:07), with `scripts/fake_camera.py` running.
+- Reading: the detector keeps up with every frame of a 30 fps camera. Detect time here is about 2–3 ms higher than in the offline benchmark, because the reader thread decodes H.264 at the same time and competes for CPU and the GIL.
+
 ## Tracking (Phase 3)
 
 ## Face recognition (Phase 4)
