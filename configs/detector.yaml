@@ -1,0 +1,17 @@
+# Object detector settings (Phase 2). Weights are looked up in weights_dir, which defaults to
+# ~/hg-data/weights (outside the repo). A missing official file (yolo26n/s/m.pt) is downloaded there.
+
+model: yolo26s.pt         # chosen from scripts/benchmark_detect.py results, see docs/decisions.md
+weights_dir: null         # null = <HG_DATA_DIR or ~/hg-data>/weights
+device: cuda:0            # "cpu" also works, just slowly
+half: true                # FP16 on GPU: about half the memory and faster, same mAP in our benchmark
+imgsz: 640                # model input size; frames are letterboxed to this, boxes come back in frame pixels
+conf: 0.35                # drop boxes below this score; a CCTV alert wants few false alarms
+max_det: 100
+
+# Only these COCO classes are kept (the model knows 80). Ids are the model's own class ids.
+classes:
+  person: 0
+  bicycle: 1
+  car: 2
+  motorcycle: 3
