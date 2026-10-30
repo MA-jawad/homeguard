@@ -464,6 +464,7 @@ name = "homeguard"
 version = "0.1.0"
 source = { editable = "." }
 dependencies = [
+    { name = "psutil" },
     { name = "python-dotenv" },
     { name = "pyyaml" },
     { name = "supervision" },
@@ -479,6 +480,7 @@ dev = [
 
 [package.metadata]
 requires-dist = [
+    { name = "psutil", specifier = ">=7.2.2" },
     { name = "python-dotenv", specifier = ">=1.2.4" },
     { name = "pyyaml", specifier = ">=6.0.3" },
     { name = "supervision", specifier = ">=0.31.3" },
