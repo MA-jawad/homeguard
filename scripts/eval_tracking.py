@@ -49,7 +49,13 @@ class Experiment:
     name: str
     description: str
     det_model: str = "yolo26m"
+    det_imgsz: int = 640
     stride: int = 1
+
+    @property
+    def det_key(self) -> str:
+        """Folder name of the detection cache: one per model + input size."""
+        return f"{self.det_model}_{self.det_imgsz}"
     tracker: dict = field(default_factory=dict)  # overrides for configs/tracker.yaml
 
 
@@ -63,6 +69,8 @@ EXPERIMENTS = [
     Experiment("bytetrack_buffer90", "lost-track buffer 90 frames (3 s at 30 fps)",
                tracker={"lost_track_buffer": 90}),
     Experiment("bytetrack_yolo26n", "ByteTrack on yolo26n detections", det_model="yolo26n"),
+    Experiment("bytetrack_yolo26m_1280", "ByteTrack on yolo26m detections at imgsz 1280 (small people)",
+               det_imgsz=1280),
     Experiment("bytetrack_stride2", "ByteTrack, every 2nd frame", stride=2),
     Experiment("iou_baseline_stride2", "greedy IoU, every 2nd frame", stride=2, tracker={"tracker": "iou"}),
 ]
@@ -78,13 +86,14 @@ def read_seqinfo(seq_dir: Path) -> dict[str, int | float]:
 
 # ---- 1. detections ---------------------------------------------------------
 
-def cache_detections(model: str, seq_dir: Path, cache: Path) -> None:
+def cache_detections(model: str, imgsz: int, seq_dir: Path, cache: Path) -> None:
     """Run the detector on every frame and save boxes + scores + per-frame time."""
     if cache.exists():
         return
     from homeguard.vision.detect import Detector, load_detector_config
 
-    detector = Detector(load_detector_config(model=f"{model}.pt", conf=DET_CONF, classes={"person": 0}))
+    detector = Detector(load_detector_config(model=f"{model}.pt", imgsz=imgsz, conf=DET_CONF,
+                                                   classes={"person": 0}))
     images = sorted((seq_dir / "img1").glob("*.jpg"))
     detector.warmup(cv2.imread(str(images[0])))
     frames, boxes, scores, times = [], [], [], []
@@ -99,7 +108,7 @@ def cache_detections(model: str, seq_dir: Path, cache: Path) -> None:
         cache, frame=np.concatenate(frames), xyxy=np.concatenate(boxes).reshape(-1, 4),
         conf=np.concatenate(scores), detect_ms=np.array(times),
     )
-    log.info("cached %s %s: %d frames, detect p50 %.1f ms", model, seq_dir.name, len(images), np.median(times))
+    log.info("cached %s@%d %s: %d frames, detect p50 %.1f ms", model, imgsz, seq_dir.name, len(images), np.median(times))
 
 
 # ---- 2. ground truth for a stride ---------------------------------------------
@@ -139,7 +148,7 @@ def build_gt(mot_train: Path, seqs: list[str], stride: int, out_root: Path) -> P
 def run_tracker(exp: Experiment, seq: str, mot_train: Path, dets_root: Path, out_file: Path) -> tuple[int, float]:
     """Track one sequence, write MOT results. Returns (frames processed, seconds in tracker.update)."""
     info = read_seqinfo(mot_train / seq)
-    data = np.load(dets_root / exp.det_model / f"{seq}.npz")
+    data = np.load(dets_root / exp.det_key / f"{seq}.npz")
     tracker = Tracker(load_tracker_config(frame_rate=info["frame_rate"] / exp.stride, **exp.tracker))
 
     rows: list[str] = []
@@ -215,11 +224,11 @@ def main() -> int:
 
     # 1. detections, once per model
     detect_ms: dict[str, list[float]] = {}
-    for model in sorted({e.det_model for e in experiments}):
+    for exp in {e.det_key: e for e in experiments}.values():
         for seq in seqs:
-            cache_detections(model, mot_train / seq, work / "dets" / model / f"{seq}.npz")
-        detect_ms[model] = np.concatenate(
-            [np.load(work / "dets" / model / f"{seq}.npz")["detect_ms"] for seq in seqs]).tolist()
+            cache_detections(exp.det_model, exp.det_imgsz, mot_train / seq, work / "dets" / exp.det_key / f"{seq}.npz")
+        detect_ms[exp.det_key] = np.concatenate(
+            [np.load(work / "dets" / exp.det_key / f"{seq}.npz")["detect_ms"] for seq in seqs]).tolist()
 
     stamp = f"{datetime.now():%Y%m%d_%H%M%S}"
     results = []
@@ -230,7 +239,7 @@ def main() -> int:
         for seq in seqs:
             n, t = run_tracker(exp, seq, mot_train, work / "dets", trackers_root / exp.name / "data" / f"{seq}.txt")
             frames, busy = frames + n, busy + t
-        row = {"experiment": exp.name, "description": exp.description, "det_model": exp.det_model,
+        row = {"experiment": exp.name, "description": exp.description, "det_model": exp.det_model, "det_imgsz": exp.det_imgsz,
                "stride": exp.stride, "tracker_overrides": exp.tracker,
                "frames": frames, "tracker_fps": frames / busy if busy else float("inf"),
                "tracker_ms_per_frame": 1000 * busy / frames}
@@ -257,7 +266,7 @@ def main() -> int:
     for r in results:
         for group in ("static", "moving"):
             s = r[group]
-            print(f"| {r['experiment']} | {r['det_model']} | {r['stride']} | {group} | {s['HOTA']:.1f} | {s['DetA']:.1f} "
+            print(f"| {r['experiment']} | {r['det_model']}@{r['det_imgsz']} | {r['stride']} | {group} | {s['HOTA']:.1f} | {s['DetA']:.1f} "
                   f"| {s['AssA']:.1f} | {s['IDF1']:.1f} | {s['MOTA']:.1f} | {s['IDSW']} | {s['FP']} | {s['FN']} "
                   f"| {r['tracker_fps']:.0f} |")
     print(f"\ndetector p50 ms per frame: {json.dumps({m: round(float(np.median(v)), 1) for m, v in detect_ms.items()})}")

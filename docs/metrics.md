@@ -96,6 +96,48 @@ Per-class mAP50-95 (COCO val2017):
 
 ## Tracking (Phase 3)
 
+**Data:** MOT17 train (public), 7 sequences, 5316 frames, with ground truth. Static camera: MOT17-02, 04, 09 (closest to CCTV). Moving camera: MOT17-05, 10, 11, 13. Each sequence runs at its own frame rate from `seqinfo.ini` (30 fps, except 05 at 14 fps and 13 at 25 fps).
+**Detections:** our own YOLO26 (person class only, conf ≥ 0.05, FP16), run once per model and input size and cached in `~/hg-data/tracking/dets/`. Not the MOT17 public detections.
+**Scoring:** TrackEval 1.3.0 (`MotChallenge2DBox`, MOT17 preprocessing that removes boxes on distractor classes), scores combined per group. HOTA/DetA/AssA are the mean over TrackEval's 19 localisation thresholds. IDF1 and MOTA use IoU 0.5.
+**Tracker settings** unless the row says otherwise (`configs/tracker.yaml`): ByteTrack (`trackers` 2.6.1), activation 0.5, high/low split 0.5, low floor 0.1, lost-track buffer 30, min IoU 0.2, 2 frames to confirm. IoU baseline: greedy, IoU ≥ 0.3, activation 0.5, max 5 missed frames, no motion model.
+**Tracker FPS** = frames / time spent inside `tracker.update()` only (detector excluded, CPU), averaged over all 7 sequences.
+
+| Machine | Experiment | Detector | Stride | Group | HOTA | DetA | AssA | IDF1 | MOTA | ID sw. | FP | FN | Tracker FPS |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| lab PC, RTX 2000 Ada 16 GB | IoU baseline | yolo26m@640 | 1 | static | 31.0 | 21.6 | 44.6 | 30.5 | 23.0 | 189 | 1139 | 53672 | 9428 |
+| lab PC, RTX 2000 Ada 16 GB | IoU baseline | yolo26m@640 | 1 | moving | 39.9 | 37.5 | 42.7 | 46.0 | 40.7 | 622 | 2104 | 21492 | 9428 |
+| lab PC, RTX 2000 Ada 16 GB | **ByteTrack (chosen)** | yolo26m@640 | 1 | static | **36.9** | 27.5 | 49.8 | **40.4** | **29.4** | **106** | 2079 | 48277 | 2337 |
+| lab PC, RTX 2000 Ada 16 GB | **ByteTrack (chosen)** | yolo26m@640 | 1 | moving | **42.8** | 40.6 | 45.6 | **51.5** | **43.2** | **250** | 3858 | 19088 | 2337 |
+| lab PC, RTX 2000 Ada 16 GB | ByteTrack, no low-conf stage | yolo26m@640 | 1 | static | 32.4 | 21.4 | 49.1 | 33.3 | 23.0 | 91 | 1076 | 53824 | 2901 |
+| lab PC, RTX 2000 Ada 16 GB | ByteTrack, no low-conf stage | yolo26m@640 | 1 | moving | 41.4 | 37.0 | 46.7 | 50.0 | 41.2 | 211 | 1887 | 21929 | 2901 |
+| lab PC, RTX 2000 Ada 16 GB | ByteTrack, buffer 10 | yolo26m@640 | 1 | static | 36.9 | 27.3 | 50.1 | 40.2 | 29.3 | 109 | 1958 | 48488 | 2407 |
+| lab PC, RTX 2000 Ada 16 GB | ByteTrack, buffer 10 | yolo26m@640 | 1 | moving | 42.8 | 40.6 | 45.7 | 51.3 | 43.3 | 250 | 3753 | 19158 | 2407 |
+| lab PC, RTX 2000 Ada 16 GB | ByteTrack, buffer 90 | yolo26m@640 | 1 | static | 36.9 | 27.5 | 49.7 | 40.4 | 29.4 | 108 | 2110 | 48267 | 2114 |
+| lab PC, RTX 2000 Ada 16 GB | ByteTrack, buffer 90 | yolo26m@640 | 1 | moving | 42.8 | 40.7 | 45.5 | 51.4 | 43.3 | 252 | 3876 | 19045 | 2114 |
+| lab PC, RTX 2000 Ada 16 GB | ByteTrack | yolo26n@640 | 1 | static | 31.6 | 22.3 | 44.9 | 33.4 | 23.4 | 114 | 2350 | 52265 | 2597 |
+| lab PC, RTX 2000 Ada 16 GB | ByteTrack | yolo26n@640 | 1 | moving | 37.8 | 33.0 | 43.7 | 45.0 | 36.0 | 160 | 2416 | 23569 | 2597 |
+| lab PC, RTX 2000 Ada 16 GB | ByteTrack (extra) | yolo26m@1280 | 1 | static | 49.3 | 47.4 | 51.7 | 56.8 | 48.7 | 230 | 6921 | 29521 | 1687 |
+| lab PC, RTX 2000 Ada 16 GB | ByteTrack (extra) | yolo26m@1280 | 1 | moving | 43.9 | 45.7 | 43.0 | 52.7 | 44.0 | 438 | 7762 | 14672 | 1687 |
+| lab PC, RTX 2000 Ada 16 GB | ByteTrack, every 2nd frame | yolo26m@640 | 2 | static | 36.7 | 27.5 | 49.0 | 39.8 | 29.3 | 95 | 1006 | 24167 | 2284 |
+| lab PC, RTX 2000 Ada 16 GB | ByteTrack, every 2nd frame | yolo26m@640 | 2 | moving | 41.3 | 38.9 | 44.3 | 49.8 | 40.5 | 345 | 1720 | 10086 | 2284 |
+| lab PC, RTX 2000 Ada 16 GB | IoU baseline, every 2nd frame | yolo26m@640 | 2 | static | 31.9 | 21.5 | 47.5 | 32.2 | 22.8 | 145 | 575 | 26843 | 9045 |
+| lab PC, RTX 2000 Ada 16 GB | IoU baseline, every 2nd frame | yolo26m@640 | 2 | moving | 37.1 | 37.6 | 37.0 | 42.5 | 37.9 | 906 | 1039 | 10751 | 9045 |
+| laptop RTX 4060 8 GB | ByteTrack (chosen) | | | | | | | | | | | | |
+
+Detector time per frame while building the caches (p50, 1920x1080 images except MOT17-05 at 640x480): yolo26m@640 5.6 ms, yolo26n@640 5.0 ms, yolo26m@1280 15.4 ms.
+
+- Command: `uv run python scripts/eval_tracking.py`, 2026-10-30, 18:28:56 to 18:33:25. Raw results: `~/hg-data/logs/eval_tracking_20261030_183136.json`. The detection caches for yolo26m@640 were made by the first run at 18:28 (`--experiments bytetrack iou_baseline`, same numbers).
+- **Stride 2:** the ground truth is subsampled to the same frames, so FP/FN/IDSW are counted over half as many frames. Compare HOTA/IDF1/MOTA, not raw counts.
+- These experiments use the train set: there is no separate validation split, so "chosen" means "best of a few sensible settings", not tuned to the last decimal.
+
+**Reading:**
+- **ByteTrack vs IoU baseline:** better on every quality metric. Static: HOTA +5.9, IDF1 +9.9, MOTA +6.4, ID switches 189 → 106. Moving: ID switches 622 → 250. The baseline's tracker FPS is higher (9428 vs 2337), but at 0.43 ms per frame ByteTrack costs nothing next to the 5.6 ms detector.
+- **Low-confidence stage:** turning it off loses 4.5 HOTA / 7.1 IDF1 / 6.4 MOTA on static cameras, almost all through 5547 more misses (FN). Its slightly lower ID-switch count (91 vs 106) is only because it tracks fewer people.
+- **Lost-track buffer** (10 / 30 / 90 frames) changed nothing beyond ±0.2. MOT17's occlusions are mostly short, so home footage with longer occlusions (parked car, pillar) is where this needs re-checking.
+- **yolo26n vs yolo26m detections:** n loses 5.3 HOTA (static) and 5.0 (moving) for only 0.6 ms per frame saved. Detection quality matters more than the tracker settings.
+- **imgsz 1280 (extra experiment):** on static cameras HOTA 36.9 → 49.3, IDF1 40.4 → 56.8, MOTA 29.4 → 48.7, because small, distant people are found (FN 48277 → 29521). The cost is 15.4 ms vs 5.6 ms per frame. This is a strong candidate for wide-angle home cameras; decide in phase 9 with the laptop budget (VRAM at 1280 not measured yet).
+- **Every 2nd frame:** static cameras barely notice (HOTA 36.9 → 36.7). On moving cameras ByteTrack drops 1.5 HOTA, and ID switches go up even though there are half as many frames (250 → 345). The IoU baseline suffers much more (906 ID switches), because objects move twice as far between frames and only a motion model can follow them. For fixed home cameras, processing every 2nd frame is an acceptable way to fit more cameras.
+
 ## Face recognition (Phase 4)
 
 ## Body ReID (Phase 5)
