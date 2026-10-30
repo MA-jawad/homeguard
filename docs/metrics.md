@@ -138,6 +138,17 @@ Detector time per frame while building the caches (p50, 1920x1080 images except 
 - **imgsz 1280 (extra experiment):** on static cameras HOTA 36.9 → 49.3, IDF1 40.4 → 56.8, MOTA 29.4 → 48.7, because small, distant people are found (FN 48277 → 29521). The cost is 15.4 ms vs 5.6 ms per frame. This is a strong candidate for wide-angle home cameras; decide in phase 9 with the laptop budget (VRAM at 1280 not measured yet).
 - **Every 2nd frame:** static cameras barely notice (HOTA 36.9 → 36.7). On moving cameras ByteTrack drops 1.5 HOTA, and ID switches go up even though there are half as many frames (250 → 345). The IoU baseline suffers much more (906 ID switches), because objects move twice as far between frames and only a motion model can follow them. For fixed home cameras, processing every 2nd frame is an acceptable way to fit more cameras.
 
+### Live tracking on the fake RTSP camera
+
+| Machine | Pipeline | Source | Duration | Processed fps | Detect p50 / p95 ms | Track p50 / p95 ms | Reconnects |
+|---|---|---|---|---|---|---|---|
+| lab PC, RTX 2000 Ada 16 GB | yolo26m FP16 (conf 0.1) + ByteTrack, every frame | replay, coco_loop.mp4 1280x720 30 fps | 60 s | 30.0 | 8.5 / 10.0 | 0.40 / 0.61 | 0 |
+| lab PC, RTX 2000 Ada 16 GB | same, every 2nd frame | replay, coco_loop.mp4 1280x720 30 fps | 60 s | 15.0 | 9.2 / 11.0 | 0.47 / 0.69 | 0 |
+| laptop RTX 4060 8 GB | | | | | | | |
+
+- Commands: `uv run python scripts/run_track_live.py --camera replay --headless --seconds 60` and the same with `--stride 2`, 2026-10-30 from 18:34:39, with `scripts/fake_camera.py` running.
+- The replay video is a slideshow (a new COCO image every second), so it shows that the pipeline runs and keeps up. It says nothing about ID quality; that comes from the MOT17 table above.
+
 ## Face recognition (Phase 4)
 
 ## Body ReID (Phase 5)
