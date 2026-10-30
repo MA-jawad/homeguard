@@ -46,6 +46,10 @@ def main() -> None:
     out_dir = data_dir() / "logs" / "stopwatch"
     window = "HomeGuard latency stopwatch"
 
+    # Full screen: nothing else on the desktop can end up in the camera's view or the screenshot.
+    cv2.namedWindow(window, cv2.WINDOW_NORMAL)
+    cv2.setWindowProperty(window, cv2.WND_PROP_FULLSCREEN, cv2.WINDOW_FULLSCREEN)
+
     with CameraReader(cam) as reader:
         if not reader.wait_first_frame(cam.open_timeout_s + 5):
             raise SystemExit(f"no frame from {cam.safe_url}")
