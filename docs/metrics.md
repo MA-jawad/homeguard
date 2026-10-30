@@ -69,8 +69,19 @@ Per-class mAP50-95 (COCO val2017):
 | laptop RTX 4060 8 GB | | | | | | |
 
 - Command: `uv run python scripts/benchmark_detect.py`, 2026-10-30, 18:02:45 to 18:06:16. Raw results: `~/hg-data/logs/benchmark_detect_20261030_180245.json`.
+- **Model choice (yolo26m FP16) is provisional until the laptop benchmark and full pipeline** (phase 9).
 - **VRAM budget check:** the largest detector process used 340 MB (yolo26m FP32), and the chosen yolo26m FP16 used 266 MB. Both are far under the 5 GB runtime budget, leaving room for face, ReID and pose models (phases 4–8). This covers the detector alone; the full pipeline must be re-checked in phase 9.
 - Reading: n and s run at the same speed (about 3.3 ms inference). At batch 1 on this GPU, both are limited by fixed per-call overhead (kernel launches, Python), not by compute, so FP16 doesn't help them either. Only m is big enough for FP16 to pay off (6.1 → 4.0 ms). FP16 changed mAP by at most 0.002.
+
+### Real VRAM of the live detector (nvidia-smi, per process)
+
+| Machine | Model | Source | nvidia-smi per-process VRAM (peak / median) | PyTorch peak allocated | PyTorch peak reserved | Detect p50 / p95 ms |
+|---|---|---|---|---|---|---|
+| lab PC, RTX 2000 Ada 16 GB | yolo26m FP16 | replay, 1280x720 30 fps, 120 s, 3600 frames | **266 MB / 266 MB** (230 samples, 0.5 s apart) | 83 MB | 124 MB | 9.0 / 10.6 |
+| laptop RTX 4060 8 GB | | | | | | |
+
+- Command: `uv run python scripts/vram_watch.py -- uv run python scripts/run_detect_live.py --camera replay --headless --seconds 120`, 2026-10-30 18:20:53 to 18:23:01, with `scripts/fake_camera.py` running. The MOT17 download was running at the same time, which likely explains why detect p50 is higher than the 7.7 ms of the earlier live run.
+- The nvidia-smi number includes the CUDA context, cuDNN/cuBLAS workspaces and PyTorch's cache, so it is about 3x PyTorch's tensor count (83 MB). Budget check: 266 MB of 5120 MB.
 
 ### Live pipeline (CameraReader → Detector) on the fake RTSP camera
 

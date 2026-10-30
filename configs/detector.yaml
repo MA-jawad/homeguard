@@ -1,7 +1,7 @@
 # Object detector settings (Phase 2). Weights are looked up in weights_dir, which defaults to
 # ~/hg-data/weights (outside the repo). A missing official file (yolo26n/s/m.pt) is downloaded there.
 
-model: yolo26m.pt         # best mAP at FP16 for +0.5 ms vs yolo26s; see docs/decisions.md (2026-10-30)
+model: yolo26m.pt         # best mAP at FP16 for +0.5 ms vs yolo26s; provisional until laptop + full-pipeline benchmark
 weights_dir: null         # null = <HG_DATA_DIR or ~/hg-data>/weights
 device: cuda:0            # "cpu" also works, just slowly
 half: true                # FP16 on GPU: about half the memory and faster, same mAP in our benchmark

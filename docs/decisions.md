@@ -62,7 +62,7 @@ One entry per choice: what we picked, the alternatives, and why.
 - **Why:** PyTorch's caching allocator, cuDNN workspaces and the CUDA context stay alive inside a process, so "peak VRAM" of the second model would include the first one's leftovers. A new process starts from zero, the same as the real service does.
 - **Trade-offs / revisit if:** each run pays a few seconds of startup. That is fine for 6 runs.
 
-### 2026-10-30: Detector = YOLO26m, FP16, imgsz 640
+### 2026-10-30: Detector = YOLO26m, FP16, imgsz 640 (provisional until laptop benchmark and full pipeline)
 
 - **Choice:** `yolo26m.pt` with FP16 on GPU, imgsz 640, conf 0.35, classes person/bicycle/car/motorcycle (`configs/detector.yaml`).
 - **Alternatives:** yolo26n and yolo26s (FP32 or FP16); yolo26m FP32. Larger models (l/x) were not benchmarked.

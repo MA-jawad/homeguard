@@ -16,6 +16,7 @@ import time
 import cv2
 import numpy as np
 import supervision as sv
+import torch
 
 from homeguard.config import get_camera
 from homeguard.ingest.reader import CameraReader
@@ -92,6 +93,10 @@ def main() -> None:
               f"camera delivered {stats.frames_total}, reconnects {stats.reconnects}")
         print(f"detect ms p50 {np.percentile(d, 50):.1f} p95 {np.percentile(d, 95):.1f}; "
               f"frame age at result ms p50 {np.percentile(a, 50):.1f} p95 {np.percentile(a, 95):.1f}")
+        if torch.cuda.is_available():
+            # PyTorch's own view only; nvidia-smi also counts the CUDA context and cached blocks.
+            print(f"torch peak allocated {torch.cuda.max_memory_allocated() / 2**20:.0f} MB, "
+                  f"peak reserved {torch.cuda.max_memory_reserved() / 2**20:.0f} MB")
 
 
 if __name__ == "__main__":
