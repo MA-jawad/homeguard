@@ -85,6 +85,7 @@ nvidia-smi                           # GPU and VRAM check
 ## Current status
 
 - Phase 0 done: uv + Python 3.12, torch 2.15.0+cu132 sees the RTX 2000 Ada 16 GB, YOLO26n runs, repo pushed.
-- Phase 1 in progress: phone stream works.
+- Phase 1 done: CameraReader, lag demo, 30-min soak, fake RTSP camera (MediaMTX in ~/hg-tools). Glass-to-glass latency test still TODO; no home clips recorded (shared lab).
+- Phase 2 done: YOLO26m FP16 chosen (benchmark in docs/metrics.md). Next: Phase 3 tracking.
 
 Data, weights and recordings live outside the repo in `~/hg-data/`.
