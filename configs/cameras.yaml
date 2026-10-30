@@ -15,7 +15,7 @@ defaults:
 cameras:
   - id: phone
     name: Phone (IP Webcam app)
-    url: rtsp://172.16.88.114:8080/h264_ulaw.sdp
+    url: rtsp://172.16.89.91:8080/h264_ulaw.sdp
     expected_fps: 30
 
   # Example of a real camera later (values come from .env):
