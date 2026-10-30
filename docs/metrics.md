@@ -36,7 +36,7 @@ Lag = (PC time - stream PTS) minus the minimum of that value within the run, i.e
 | lab PC, RTX 2000 Ada 16 GB | replay (fake RTSP, coco_loop.mp4) | 300 s | 9 015 | 30.0 | 29.32 / 29.78 / 29.98 | 17.7 ms / 45.9 ms | 0 | 0 | 0 | 149.3 / 150.4 MB | 14.1 |
 | laptop RTX 4060 8 GB | | | | | | | | | | | |
 
-- Phone soak: `uv run python scripts/soak_test.py --camera phone --minutes 30 --interval 10`, 2026-10-30 from 17:29:07 to 17:59:08, on the live phone stream. CSV: `~/hg-data/logs/soak_phone_20261030_172907.csv`. The phone also served other clients for short periods during the run: a 10 s stopwatch-window smoke test at about 17:45, plus a manual stopwatch window opened during the run (its screenshot is in `~/hg-data/logs/stopwatch/`).
+- Phone soak: `uv run python scripts/soak_test.py --camera phone --minutes 30 --interval 10`, 2026-10-30 from 17:29:07 to 17:59:08, on the live phone stream. CSV: `~/hg-data/logs/soak_phone_20261030_172907.csv`. The phone also served other clients for short periods during the run: a 10 s stopwatch-window smoke test at about 17:45, plus a stopwatch window opened by hand (a screenshot from it was saved at 17:49:32).
 - Replay check: `uv run python scripts/soak_test.py --camera replay --minutes 5 --interval 10`, 2026-10-30 from 17:56:38 to 18:01:39, with `scripts/fake_camera.py` serving `rtsp://127.0.0.1:8554/cam1`. CSV: `~/hg-data/logs/soak_replay_20261030_175638.csv`.
 - Reading: no disconnects or freezes in 30 minutes. Memory grew 7.7 MB in steps (152.8 MB by 17:31, 156.5 MB by 17:39, 156.7 MB from 17:51) and stayed flat in between. That looks like buffers settling, not steady leak growth, but a multi-hour soak on the laptop should confirm it.
 
