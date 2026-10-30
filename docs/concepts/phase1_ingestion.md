@@ -74,7 +74,7 @@ A camera sends a continuous stream of compressed video over RTSP. Ingestion turn
    A: With the stream's presentation timestamps (PTS). For each frame I compute PC time minus PTS. The offset between the clocks is unknown but constant, so I subtract the smallest value seen in the run. What's left is the delay my loop adds. Absolute glass-to-glass latency needs a physical test: film a clock on the screen and compare.
 
 9. **Q: How do you test reconnects and long runs without a real camera?**
-   A: Unit tests use a fake capture object that fails on command (19 tests). For the real network path, `fake_camera.py` serves a video file as RTSP through MediaMTX, and I can kill it to force a reconnect. `soak_test.py` logs fps, worst frame age, reconnects, RSS and CPU every 10 s. 30 minutes on the phone had 0 reconnects, and the 5-minute replay check worked too.
+   A: Unit tests use a fake capture object that fails on command (the config and reader tests together are 19). For the real network path, `fake_camera.py` serves a video file as RTSP through MediaMTX, and I can kill it to force a reconnect. `soak_test.py` logs fps, worst frame age, reconnects, RSS and CPU every 10 s. 30 minutes on the phone had 0 reconnects, and the 5-minute replay check worked too.
 
 10. **Q: How are camera passwords handled?**
     A: Never in the YAML or in Git. The config says `${CAMERA_PASSWORD}`, the value comes from a git-ignored `.env`, and loading fails loudly if it is missing. Every log line and on-screen label uses a redacted URL with `***` in place of the password.
