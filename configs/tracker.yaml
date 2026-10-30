@@ -1,0 +1,28 @@
+# Multi-object tracker settings (Phase 3). ByteTrack from Roboflow's `trackers` package.
+# Values chosen from the MOT17 experiments in docs/metrics.md; see docs/decisions.md.
+
+tracker: bytetrack             # bytetrack | iou (the greedy IoU baseline, for comparison only)
+frame_rate: 30                 # frames per second the tracker is fed; live uses the camera's fps / stride
+
+# A detection must score at least this to START a new track. Higher = fewer ghost tracks.
+track_activation_threshold: 0.5
+# Boxes at or above this go to the first matching stage; boxes between low_conf_det_threshold
+# and this only extend existing tracks (ByteTrack's second stage). Should equal or be below
+# track_activation_threshold.
+high_conf_det_threshold: 0.5
+# Lowest detection score passed to the tracker at all. The detector must run with
+# conf <= this, otherwise the second stage never sees low boxes.
+low_conf_det_threshold: 0.1
+use_low_conf_stage: true       # false = drop low boxes, i.e. ByteTrack without "BYTE"
+
+# Frames (counted at 30 fps, scaled by frame_rate) a lost track is kept for re-matching.
+lost_track_buffer: 30
+# Minimum IoU between a track's predicted box and a detection to match them.
+minimum_iou_threshold: 0.2
+# A track gets an ID only after this many consecutive matches (filters one-frame ghosts).
+minimum_consecutive_frames: 2
+
+# Only used when tracker: iou
+iou_baseline:
+  iou_threshold: 0.3
+  max_missed: 5
