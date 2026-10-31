@@ -1,0 +1,366 @@
+"""Rule engine: configs/zones.yaml + configs/rules.yaml -> events.
+
+The engine is pure logic: it gets observations (tracks with class, box and identity; camera
+health) with their time, and returns events. No camera, model or network inside, so every rule
+can be unit-tested with made-up tracks and timestamps.
+
+    engine = RuleEngine.from_config()
+    events = engine.on_tracks("replay", now, frame_w, frame_h, tracks)
+    events += engine.on_camera_health("replay", now, frame_age_s=reader.frame_age(), frame=frame)
+
+Each rule keeps one Trigger (debounce / grace / cooldown) per (rule, camera, object), so two
+people in the same zone are two alerts, and one person flickering is one.
+"""
+
+from __future__ import annotations
+
+import logging
+from collections.abc import Iterable
+from dataclasses import dataclass, field
+from datetime import datetime, time
+from pathlib import Path
+
+import numpy as np
+
+from homeguard.config import CONFIG_DIR, ConfigError, load_yaml
+from homeguard.events.geometry import Point, anchor, crossing, point_in_polygon
+from homeguard.events.tamper import TamperConfig, TamperMonitor
+from homeguard.events.trigger import Edge, Trigger
+
+log = logging.getLogger(__name__)
+
+FORGET_S = 600.0
+RULE_TYPES = {"zone_intrusion", "line_crossing", "loitering", "object_moved",
+              "camera_offline", "camera_covered", "camera_moved"}
+
+
+# ---- inputs and outputs ------------------------------------------------------------------
+
+@dataclass(frozen=True)
+class TrackObs:
+    """One tracked object in one frame, as the vision pipeline reports it."""
+    track_id: int
+    class_name: str
+    box: tuple[float, float, float, float]  # x1, y1, x2, y2 in pixels
+    known: bool = False                      # identity is KNOWN or PROBABLE (Phase 5)
+    name: str | None = None
+
+
+@dataclass(frozen=True)
+class Event:
+    rule_id: str
+    type: str
+    camera: str
+    time: datetime
+    edge: Edge                  # FIRED = new alert; CLEARED = the condition ended (e.g. camera back)
+    track_id: int | None = None
+    message: str = ""
+
+
+# ---- config -------------------------------------------------------------------------------
+
+@dataclass(frozen=True)
+class Line:
+    a: Point
+    b: Point
+    in_side: str  # "left" or "right" of a -> b
+
+
+@dataclass(frozen=True)
+class CameraGeometry:
+    zones: dict[str, list[Point]] = field(default_factory=dict)
+    lines: dict[str, Line] = field(default_factory=dict)
+
+
+@dataclass(frozen=True)
+class Rule:
+    id: str
+    type: str
+    camera: str = "*"
+    zone: str | None = None
+    line: str | None = None
+    direction: str = "any"
+    classes: tuple[str, ...] = ()
+    when: str = "always"
+    ignore_known: bool = False
+    debounce_s: float = 0.0
+    grace_s: float = 0.0
+    cooldown_s: float = 0.0
+    min_move: float = 0.08
+    settle_s: float = 30.0
+    gone_s: float = 5.0
+    known_person_window_s: float = 60.0
+    max_frame_age_s: float = 10.0
+
+    def applies_to(self, camera: str) -> bool:
+        return self.camera in ("*", camera)
+
+
+def _hhmm(text: str) -> time:
+    hours, minutes = map(int, str(text).split(":"))
+    return time(hours, minutes)
+
+
+def in_window(t: time, start: time, end: time) -> bool:
+    """Is t in [start, end)? Handles windows that wrap past midnight, like 22:00-06:00."""
+    if start <= end:
+        return start <= t < end
+    return t >= start or t < end
+
+
+def load_rules(rules_path: Path | None = None, zones_path: Path | None = None
+               ) -> tuple[list[Rule], dict[str, CameraGeometry], tuple[time, time], TamperConfig]:
+    rules_cfg = load_yaml(rules_path or CONFIG_DIR / "rules.yaml")
+    zones_cfg = load_yaml(zones_path or CONFIG_DIR / "zones.yaml")
+
+    geometry: dict[str, CameraGeometry] = {}
+    for cam, g in (zones_cfg.get("cameras") or {}).items():
+        lines = {}
+        for name, ln in (g.get("lines") or {}).items():
+            if ln.get("in_side") not in ("left", "right"):
+                raise ConfigError(f"line {cam}/{name}: in_side must be left or right")
+            lines[name] = Line(tuple(ln["a"]), tuple(ln["b"]), ln["in_side"])
+        zones = {name: [tuple(p) for p in poly] for name, poly in (g.get("zones") or {}).items()}
+        for name, poly in zones.items():
+            if len(poly) < 3:
+                raise ConfigError(f"zone {cam}/{name} needs at least 3 points")
+        geometry[cam] = CameraGeometry(zones, lines)
+
+    rules = []
+    for raw in rules_cfg.get("rules") or []:
+        raw = dict(raw)
+        raw["classes"] = tuple(raw.get("classes") or ())
+        try:
+            rule = Rule(**raw)
+        except TypeError as e:
+            raise ConfigError(f"bad rule {raw.get('id')}: {e}") from e
+        if rule.type not in RULE_TYPES:
+            raise ConfigError(f"rule {rule.id}: unknown type {rule.type!r}")
+        if rule.when not in ("always", "night", "day"):
+            raise ConfigError(f"rule {rule.id}: when must be always, night or day")
+        cams = list(geometry) if rule.camera == "*" else [rule.camera]
+        for cam in cams:
+            g = geometry.get(cam, CameraGeometry())
+            if rule.zone and rule.zone not in g.zones and rule.camera != "*":
+                raise ConfigError(f"rule {rule.id}: camera {cam} has no zone {rule.zone!r}")
+            if rule.line and rule.line not in g.lines and rule.camera != "*":
+                raise ConfigError(f"rule {rule.id}: camera {cam} has no line {rule.line!r}")
+        rules.append(rule)
+    if len({r.id for r in rules}) != len(rules):
+        raise ConfigError("rule ids must be unique")
+
+    night = rules_cfg.get("night") or {"start": "22:00", "end": "06:00"}
+    tamper = TamperConfig(**(rules_cfg.get("tamper") or {}))
+    return rules, geometry, (_hhmm(night["start"]), _hhmm(night["end"])), tamper
+
+
+# ---- per-object memory --------------------------------------------------------------------
+
+@dataclass
+class TrackMemory:
+    class_name: str
+    last_anchor: Point
+    last_seen: float
+    known: bool = False
+    # For parked objects (object_moved): where it settled and since when it has been still.
+    still_since: float = 0.0
+    still_at: Point | None = None
+    parked_at: Point | None = None
+
+
+# ---- the engine -----------------------------------------------------------------------------
+
+class RuleEngine:
+    def __init__(self, rules: list[Rule], geometry: dict[str, CameraGeometry],
+                 night: tuple[time, time], tamper: TamperConfig) -> None:
+        self.rules = rules
+        self.geometry = geometry
+        self.night = night
+        self.tamper_cfg = tamper
+        self.triggers: dict[tuple[str, str, object], Trigger] = {}
+        self.tracks: dict[tuple[str, int], TrackMemory] = {}
+        self.last_known_seen: dict[str, float] = {}         # camera -> time a known person was last seen
+        self.last_unknown_near: dict[tuple[str, int], float] = {}  # (camera, parked object id) -> time
+        self.tamper: dict[str, TamperMonitor] = {}
+
+    @classmethod
+    def from_config(cls, rules_path: Path | None = None, zones_path: Path | None = None) -> RuleEngine:
+        return cls(*load_rules(rules_path, zones_path))
+
+    # -- helpers --
+
+    def _trigger(self, rule: Rule, camera: str, key: object) -> Trigger:
+        k = (rule.id, camera, key)
+        if k not in self.triggers:
+            self.triggers[k] = Trigger(rule.debounce_s, rule.cooldown_s, rule.grace_s)
+        return self.triggers[k]
+
+    def _active(self, rule: Rule, now: datetime) -> bool:
+        if rule.when == "always":
+            return True
+        is_night = in_window(now.time(), *self.night)
+        return is_night if rule.when == "night" else not is_night
+
+    def _event(self, rule: Rule, camera: str, now: datetime, edge: Edge, track_id=None, message="") -> Event:
+        log.info("event %s %s on %s track %s: %s", rule.id, edge.value, camera, track_id, message)
+        return Event(rule.id, rule.type, camera, now, edge, track_id, message)
+
+    def _relevant(self, rule: Rule, t: TrackObs) -> bool:
+        return (not rule.classes or t.class_name in rule.classes) and not (rule.ignore_known and t.known)
+
+    # -- tracks --
+
+    def on_tracks(self, camera: str, now: datetime, width: int, height: int,
+                  tracks: Iterable[TrackObs]) -> list[Event]:
+        ts = now.timestamp()
+        tracks = list(tracks)
+        geo = self.geometry.get(camera, CameraGeometry())
+        events: list[Event] = []
+        anchors = {t.track_id: anchor(t.box, width, height) for t in tracks}
+        if any(t.known and t.class_name == "person" for t in tracks):
+            self.last_known_seen[camera] = ts
+
+        for rule in self.rules:
+            if not rule.applies_to(camera) or rule.type.startswith("camera_"):
+                continue
+            active = self._active(rule, now)
+            if rule.type in ("zone_intrusion", "loitering"):
+                polygon = geo.zones.get(rule.zone)
+                if polygon is None:
+                    continue
+                for t in tracks:
+                    inside = active and self._relevant(rule, t) and point_in_polygon(anchors[t.track_id], polygon)
+                    edge = self._trigger(rule, camera, t.track_id).update(inside, ts)
+                    if edge == Edge.FIRED:
+                        what = "in" if rule.type == "zone_intrusion" else f"in for {rule.debounce_s:.0f} s at"
+                        events.append(self._event(rule, camera, now, edge, t.track_id,
+                                                  f"{t.class_name} #{t.track_id} {what} {rule.zone}"))
+                self._expire_missing(rule, camera, {t.track_id for t in tracks}, ts)
+            elif rule.type == "line_crossing":
+                line = geo.lines.get(rule.line)
+                if line is None:
+                    continue
+                for t in tracks:
+                    previous = self.tracks.get((camera, t.track_id))
+                    if previous is None or not active or not self._relevant(rule, t):
+                        continue
+                    direction = crossing(line.a, line.b, previous.last_anchor, anchors[t.track_id])
+                    if direction == 0:
+                        continue
+                    went_in = (direction > 0) == (line.in_side == "left")  # +1 = moved to the left side
+                    if rule.direction == "any" or (rule.direction == "in") == went_in:
+                        # A crossing is an instant: fire if the cooldown allows, then reset.
+                        trig = self._trigger(rule, camera, t.track_id)
+                        if trig.update(True, ts) == Edge.FIRED:
+                            events.append(self._event(rule, camera, now, Edge.FIRED, t.track_id,
+                                                      f"{t.class_name} #{t.track_id} crossed {rule.line} "
+                                                      f"{'in' if went_in else 'out'}"))
+                        trig.update(False, ts + trig.grace_s + 1e-6)
+            elif rule.type == "object_moved":
+                events += self._object_moved(rule, camera, now, tracks, anchors)
+
+        # Remember positions last, so line crossings compare with the previous frame.
+        for t in tracks:
+            mem = self.tracks.get((camera, t.track_id))
+            if mem is None:
+                self.tracks[(camera, t.track_id)] = TrackMemory(t.class_name, anchors[t.track_id], ts, t.known,
+                                                                still_since=ts, still_at=anchors[t.track_id])
+            else:
+                mem.last_anchor, mem.last_seen, mem.known = anchors[t.track_id], ts, t.known
+        # Forget tracks gone for 10 minutes (tracker ids are never reused), except parked objects.
+        for key, mem in list(self.tracks.items()):
+            if key[0] == camera and ts - mem.last_seen > FORGET_S and mem.parked_at is None:
+                del self.tracks[key]
+        return events
+
+    def _expire_missing(self, rule: Rule, camera: str, present: set[int], ts: float) -> None:
+        """Tracks that vanished count as "condition false", so their triggers can clear."""
+        for (rid, cam, key), trig in list(self.triggers.items()):
+            if rid == rule.id and cam == camera and key not in present:
+                trig.update(False, ts)
+                if trig.since is None and not trig.fired and (trig.last_fired is None or
+                                                              ts - trig.last_fired >= rule.cooldown_s):
+                    del self.triggers[(rid, cam, key)]  # keep memory small
+
+    def _object_moved(self, rule: Rule, camera: str, now: datetime, tracks: list[TrackObs],
+                      anchors: dict[int, Point]) -> list[Event]:
+        """A parked bike/motorbike moves away (or disappears) with no known person around.
+
+        Parked = its anchor stayed within min_move/2 for settle_s. Then:
+        - moved: the anchor is now more than min_move from the parked spot;
+        - gone: the parked object has not been seen for gone_s, and an unknown person was near it.
+        Either way, no alert if a known person was on this camera in the last known_person_window_s
+        (the owner taking their own bike)."""
+        ts = now.timestamp()
+        events = []
+        known_recently = ts - self.last_known_seen.get(camera, -np.inf) <= rule.known_person_window_s
+        people = [anchors[t.track_id] for t in tracks if t.class_name == "person" and not t.known]
+        seen = set()
+        for t in tracks:
+            if t.class_name not in rule.classes:
+                continue
+            seen.add(t.track_id)
+            mem = self.tracks.get((camera, t.track_id))
+            if mem is None:
+                continue
+            p = anchors[t.track_id]
+            if mem.still_at is None or _dist(p, mem.still_at) > rule.min_move / 2:
+                mem.still_at, mem.still_since = p, ts  # moving: restart the "still" clock
+            elif mem.parked_at is None and ts - mem.still_since >= rule.settle_s:
+                mem.parked_at = mem.still_at
+            if mem.parked_at is not None and any(_dist(q, mem.parked_at) < 0.15 for q in people):
+                self.last_unknown_near[(camera, t.track_id)] = ts
+            moved = mem.parked_at is not None and _dist(p, mem.parked_at) > rule.min_move
+            if moved and not known_recently:
+                if self._trigger(rule, camera, t.track_id).update(True, ts) == Edge.FIRED:
+                    events.append(self._event(rule, camera, now, Edge.FIRED, t.track_id,
+                                              f"parked {t.class_name} #{t.track_id} moved, no known person"))
+            if moved:
+                mem.parked_at = None  # it is travelling now; a new parking spot is learnt later
+        # Parked objects that disappeared.
+        for (cam, tid), mem in list(self.tracks.items()):
+            if cam != camera or tid in seen or mem.class_name not in rule.classes or mem.parked_at is None:
+                continue
+            if ts - mem.last_seen < rule.gone_s:
+                continue
+            near = ts - self.last_unknown_near.get((camera, tid), -np.inf) <= rule.known_person_window_s
+            if near and not known_recently:
+                if self._trigger(rule, camera, tid).update(True, ts) == Edge.FIRED:
+                    events.append(self._event(rule, camera, now, Edge.FIRED, tid,
+                                              f"parked {mem.class_name} #{tid} gone after an unknown person was near"))
+            mem.parked_at = None  # judged once; do not repeat for a vanished track
+        return events
+
+    # -- camera health --
+
+    def on_camera_health(self, camera: str, now: datetime, frame_age_s: float | None,
+                         frame: np.ndarray | None = None) -> list[Event]:
+        """frame_age_s from CameraReader.frame_age() (None = no frame yet). frame: the newest frame,
+        checked for covered/moved; pass None when there is no new frame."""
+        ts = now.timestamp()
+        events = []
+        covered = moved = False
+        if frame is not None:
+            monitor = self.tamper.setdefault(camera, TamperMonitor(self.tamper_cfg))
+            covered, moved, _ = monitor.check(frame, ts)
+        for rule in self.rules:
+            if not rule.applies_to(camera) or not rule.type.startswith("camera_"):
+                continue
+            if rule.type == "camera_offline":
+                condition = frame_age_s is None or frame_age_s > rule.max_frame_age_s
+                message = "no frames" if frame_age_s is None else f"newest frame {frame_age_s:.0f} s old"
+            elif frame is None:
+                continue  # no new image: covered/moved cannot change
+            elif rule.type == "camera_covered":
+                condition, message = covered, "view dark or featureless"
+            else:
+                condition, message = moved, "view no longer matches the reference"
+            edge = self._trigger(rule, camera, None).update(condition, ts)
+            if edge != Edge.NONE:
+                events.append(self._event(rule, camera, now, edge, None,
+                                          message if edge == Edge.FIRED else "back to normal"))
+        return events
+
+
+def _dist(p: Point, q: Point) -> float:
+    return float(np.hypot(p[0] - q[0], p[1] - q[1]))

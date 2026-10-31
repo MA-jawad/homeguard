@@ -1,0 +1,78 @@
+# Alert rules (Phase 6). Each rule has a type, a camera ("*" = every camera) and timing:
+#   debounce_s: the condition must hold this long before alerting (loitering: the dwell time)
+#   grace_s:    gaps shorter than this (missed detections, brief occlusion) do not reset it
+#   cooldown_s: after an alert, the same rule + camera + object stays quiet this long
+# when: always | night | day (night hours below). ignore_known: skip people the identity step
+# names as family/guests (KNOWN by face or PROBABLE by body, Phase 5).
+
+night: {start: "22:00", end: "06:00"}   # local time; may wrap past midnight
+
+rules:
+  - id: person_in_driveway_at_night
+    type: zone_intrusion
+    camera: replay
+    zone: driveway
+    classes: [person]
+    when: night
+    ignore_known: true
+    debounce_s: 1.0
+    grace_s: 1.0
+    cooldown_s: 300
+
+  - id: entered_through_gate
+    type: line_crossing
+    camera: replay
+    line: gate
+    direction: in             # in | out | any
+    classes: [person, car, motorcycle, bicycle]
+    when: always
+    ignore_known: true
+    cooldown_s: 60
+
+  - id: loitering_at_porch
+    type: loitering
+    camera: replay
+    zone: porch
+    classes: [person]
+    when: always
+    ignore_known: true
+    debounce_s: 60            # 1 minute in the zone
+    grace_s: 5.0              # brief occlusions keep the timer running
+    cooldown_s: 600
+
+  - id: bike_moved
+    type: object_moved
+    camera: replay
+    classes: [bicycle, motorcycle]
+    min_move: 0.08            # anchor moved this far (normalised) from where it was parked
+    settle_s: 30              # an object still for this long counts as "parked"
+    gone_s: 5                 # a parked object unseen this long counts as "gone"
+    known_person_window_s: 60 # no alert if a known person was on this camera this recently
+    cooldown_s: 300
+
+  - id: camera_offline
+    type: camera_offline
+    camera: "*"
+    max_frame_age_s: 10       # from CameraReader.frame_age()
+    cooldown_s: 900
+
+  - id: camera_covered
+    type: camera_covered
+    camera: "*"
+    debounce_s: 5             # longer than a car's headlights or the IR switching on
+    grace_s: 2
+    cooldown_s: 900
+
+  - id: camera_moved
+    type: camera_moved
+    camera: "*"
+    debounce_s: 10            # a person walking close past the lens hides edges only briefly
+    grace_s: 2
+    cooldown_s: 900
+
+tamper:
+  dark_brightness: 15.0
+  min_detail: 20.0
+  moved_overlap: 0.35
+  refresh_overlap: 0.8
+  refresh_every_s: 600

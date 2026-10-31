@@ -173,3 +173,25 @@ One entry per choice: what we picked, the alternatives, and why.
 - **Alternatives:** matching body crops one by one (TAR only 0.38 at FAR 1e-3 per pair); a long-lived body gallery (clothes change daily); per-person max-score instead of the mean template; letting body evidence override faces.
 - **Why:** measured in a Market-1501 simulation (docs/metrics.md). Thresholds were chosen on even ids under a rule fixed before the run (≤ 2 % strangers named, ≤ 2 % wrong names). On held-out ids: 73 % of family tracks named correctly, 0.2 % wrongly, 0.8 % of strangers given a family name. Averaging a track and comparing with only today's few people makes the problem much easier than Market's 750-person gallery. When unsure, the status is UNKNOWN or AMBIGUOUS, so the failure is a false alarm, not a missed intruder.
 - **Trade-offs / revisit if:** about 1 in 4 family tracks stays unnamed (e.g. seen from behind at the door, from the front later). The stranger rate grows with the number of people in the day's gallery (2.0 % with 8). Thresholds come from Market's outdoor summer scenes; re-check on home footage, and at night under IR, where colour disappears.
+
+### 2026-11-01: Event engine as pure logic with one debounce/cooldown state machine
+
+- **Choice** (`src/homeguard/events/`, `configs/zones.yaml`, `configs/rules.yaml`):
+  - Rules are data: zone intrusion, line crossing with direction, loitering, object (bike) moved/gone, camera offline, camera covered, camera moved.
+  - Each rule has one `Trigger` per (rule, camera, object), with `debounce_s`, `grace_s` and `cooldown_s`.
+  - The engine receives tracks (class, box, known-or-not from Phase 5) and camera health with timestamps, and returns events. It has no I/O.
+- **Alternatives:** hard-coded `if` statements per alert; a general rules library or a complex event processing (CEP) system; per-rule timers without a shared state machine.
+- **Why:**
+  - One small state machine (IDLE → PENDING → FIRED → CLEARED) covers "must last N seconds", "ignore short gaps" and "don't repeat for M minutes". The loitering time is simply its debounce.
+  - Pure functions of (observations, time) can be unit-tested with made-up tracks and clocks: 25 tests, at least one per rule.
+  - Zones are in normalised coordinates, and a track's position is the bottom centre of its box (its feet or wheels, which touch the ground the zone is drawn on).
+  - Line direction is defined "as seen on screen" (image y grows downward; the sign of the cross product is flipped for that), and a crossing must pass between the segment's end points.
+- **Bike moved:** a bicycle or motorcycle that stayed still for `settle_s` is "parked". It alerts if it then moves more than `min_move`, or vanishes after an unknown person was near it, unless a known person was on that camera within `known_person_window_s` (the owner taking it). Hidden with nobody near: no alert.
+- **Tamper:**
+  - Covered: a very dark or featureless small grey frame (mean < 15 or Laplacian variance < 20) for 5 s.
+  - Moved: the Canny edge map of the normal view vs now, with 2 px slack, **corrected for chance** ((raw − chance) / (1 − chance)). On a busy synthetic scene, raw overlap was 0.58 even for a different view; corrected, a different view scores 0.19, a 25 % shift 0.15, and the same view at half brightness 0.84. Alert below 0.35 for 10 s. The reference refreshes every 10 min while the view matches (score ≥ 0.8).
+  - Offline: `CameraReader.frame_age()` > 10 s, with a "back to normal" event on recovery.
+- **Trade-offs / revisit if:**
+  - All thresholds are set from synthetic tests and the rule logic. None is measured on real home cameras yet. A 10 % nudge of the camera (score 0.44) is not detected.
+  - Night without IR looks "dark", which could read as covered: check on the real cameras and raise `dark_brightness` or use a night-only rule if needed.
+  - A real home needs its zones and lines redrawn, and the example geometry on the `replay` camera is only for tests and demos.

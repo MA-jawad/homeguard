@@ -10,6 +10,12 @@ _Last update: 2026-11-01_
 - **Phase 2 detection:** YOLO26m FP16 (mAP50-95 0.527, 5.4 ms, 266 MB VRAM by nvidia-smi). Provisional until laptop benchmark.
 - **Phase 3 tracking:** ByteTrack (`trackers` package). MOT17 static: HOTA 36.9 vs IoU baseline 31.0; ID switches 106 vs 189. imgsz 1280 → HOTA 49.3 (candidate).
 
+## Phase 6 event engine: pure logic done, integration next
+  - [x] `events/geometry.py` (point in polygon, segment crossing with on-screen direction, box anchor = feet), `events/trigger.py` (debounce / grace / cooldown state machine), `events/tamper.py` (covered = dark or featureless; moved = chance-corrected edge overlap vs reference), `events/rules.py` (RuleEngine, 7 rule types).
+  - [x] `configs/zones.yaml` (example zones/line on the replay camera) and `configs/rules.yaml` (night 22:00-06:00, debounce, cooldown).
+  - [x] 25 unit tests (every rule, lighting change vs moved view, brief occlusion, config errors). All tests: 93 pass.
+  - [ ] Not measured on real cameras: tamper thresholds come from synthetic scenes; a 10 % camera nudge is not detected. Next: wire the engine into a live pipeline script, then concept doc.
+
 ## Phase 5 body ReID + identity fusion: done
 Public data only (Market-1501). No DukeMTMC (withdrawn over privacy).
   - [x] torchreid 1.4.0 from the official GitHub repo (pinned commit f8cd150). The PyPI `torchreid` is a third-party 2022 repackaging that fails to import (missing gdown).
@@ -48,5 +54,5 @@ Public data only (LFW). Nothing enrolled, no private faces or embeddings stored.
 - Glass-to-glass latency test and home clips: skipped (shared lab), TODO later.
 
 ## Next
-- Phase 6 event engine, pure logic (zones, lines, loitering, night, bike moved, offline / covered / moved camera, debounce + cooldown).
+- Phase 6: connect CameraReader -> Detector -> Tracker -> Face/ReID -> IdentityResolver -> RuleEngine in one live script; test on the replay camera; concept doc.
 - Later at home: check threshold 0.33 and the gate with my own face on the door camera (CCTV faces score lower than LFW).

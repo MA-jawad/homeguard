@@ -1,0 +1,16 @@
+# Zones and lines per camera (Phase 6). Coordinates are normalised to the frame: x and y from
+# 0 (left/top) to 1 (right/bottom), so they survive a resolution change. A track is "in" a zone
+# when the bottom centre of its box (its feet / wheels) is inside the polygon.
+#
+# These are EXAMPLES on the replay camera (no home cameras exist yet). Redraw them per real camera.
+
+cameras:
+  replay:
+    zones:
+      driveway: [[0.05, 0.55], [0.95, 0.55], [0.95, 1.0], [0.05, 1.0]]
+      porch: [[0.60, 0.30], [0.95, 0.30], [0.95, 0.55], [0.60, 0.55]]
+      bike_spot: [[0.05, 0.35], [0.35, 0.35], [0.35, 0.60], [0.05, 0.60]]
+    lines:
+      # Walking from the street (bottom) up through the gate counts as "in".
+      # in_side: the side of the line a -> b that is "inside" the property (left or right).
+      gate: {a: [0.20, 0.80], b: [0.80, 0.80], in_side: left}
