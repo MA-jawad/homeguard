@@ -10,8 +10,8 @@ _Last update: 2026-11-01_
 - **Phase 2 detection:** YOLO26m FP16 (mAP50-95 0.527, 5.4 ms, 266 MB VRAM by nvidia-smi). Provisional until laptop benchmark.
 - **Phase 3 tracking:** ByteTrack (`trackers` package). MOT17 static: HOTA 36.9 vs IoU baseline 31.0; ID switches 106 vs 189. imgsz 1280 → HOTA 49.3 (candidate).
 
-## In progress
-- **Phase 4 face recognition** (public data only: LFW). Nothing enrolled, no private faces stored.
+## Phase 4 face recognition: done
+Public data only (LFW). Nothing enrolled, no private faces or embeddings stored.
   - [x] insightface 2.1 + onnxruntime-gpu 1.31.1. GPU provider works after preloading the CUDA 13 libs that torch ships (+ `nvidia-curand`). Rough check: ArcFace R50 4.2 ms GPU vs 23 ms CPU.
   - [x] LFW downloaded: 5749 people, 13,233 images, official pairs.txt (6000 pairs).
   - [x] `vision/face.py`: SCRFD + ArcFace wrapper (GPU, CPU fallback with a warning), alignment, quality gate (size, score, blur, yaw, pitch).
@@ -22,7 +22,7 @@ _Last update: 2026-11-01_
   - [x] Final gate on clean LFW: 95.4 % pass. Metrics written to docs/metrics.md.
   - [x] VRAM (nvidia-smi): buffalo_l 566 MB, buffalo_s 206 MB, buffalo_l + YOLO26m in one process 754 MB (budget 5 GB). Face detect 9.1 ms + embed 4.0 ms per face.
   - [x] decisions.md: model, ORT packaging, no batching, threshold 0.33, gate, enrolment/privacy.
-  - [ ] final concept doc, CLAUDE.md status.
+  - [x] docs/concepts/phase4_face.md (10 interview Q&As), CLAUDE.md status.
   - [x] Face models: buffalo_l (SCRFD-10G + ArcFace R50) and buffalo_s (SCRFD-500M + MobileFaceNet) in ~/hg-data/weights/insightface.
 
 ## Failed / skipped
@@ -32,4 +32,5 @@ _Last update: 2026-11-01_
 - Glass-to-glass latency test and home clips: skipped (shared lab), TODO later.
 
 ## Next
-- Finish Phase 4 docs (decisions, concept doc), then Phase 5 body ReID.
+- Phase 5 body ReID (OSNet), waiting for your go.
+- Later at home: check threshold 0.33 and the gate with my own face on the door camera (CCTV faces score lower than LFW).

@@ -60,6 +60,8 @@ Rejecting a face is cheap: a track gives many frames, so we simply wait for a be
 
 - **InsightFace buffalo_l (SCRFD-10G + ArcFace R50):** 99.65% LFW accuracy and TAR 0.9987 at FAR 1e-5. buffalo_s (SCRFD-500M + MobileFaceNet) reaches 99.33% and 0.9953, which is 3.5× more misses at the strict threshold. Faces run only on the door camera and only for person tracks, so the extra 8 ms is affordable.
 - **ONNX Runtime with our own sessions:** the GPU/CPU choice is explicit and logged, and the same ONNX files will be used for TensorRT in phase 9.
+- **One face per embedding call:** measured faster than batching under ORT's CUDA provider, where any change of batch size cost ~45 ms.
+- **Cost:** 566 MB VRAM alone, 754 MB together with YOLO26m (nvidia-smi), so the 5 GB budget is not a concern.
 - **Mean template per person:** averaging cancels lighting and pose noise, and one comparison per person keeps matching cheap.
 - **Consistency check at enrolment:** each photo must match the mean of the others. This catches a photo of the wrong person, which would otherwise poison the template for months.
 
@@ -109,7 +111,7 @@ Rejecting a face is cheap: a track gives many frames, so we simply wait for a be
    A: From experiments, not guesses. I degraded one image of each LFW pair and measured TAR at my threshold. 32 px faces keep TAR at 0.989 while 12 px drops to 0.70; blur σ = 3 drops TAR to 0.962, and its median sharpness is 8.8, below my threshold of 15. Pose limits sit at the edge of what LFW covers, because scores didn't drop inside that range.
 
 8. **Q: How much GPU does this cost?**
-   A: See docs/metrics.md: SCRFD-10G about 9 ms and ArcFace R50 about 4 ms per face on the RTX 2000 Ada, with the per-process VRAM from nvidia-smi listed there, alone and together with YOLO26m.
+   A: Measured with nvidia-smi per process: SCRFD-10G + ArcFace R50 use 566 MB; together with YOLO26m in one process, 754 MB, far under my 5 GB budget. Face detection takes 9.1 ms per image and embedding 4.0 ms per face on the RTX 2000 Ada. One surprise: batching faces in one ArcFace call was slower, because every change of batch size cost ~45 ms in ONNX Runtime's CUDA provider. So I embed one face per call (p95 dropped from 64 to 7.9 ms).
 
 9. **Q: How do you protect the biometric data?**
    A: Embeddings are biometric data. Nothing private is ever on the shared lab PC: the enrolment script refuses to run without `HG_PRIVATE_MACHINE=1`, and the gallery refuses to save inside the repo. The file is chmod 600 under ~/hg-data/private on the home laptop. I developed and evaluated on LFW only, and the tests use random vectors.
