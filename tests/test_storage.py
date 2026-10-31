@@ -183,3 +183,18 @@ def test_retention_by_age_and_by_size(tmp_path):
     assert not (tmp_path / "d2" / "a.mp4").exists()
     assert (tmp_path / "d2" / "b.mp4").exists() and (tmp_path / "d3" / "c.jpg").exists()
     assert (tmp_path / "events.jsonl").exists()
+
+
+def test_clip_keeps_target_rate_from_a_slower_irregular_source(tmp_path):
+    # Frames every 0.077 s (13 fps pipeline): the schedule must keep ~10 fps, not every 2nd frame.
+    rec = ClipRecorder(ClipConfig(pre_s=3, post_s=0.5, fps=10, max_width=320), tmp_path)
+    job = None
+    for i in range(80):
+        t = i * 0.077
+        rec.push("cam", frame(i, 640, 360), t)
+        if job is None and t >= 3.0:
+            job = rec.start("cam", "ev3", t, "d")
+    assert job.done.wait(30)
+    times = [t for t, _ in job.frames]
+    rate = (len(times) - 1) / (times[-1] - times[0])
+    assert 8.5 <= rate <= 10.5

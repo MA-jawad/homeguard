@@ -14,6 +14,7 @@ from __future__ import annotations
 import argparse
 import json
 import logging
+import os
 import signal
 import threading
 import time
@@ -24,11 +25,20 @@ from pathlib import Path
 import numpy as np
 import psutil
 
-from homeguard.config import data_dir, load_cameras
+from dotenv import load_dotenv
+
+from homeguard.bot.alerts import AlertBot
+from homeguard.bot.transport import FakeTransport, TelegramTransport
+from homeguard.config import REPO_ROOT, data_dir, load_cameras
 from homeguard.events.rules import RuleEngine
 from homeguard.ingest.reader import CameraReader
 from homeguard.logging_setup import setup_logging
+from homeguard.hub import EventHub
 from homeguard.pipeline import Pipeline, load_pipeline_config
+from homeguard.storage.clips import ClipRecorder
+from homeguard.storage.config import load_storage_config
+from homeguard.storage.crypto import EmbeddingCipher, KeyMissing
+from homeguard.storage.db import Database
 
 log = logging.getLogger("homeguard.main")
 
@@ -63,6 +73,39 @@ def summary(stats: dict[str, Stats], elapsed: float, cpu_percent: float, readers
     return out
 
 
+def build_hub(pipeline: Pipeline, bot_dry_run: bool):
+    """Database + clip recorder + (optional) Telegram bot around the pipeline."""
+    load_dotenv(REPO_ROOT / ".env", override=False)
+    storage = load_storage_config()
+    try:
+        cipher = EmbeddingCipher.from_env()
+    except KeyMissing as e:
+        log.warning("%s. Events are stored, but no face/body samples (guest approval disabled).", e)
+        cipher = None
+    db = Database(storage.db_path, cipher)
+    for cam_id in pipeline.cfg.cameras:
+        db.upsert_camera(cam_id, role="door" if cam_id in pipeline.cfg.face_cameras else "")
+    clips = ClipRecorder(storage.clips, storage.media_dir)
+    hub = EventHub(pipeline, db, clips, storage)
+    token, chat = os.environ.get("TELEGRAM_BOT_TOKEN"), os.environ.get("TELEGRAM_CHAT_ID")
+    transport = None
+    if bot_dry_run:
+        transport = FakeTransport(echo=True)
+        chat = chat or "0"
+    elif token and chat:
+        # The transport needs the bot's handlers and the bot needs the transport: late binding.
+        transport = TelegramTransport(token, on_callback=lambda c, d: hub.bot.on_callback(c, d),
+                                      on_text=lambda c, t: hub.bot.on_text(c, t))
+    else:
+        log.warning("no TELEGRAM_BOT_TOKEN/TELEGRAM_CHAT_ID: events go to the database only")
+    if transport is not None:
+        hub.bot = AlertBot(transport, db, int(chat), on_guest_added=hub.refresh_galleries)
+    n = hub.load_face_gallery(datetime.now())
+    log.info("storage: %s; %d people with faces in the gallery; bot: %s", storage.db_path, n,
+             type(transport).__name__ if transport else "off")
+    return hub, transport
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("--cameras", nargs="+", help="override pipeline.yaml cameras")
@@ -72,6 +115,9 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--no-snapshots", action="store_true")
     parser.add_argument("--rules", type=Path, help="rules file (default configs/rules.yaml)")
     parser.add_argument("--zones", type=Path, help="zones file (default configs/zones.yaml)")
+    parser.add_argument("--no-storage", action="store_true", help="no database, clips or alerts (benchmarks)")
+    parser.add_argument("--bot-dry-run", action="store_true",
+                        help="log the Telegram messages instead of sending them (no token needed)")
     args = parser.parse_args(argv)
     setup_logging(log_file=data_dir() / "logs" / "homeguard_main.log")
 
@@ -88,6 +134,7 @@ def main(argv: list[str] | None = None) -> int:
 
     log.info("loading models")
     pipeline = Pipeline(cfg, engine=RuleEngine.from_config(args.rules, args.zones))
+    hub, transport = (None, None) if args.no_storage else build_hub(pipeline, args.bot_dry_run)
     stats = {c: Stats() for c in cfg.cameras}
     with ExitStack() as stack:
         readers = {c: stack.enter_context(CameraReader(all_cams[c])) for c in cfg.cameras}
@@ -113,10 +160,15 @@ def main(argv: list[str] | None = None) -> int:
                 item = readers[c].read_latest(newer_than=last_id[c])
                 now = datetime.now()
                 if item is None:
-                    pipeline.health_only(c, now, readers[c].frame_age())
+                    records = pipeline.health_only(c, now, readers[c].frame_age())
+                    if hub is not None and records:
+                        hub.on_records(c, records, now, time.monotonic())
                     continue
                 frame, grab_ts, last_id[c] = item
                 records, timing, _ = pipeline.process(c, frame, now, grab_ts, readers[c].frame_age())
+                if hub is not None:
+                    hub.on_frame(c, frame, grab_ts, now)
+                    hub.on_records(c, records, now, grab_ts)
                 s = stats[c]
                 s.frames += 1
                 s.total_ms.append(timing.total)
@@ -128,9 +180,15 @@ def main(argv: list[str] | None = None) -> int:
                 did_work = True
             if not did_work:
                 time.sleep(0.002)  # nothing new from any camera: do not spin the CPU
+            if hub is not None:
+                hub.housekeeping(datetime.now())
         elapsed = time.monotonic() - start
         cpu = process.cpu_percent(None)
         result = summary(stats, elapsed, cpu, readers)
+    if hub is not None:
+        hub.clips.flush()  # finish clips of the last events before exiting
+    if transport is not None and hasattr(transport, "stop"):
+        transport.stop()
     log.info("stopped; summary %s", json.dumps(result))
     if args.stats_json:
         args.stats_json.parent.mkdir(parents=True, exist_ok=True)

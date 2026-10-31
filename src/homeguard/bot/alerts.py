@@ -80,6 +80,11 @@ class AlertBot:
         self.db.update_event(record.id, telegram_message_id=message_id)
         return message_id
 
+    def send_clip(self, event_id: str, clip: Path) -> None:
+        """Clips finish a few seconds after the alert (they include time AFTER the event)."""
+        if Path(clip).is_file():
+            self.transport.send(self.chat_id, f"Clip for event {event_id}", video=Path(clip))
+
     # -- in --
 
     def _authorised(self, chat_id: int) -> bool:

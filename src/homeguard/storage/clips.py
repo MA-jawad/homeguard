@@ -32,7 +32,7 @@ log = logging.getLogger(__name__)
 class ClipJob:
     path: Path
     until: float                      # stop collecting at this time (event time + post_s)
-    frames: list[np.ndarray] = field(default_factory=list)
+    frames: list[tuple[float, np.ndarray]] = field(default_factory=list)  # (time, frame)
     done: threading.Event = field(default_factory=threading.Event)
 
 
@@ -43,7 +43,7 @@ class ClipRecorder:
         self.cfg = cfg
         self.folder = folder
         self.buffers: dict[str, deque[tuple[float, np.ndarray]]] = {}
-        self.last_kept: dict[str, float] = {}
+        self.next_due: dict[str, float] = {}
         self.jobs: dict[str, list[ClipJob]] = {}
 
     def _small(self, frame: np.ndarray) -> np.ndarray:
@@ -54,10 +54,15 @@ class ClipRecorder:
         return cv2.resize(frame, (self.cfg.max_width, int(h * scale) // 2 * 2), interpolation=cv2.INTER_AREA)
 
     def push(self, camera: str, frame: np.ndarray, t: float) -> None:
-        """Offer a frame at time t (seconds). Kept only every 1/fps seconds."""
-        if t - self.last_kept.get(camera, -np.inf) < 1.0 / self.cfg.fps - 1e-6:
+        """Offer a frame at time t (seconds). Kept on a 1/fps schedule.
+
+        A schedule ("next one due at") rather than "at least 1/fps since the last kept one": with
+        frames arriving every 0.077 s, the latter keeps every second frame (6.5 fps instead of 10)."""
+        step = 1.0 / self.cfg.fps
+        due = self.next_due.get(camera, -np.inf)
+        if t < due:
             return
-        self.last_kept[camera] = t
+        self.next_due[camera] = max(due + step, t - step)  # catch up after a gap, but never burst
         small = self._small(frame)
         buf = self.buffers.setdefault(camera, deque())
         buf.append((t, small))
@@ -65,7 +70,7 @@ class ClipRecorder:
             buf.popleft()
         for job in list(self.jobs.get(camera, [])):
             if t <= job.until:
-                job.frames.append(small)
+                job.frames.append((t, small))
             else:
                 self.jobs[camera].remove(job)
                 threading.Thread(target=self._encode, args=(job,), daemon=True, name="clip-encode").start()
@@ -73,7 +78,7 @@ class ClipRecorder:
     def start(self, camera: str, event_id: str, t: float, day: str) -> ClipJob:
         """Begin a clip for an event at time t: buffered past frames now, future ones as they arrive."""
         path = self.folder / day / f"{event_id}.mp4"
-        job = ClipJob(path, t + self.cfg.post_s, [f for _, f in self.buffers.get(camera, [])])
+        job = ClipJob(path, t + self.cfg.post_s, list(self.buffers.get(camera, [])))
         self.jobs.setdefault(camera, []).append(job)
         return job
 
@@ -89,18 +94,22 @@ class ClipRecorder:
             if not job.frames:
                 return
             job.path.parent.mkdir(parents=True, exist_ok=True)
-            h, w = job.frames[0].shape[:2]
+            h, w = job.frames[0][1].shape[:2]
+            # Play back at the rate the frames were really kept, so the clip runs at real speed even
+            # when the pipeline delivered fewer frames than cfg.fps.
+            span = job.frames[-1][0] - job.frames[0][0]
+            fps = min(self.cfg.fps, max(1.0, (len(job.frames) - 1) / span)) if span > 0 else self.cfg.fps
             cmd = [imageio_ffmpeg.get_ffmpeg_exe(), "-y", "-loglevel", "error",
-                   "-f", "rawvideo", "-pix_fmt", "bgr24", "-s", f"{w}x{h}", "-r", str(self.cfg.fps), "-i", "-",
+                   "-f", "rawvideo", "-pix_fmt", "bgr24", "-s", f"{w}x{h}", "-r", f"{fps:.3f}", "-i", "-",
                    "-c:v", "libx264", "-preset", "veryfast", "-crf", "26", "-pix_fmt", "yuv420p",
                    "-movflags", "+faststart", str(job.path)]
             with subprocess.Popen(cmd, stdin=subprocess.PIPE) as proc:
-                for frame in job.frames:
+                for _, frame in job.frames:
                     if frame.shape[:2] != (h, w):
                         frame = cv2.resize(frame, (w, h))
                     proc.stdin.write(np.ascontiguousarray(frame).tobytes())
                 proc.stdin.close()
-            log.info("clip saved %s (%d frames)", job.path, len(job.frames))
+            log.info("clip saved %s (%d frames, %.1f fps, %.1f s)", job.path, len(job.frames), fps, span)
         except Exception:
             log.exception("clip %s failed", job.path)
         finally:

@@ -340,4 +340,33 @@ The fixes were chosen after looking at MOT17-04/09 failures. MOT17-02 is the fai
 
 **Reading:** about 4 in 5 expected events are found. About 2 in 5 pipeline events are extra, mostly repeats for the same person after the tracker loses them. For home alerts, repeats inside a rule's cooldown are less harmful than misses. The planned fix is re-linking a new track to a recently lost one with the body embedding (Phase 5 OSNet) before it can fire.
 
+## Storage, clips and alerts (Phase 7)
+
+### Full system live: pipeline + database + clips + bot (dry run)
+
+`HG_EMBEDDING_KEY=<throwaway> uv run python -m homeguard.main --cameras mot09 mot04 --face-cameras mot09 --seconds 40 --bot-dry-run --rules configs/eval/mot17_rules.yaml --zones configs/eval/mot17_zones.yaml`, 2026-11-01, ending 04:57. Two public fake cameras (MOT17-09 as the door camera, MOT17-04). Fresh database. Snapshots on, clips on, Telegram messages logged instead of sent. Raw: `~/hg-data/logs/e2e_run2.json`, `e2e_run2.log`.
+
+**GPU shared:** nvidia-smi showed 40 % GPU utilisation just before this run from a process not listed as a compute app (not HomeGuard). Treat the fps and latency as a lower bound.
+
+| Machine | Camera | Processed fps | Grab → done p50 / p95 ms | Events | Event latency p50 ms | Process CPU |
+|---|---|---|---|---|---|---|
+| lab PC, RTX 2000 Ada 16 GB (GPU shared) | mot09 (door, faces) | 10.7 | 59.3 / 231.2 | 43 | 56.0 | 176 % (both cameras) |
+| | mot04 | 10.7 | 45.1 / 88.7 | 17 | 35.1 | |
+| laptop RTX 4060 8 GB | | | | | | |
+
+- 60 events in 40 s → 60 alerts + 60 clips in the dry-run log (120 messages). Every event got a database row, a snapshot and a clip.
+- **Clips:** 9.8–9.9 s each (5 s before + 5 s after), 88–96 frames, written at the real kept rate (8.8–9.6 fps).
+- **Clip bug found in the first run (04:54):** frames arrived at ~13 fps, and "keep one if ≥ 0.1 s since the last" kept every second frame (≈ 6.5 fps). The clip was encoded at 10 fps, so it played about 1.5× too fast and was only ~5.5 s long. Fixed with a keep schedule plus encoding at the measured rate (test: `test_clip_keeps_target_rate_from_a_slower_irregular_source`).
+- **Cost of writing events:** compared with the benchmark without storage (Phase 6, 13.9 fps for mot09 among 4 cameras, GPU idle), the main loop now also writes snapshots (1080p JPEG), database rows and clip frames. The busy mot09 shop front, with an event every second, has a p95 latency of 231 ms. Moving snapshot and database writes to a background thread is the obvious next step; not done yet.
+
+### Guest flow (no Telegram token)
+
+`uv run python -m homeguard.bot --dry-run`: two synthetic events with random "embeddings". The owner presses "Allow as guest" → "Ravi Kumar" → "cousin" → "7 days" on the first, and "Intruder" on the second; then a different chat presses a button.
+- **Guest:** stored with a 7-day pass, 2 face + 3 body samples linked, gallery hook called.
+- **Intruder:** marked, its 5 pending samples deleted.
+- **Other chat:** ignored.
+- 7 messages sent.
+
+Tests: `tests/test_bot.py` (8), `tests/test_hub.py` (5), `tests/test_storage.py` (14).
+
 ## Runtime (Phase 9)

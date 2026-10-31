@@ -108,6 +108,9 @@ class Pipeline:
         self.identity = IdentityResolver(load_identity_config())
         self.sink = EventSink(cfg.event_dir, cfg.snapshots)
         self.cameras: dict[str, CameraState] = {}
+        # (camera, track) -> last good face embeddings: if the person is unknown, these become the
+        # "pending" samples the owner may later approve as a guest (Phase 7). Kept in memory only.
+        self.face_samples: dict[tuple[str, int], list[np.ndarray]] = {}
 
         self.face = self.gallery = self.face_threshold = None
         if with_face and cfg.face_cameras:
@@ -160,9 +163,12 @@ class Pipeline:
             for f, owner in zip(good, owners):
                 if owner is None:
                     continue
+                tid = int(tracked.tracker_id[person_idx[owner]])
                 match = self.gallery.match(f.embedding, self.face_threshold)
-                self.identity.observe_face(camera_id, int(tracked.tracker_id[person_idx[owner]]), match.name,
-                                           match.score, now)
+                self.identity.observe_face(camera_id, tid, match.name, match.score, now)
+                samples = self.face_samples.setdefault((camera_id, tid), [])
+                samples.append(f.embedding)
+                del samples[:-5]
         t3 = time.perf_counter()
 
         # Body ReID: each person track every Nth frame, if the box is big enough to be useful.
@@ -218,4 +224,5 @@ class Pipeline:
         for tid, seen in list(cam.last_seen.items()):
             if mono - seen > self.cfg.forget_track_s:
                 self.identity.end_track(camera_id, tid)
+                self.face_samples.pop((camera_id, tid), None)
                 del cam.last_seen[tid]

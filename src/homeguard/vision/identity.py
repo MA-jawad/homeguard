@@ -207,6 +207,11 @@ class IdentityResolver:
             gallery.add(track.identity.name, [track.bodies[-1]])
         return track.identity
 
+    def add_known_body(self, name: str, embeddings: list[np.ndarray], now: datetime) -> None:
+        """Add body samples of a person named outside the face step (e.g. a guest the owner just
+        approved in Telegram) to today's gallery. They expire with the day like all body samples."""
+        self._gallery_for(now).add(name, [np.asarray(e, np.float32) for e in embeddings])
+
     def end_track(self, camera: str, track_id: int) -> None:
         self.tracks.pop((camera, track_id), None)
 
