@@ -226,3 +226,24 @@ One entry per choice: what we picked, the alternatives, and why.
 - **Alternatives:** a per-zone cooldown (merges different people too); smoothing the anchor over several frames (adds latency); requiring N frames on the new side; re-linking new tracks to lost ones with OSNet embeddings (better, more work, planned).
 - **Why:** in the MOT17 replay test (docs/metrics.md), a track standing on a line fired up/down/up/down within 0.4 s, and a reflection re-detected under new ids fired 7 zone entries. Hysteresis also removed a real bug: whole-pixel positions landing exactly on the line were never counted as crossing. On the held-out MOT17-02 (zones fixed before the change), precision rose from 56 to 60 % with recall about the same (80 → 82 %).
 - **Trade-offs:** a person who steps 1–2 % past a line and back is not counted. Dedupe can merge two different people entering at the same spot within 10 s. The remaining false entries (~2 in 5 events) come mostly from tracker ID switches during occlusion.
+
+### 2026-11-01: Storage: SQLite + SQLAlchemy, embeddings encrypted with Fernet
+
+- **Choice** (`src/homeguard/storage/`, `configs/storage.yaml`):
+  - SQLite file under `~/hg-data/db/` through SQLAlchemy 2.0 ORM, with tables cameras, persons, guests (with `expires_at`), embeddings, events and visits.
+  - Embeddings are stored only as Fernet tokens (AES-128-CBC + HMAC-SHA256), with the key `HG_EMBEDDING_KEY` from `.env`. Without a key, storing or reading embeddings raises an error; there is no plaintext fallback.
+- **Alternatives:** Postgres now (a server to run; planned in Docker for phase 9, and the ORM makes it a URL change); the `.npz` gallery from Phase 4 (no expiry, no history); full-disk encryption only (doesn't protect a copied database file); SQLCipher for the whole database (an extra native dependency; events and paths are less sensitive than biometric vectors).
+- **Why:** a face embedding is biometric data: it identifies a person and can't be changed like a password. Encrypting it at the field level means a leaked database file or backup is useless without the key, and Fernet's authentication tag rejects a wrong key instead of returning garbage (tested). Guests are a person plus a pass with an expiry: an expired guest drops out of the gallery at once and is deleted with their embeddings by `remove_expired_guests`. Embeddings of an unknown person (kept so the owner can say "allow as guest") are "pending" and purged after `pending_embedding_days` (2).
+- **Clips and retention:** a 5 s ring buffer per camera (10 fps, ≤ 1280 px) plus 5 s after the event, encoded to H.264 MP4 in a background thread. Snapshots and clips are deleted after 14 days, or oldest-first above 20 GB.
+
+### 2026-11-01: Consent and India's DPDP Act (not legal advice)
+
+- **Context:** the Digital Personal Data Protection Act, 2023 governs digital personal data in India. As I read it, it does not apply to personal data processed by an individual for a personal or domestic purpose (Section 3(c)(i)), which is what a home camera is. It has no special "sensitive data" category, but biometrics are clearly personal data.
+- **What HomeGuard does anyway** (the Act's principles are good engineering):
+  - **Notice and consent:** each person gets a `consent_note` (who agreed, when). Family members are asked before enrolment, and guests are added only by the owner after seeing them, with an expiry.
+  - **Purpose limitation:** embeddings are used only for recognition at home, never shared or sent out.
+  - **Data minimisation:** body embeddings for one day only; guest data deleted when the pass expires; an unknown person's vectors purged after 2 days unless the owner decides.
+  - **Storage limitation:** media retention of 14 days / 20 GB.
+  - **Security:** encrypted embeddings, secrets only in `.env`, and nothing biometric on the shared lab PC (only synthetic or public data there).
+  - **Erasure:** removing a person deletes their embeddings (cascade).
+- **Open points:** cameras that see the street or a neighbour's gate capture people who never agreed, so point cameras at our own property and mask public areas. If HomeGuard were ever offered to others as a product, the domestic exemption would not cover it: check the Act and its Rules as notified then.

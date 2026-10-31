@@ -10,6 +10,10 @@ _Last update: 2026-11-01_
 - **Phase 2 detection:** YOLO26m FP16 (mAP50-95 0.527, 5.4 ms, 266 MB VRAM by nvidia-smi). Provisional until laptop benchmark.
 - **Phase 3 tracking:** ByteTrack (`trackers` package). MOT17 static: HOTA 36.9 vs IoU baseline 31.0; ID switches 106 vs 189. imgsz 1280 → HOTA 49.3 (candidate).
 
+## Phase 7 storage + Telegram bot: in progress
+  - [x] Storage: SQLite + SQLAlchemy (cameras, persons, guests with expiry, embeddings, events, visits) at ~/hg-data/db; embeddings encrypted with Fernet (key HG_EMBEDDING_KEY in .env; no key = refuse). Clip saver (5 s before + 5 s after, H.264), retention (14 days / 20 GB). Consent + DPDP Act note in decisions.md. 13 tests (synthetic data only).
+  - [ ] Telegram bot with mock backend + guest flow, pipeline hookup, concept doc.
+
 ## Phase 6 event engine + full pipeline: done
   - [x] `events/geometry.py` (point in polygon, segment crossing with on-screen direction, box anchor = feet), `events/trigger.py` (debounce / grace / cooldown state machine), `events/tamper.py` (covered = dark or featureless; moved = chance-corrected edge overlap vs reference), `events/rules.py` (RuleEngine, 7 rule types).
   - [x] `configs/zones.yaml` (example zones/line on the replay camera) and `configs/rules.yaml` (night 22:00-06:00, debounce, cooldown).

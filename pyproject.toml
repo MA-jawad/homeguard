@@ -8,13 +8,16 @@ authors = [
 ]
 requires-python = ">=3.12"
 dependencies = [
+    "cryptography>=50.0.2",
     "imageio-ffmpeg>=0.7.0",
     "insightface>=2.1",
     "nvidia-curand>=10.4,<11",
     "onnxruntime-gpu>=1.31.1",
     "psutil>=7.2.2",
     "python-dotenv>=1.2.4",
+    "python-telegram-bot>=22.8",
     "pyyaml>=6.0.3",
+    "sqlalchemy>=2.1.6",
     "supervision>=0.31.3",
     "torch>=2.15.0",
     "torchreid",

@@ -1,0 +1,15 @@
+# Storage (Phase 7): database, event clips and how long things are kept.
+
+db_path: null              # null = <HG_DATA_DIR or ~/hg-data>/db/homeguard.sqlite
+media_dir: null            # null = <HG_DATA_DIR or ~/hg-data>/events  (snapshots + clips)
+
+clips:
+  pre_s: 5                 # seconds kept BEFORE the event (ring buffer per camera)
+  post_s: 5                # seconds recorded AFTER the event
+  fps: 10                  # frames stored per second (camera sends ~30; 10 is enough to see what happened)
+  max_width: 1280          # frames are scaled down to this width before storing
+
+retention:
+  days: 14                 # delete snapshots and clips older than this
+  max_gb: 20               # and delete the oldest ones while the folder is bigger than this
+  pending_embedding_days: 2  # embeddings of an unknown person, kept only until the owner decides
