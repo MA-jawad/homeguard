@@ -205,3 +205,14 @@ One entry per choice: what we picked, the alternatives, and why.
 - **Alternatives:** one rule for all alerts (any known identity silences everything); never silencing anything (every family movement alerts, so people start ignoring alerts); a per-alert confidence score instead of two classes.
 - **Why:** in the Market-1501 simulation (docs/metrics.md), body ReID gave a stranger a family name in **0.8 % of tracks with 4 family members and 2.0 % with 8**. For a daytime "someone in the driveway" alert, a 2 % chance of silencing a stranger is an acceptable price for not alerting on family every few minutes. For a break-in, a missed alert costs too much, and a stranger in the same clothes as a family member is exactly the case to worry about. A face match is about 1000× stricter (LFW: FAR 1e-5 at threshold 0.33), and "fresh" means the face was seen within 2 minutes on this track, not inherited through a body match on another camera.
 - **Trade-offs:** family members walking in the garden at night will cause high alerts unless they pass the door camera within 2 minutes. At home, tune the night hours, or add a "family home" switch (Wi-Fi presence) that changes notification behaviour, not the rule severity. Tests: `tests/test_events.py` (severity section).
+
+### 2026-11-01: One process for all cameras, shared models
+
+- **Choice:** `python -m homeguard.main` runs every camera in one process: one reader thread per camera, one main loop, and one copy of each model (YOLO, face, OSNet). Per-camera state is only the tracker. The identity resolver and the rule engine are shared.
+- **Alternatives:** one process per camera (measured); a process per model with queues between them; batching frames from all cameras into one detector call (not built yet).
+- **Why:** measured with 4 public 1080p/720p fake cameras (docs/metrics.md, 2026-11-01):
+  - **Shared:** 870 MB VRAM and 230 % CPU, about 14 fps per camera, latency p50 26–48 ms.
+  - **Per camera:** 105 fps total, but 1686 MB VRAM and 485 % CPU.
+  - The deciding point is **identity**: the door camera's face matches fill the same-day body gallery that every other camera reads, and the "same person in two places" check needs all cameras. In one process this is a shared Python object. Separate processes would need a shared store and messaging, which adds latency, failure modes and code to explain.
+  - 14 fps per static camera is enough: Phase 3 showed half the frame rate costs 0.2 HOTA on static scenes. The latest-frame reader means a slow loop skips frames instead of falling behind (latency stays ~30–50 ms).
+- **Revisit if:** more cameras or the laptop drop below ~10 fps per camera. The first fix is batching all cameras' frames into one YOLO call (one GPU call instead of four), then TensorRT (phase 9), before splitting processes.

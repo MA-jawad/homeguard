@@ -268,4 +268,31 @@ One held-out simulated day: door crops (left) → the same person on another cam
 - **762 MB is far under the 5 GB budget.** OSNet adds only 8 MB over YOLO + faces (754 MB, Phase 4), because it shares PyTorch's CUDA context with YOLO.
 - **The times are inflated:** another user's process (not HomeGuard) was running on the shared GPU at 91 % utilisation during this run. Use the per-model tables for speed; this row is for VRAM.
 
+## Events and full pipeline (Phase 6)
+
+### Multi-camera live run: one shared process vs one process per camera
+
+4 fake RTSP cameras from MediaMTX (`scripts/fake_camera.py --streams ...`), all public footage: MOT17-02, MOT17-04, MOT17-09 (1920×1080, 30 fps, looping) and the COCO loop (`replay`, 1280×720). Full pipeline per frame: YOLO26m FP16 (conf 0.1) → ByteTrack → OSNet-AIN on person tracks every 5th frame → identity → rules (`configs/eval/mot17_rules.yaml`). mot09 plays the door camera: SCRFD + ArcFace on every frame, with an empty gallery (lab PC), so every face is "unknown". No snapshots during the benchmark.
+
+`uv run python scripts/bench_multicam.py --seconds 120`, 2026-11-01 04:33–04:37. GPU idle before and between the runs (nvidia-smi: 0 %, no other compute process). Raw: `~/hg-data/logs/bench_multicam_20261101_043729.json`.
+
+| Machine | Setup | Camera | Processed fps (camera sends ~30) | Grab → done p50 / p95 ms | Pipeline p50 ms (detect / ReID / face) | CPU (process) | VRAM (nvidia-smi) |
+|---|---|---|---|---|---|---|---|
+| lab PC, RTX 2000 Ada 16 GB | **one process, shared models** | mot02 | 13.8 | 33.3 / 65.9 | 14.9 (6.0 / 7.8 / –) | **230 %** total | **870 MB** total |
+| | | mot04 | 13.9 | 34.2 / 52.7 | 15.6 (6.0 / 8.1 / –) | | |
+| | | mot09 (door, faces) | 13.9 | 47.6 / 70.3 | 30.2 (5.9 / 7.9 / 14.9) | | |
+| | | replay | 14.0 | 25.9 / 42.7 | 7.1 (6.2 / – / –) | | |
+| lab PC, RTX 2000 Ada 16 GB | one process per camera (4 at once) | mot02 | 28.1 | 34.2 / 59.8 | 30.2 (18.5 / 10.6 / –) | 124 % | 272 MB |
+| | | mot04 | 28.7 | 35.8 / 59.1 | 31.3 (18.8 / 11.2 / –) | 126 % | 272 MB |
+| | | mot09 (door, faces) | 18.6 | 69.4 / 98.1 | 53.0 (16.4 / 9.4 / 26.7) | 141 % | 870 MB |
+| | | replay | 29.9 | 29.5 / 50.6 | 26.6 (23.2 / – / –) | 94 % | 272 MB |
+| | | **total** | **105** | | | **485 %** | **1686 MB** |
+| laptop RTX 4060 8 GB | | | | | | | |
+
+- "Grab → done" = from the moment the reader thread grabbed the frame to the end of `Pipeline.process` for it (detection, tracking, identity, rules and event writing). Events are created inside that step, so event latency is the same: p50 32.5 ms (mot04), 48.2 ms (mot09) in the shared process. Network/encoder delay before the grab is not included (that is the glass-to-glass test, still TODO).
+- **Shared process:** the cameras are processed one after another in one loop, so each gets about 14 fps (≈ 1000 / (15 + 16 + 30 + 7) ms). The GPU waits while Python does pre/post-processing.
+- **One process per camera:** the four overlap their CPU and GPU work, so total throughput is 1.9× higher (105 vs 56 fps). The cost is about 1.9× the VRAM (each process has its own CUDA context and model copies) and 2.1× the CPU, and stage times go up from contention (detect 6 → 18 ms).
+- Both fit the 5 GB VRAM budget. For the decision, see docs/decisions.md.
+- **Camera-moved check on real footage:** the 3 static MOT17 cameras raised no covered/moved alert in either run. The COCO slideshow (a new photo every second) raised "moved" and cleared when the loop returned to the first image. That is correct behaviour for a view that really changes.
+
 ## Runtime (Phase 9)

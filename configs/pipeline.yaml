@@ -1,0 +1,10 @@
+# Live pipeline settings (Phase 6): which cameras run, which have face recognition, how often.
+
+cameras: [replay]          # ids from cameras.yaml to run (override with --cameras)
+face_cameras: []           # door cameras: SCRFD + ArcFace run only on these (faces are too small elsewhere)
+reid_every_n: 5            # embed each person track's body crop every Nth processed frame
+min_reid_height_px: 64     # person boxes shorter than this are too small for useful body ReID
+tamper_every_s: 1.0        # covered / moved check per camera (cheap, but no need for every frame)
+forget_track_s: 30         # a tracker id unseen this long is ended in the identity resolver
+event_dir: null            # null = <HG_DATA_DIR or ~/hg-data>/events (snapshots + events.jsonl)
+snapshots: true            # save an annotated JPEG for every new event

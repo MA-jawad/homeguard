@@ -10,6 +10,7 @@ phone or real camera, and with public footage only.
 
     uv run python scripts/fake_camera.py                          # loops ~/hg-data/videos/coco_loop.mp4
     uv run python scripts/fake_camera.py --video some.mp4 --path cam2
+    uv run python scripts/fake_camera.py --streams mot02=~/hg-data/videos/MOT17-02.mp4 mot04=...   # several cameras
 MediaMTX binary: ~/hg-tools/mediamtx/mediamtx (override with HG_TOOLS_DIR). Ctrl-C stops both.
 """
 
@@ -80,11 +81,20 @@ def main() -> None:
     parser.add_argument("--video", type=Path, default=data_dir() / "videos" / "coco_loop.mp4")
     parser.add_argument("--path", default="cam1", help="stream name in the URL")
     parser.add_argument("--port", type=int, default=8554)
+    parser.add_argument("--streams", nargs="+", metavar="PATH=VIDEO",
+                        help="serve several cameras at once from one MediaMTX (replaces --video/--path)")
     args = parser.parse_args()
     setup_logging()
 
-    if not args.video.is_file():
-        raise SystemExit(f"video not found: {args.video} (run scripts/make_coco_video.py)")
+    streams = {args.path: args.video}
+    if args.streams:
+        streams = {}
+        for item in args.streams:
+            path, _, video = item.partition("=")
+            streams[path] = Path(video).expanduser()
+    for video in streams.values():
+        if not video.is_file():
+            raise SystemExit(f"video not found: {video} (run scripts/make_coco_video.py / make_mot17_videos.py)")
     exe = mediamtx_exe()
     if not exe.is_file():
         raise SystemExit(f"MediaMTX not found at {exe}; see docs/decisions.md for the download steps")
@@ -93,28 +103,30 @@ def main() -> None:
     cfg.parent.mkdir(parents=True, exist_ok=True)
     cfg.write_text(MEDIAMTX_CONFIG.format(port=args.port), encoding="utf-8")
 
-    url = f"rtsp://127.0.0.1:{args.port}/{args.path}"
     # cwd in hg-data: MediaMTX may write files (e.g. TLS certs) next to where it runs, never in the repo.
     server = subprocess.Popen([str(exe), str(cfg)], cwd=cfg.parent)
-    publisher = None
+    publishers: dict[str, subprocess.Popen | None] = {path: None for path in streams}
     try:
         if not wait_for_port(args.port, timeout_s=5):
             raise SystemExit(f"MediaMTX did not open port {args.port}")
-        log.info("serving %s as %s (Ctrl-C to stop)", args.video.name, url)
+        for path, video in streams.items():
+            log.info("serving %s as rtsp://127.0.0.1:%d/%s", video.name, args.port, path)
+        log.info("Ctrl-C to stop")
         while True:
             if server.poll() is not None:
                 raise SystemExit(f"MediaMTX exited with code {server.returncode}")
-            # If ffmpeg dies (e.g. the server restarted), start it again after a short pause.
-            if publisher is None or publisher.poll() is not None:
-                if publisher is not None:
-                    log.warning("publisher exited with code %s; restarting", publisher.returncode)
-                    time.sleep(1)
-                publisher = start_publisher(args.video, url)
+            # If an ffmpeg dies (e.g. the server restarted), start it again after a short pause.
+            for path, proc in publishers.items():
+                if proc is None or proc.poll() is not None:
+                    if proc is not None:
+                        log.warning("publisher %s exited with code %s; restarting", path, proc.returncode)
+                        time.sleep(1)
+                    publishers[path] = start_publisher(streams[path], f"rtsp://127.0.0.1:{args.port}/{path}")
             time.sleep(0.5)
     except KeyboardInterrupt:
         log.info("stopping")
     finally:
-        for proc in (publisher, server):
+        for proc in [*publishers.values(), server]:
             if proc is not None and proc.poll() is None:
                 proc.terminate()
                 try:

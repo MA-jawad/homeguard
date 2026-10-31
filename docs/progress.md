@@ -15,6 +15,8 @@ _Last update: 2026-11-01_
   - [x] `configs/zones.yaml` (example zones/line on the replay camera) and `configs/rules.yaml` (night 22:00-06:00, debounce, cooldown).
   - [x] 25 unit tests (every rule, lighting change vs moved view, brief occlusion, config errors). All tests: 93 pass.
   - [x] Severity policy: `severity: low|high` per rule; body ReID silences only LOW alerts; HIGH ones only by a face match on the same track < 120 s old (reason: body ReID names 0.8-2.0 % of strangers). 5 new tests; 98 pass.
+  - [x] Full pipeline: `src/homeguard/pipeline.py` (detect -> track -> face on door cams -> ReID -> identity -> rules -> event records with snapshot under ~/hg-data/events) and `python -m homeguard.main` (reader threads, clean Ctrl-C/SIGTERM, summary JSON).
+  - [x] Multi-camera test, 4 public fake cameras (MOT17-02/04/09 + COCO loop), GPU idle: one shared process = 870 MB VRAM, 230 % CPU, ~14 fps per camera, latency p50 26-48 ms; one process per camera = 1686 MB, 485 % CPU, 105 fps total. Chosen: one shared process (identity must be shared across cameras).
   - [ ] Not measured on real cameras: tamper thresholds come from synthetic scenes; a 10 % camera nudge is not detected. Next: wire the engine into a live pipeline script, then concept doc.
 
 ## Phase 5 body ReID + identity fusion: done
@@ -55,5 +57,5 @@ Public data only (LFW). Nothing enrolled, no private faces or embeddings stored.
 - Glass-to-glass latency test and home clips: skipped (shared lab), TODO later.
 
 ## Next
-- Phase 6: connect CameraReader -> Detector -> Tracker -> Face/ReID -> IdentityResolver -> RuleEngine in one live script; test on the replay camera; concept doc.
+- Phase 6: MOT17 replay test of events (correct / missed / false), concept doc. Then Phase 7.
 - Later at home: check threshold 0.33 and the gate with my own face on the door camera (CCTV faces score lower than LFW).

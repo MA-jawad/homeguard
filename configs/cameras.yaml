@@ -24,6 +24,21 @@ cameras:
     url: rtsp://127.0.0.1:8554/cam1
     expected_fps: 30
 
+  # Public MOT17 static-camera clips (scripts/make_mot17_videos.py), for multi-camera tests:
+  #   uv run python scripts/fake_camera.py --streams mot02=... mot04=... mot09=... cam1=coco_loop.mp4
+  - id: mot02
+    name: MOT17-02 (square, public)
+    url: rtsp://127.0.0.1:8554/mot02
+    expected_fps: 30
+  - id: mot04
+    name: MOT17-04 (street from above, public)
+    url: rtsp://127.0.0.1:8554/mot04
+    expected_fps: 30
+  - id: mot09
+    name: MOT17-09 (shop fronts, eye level, public; plays the door camera)
+    url: rtsp://127.0.0.1:8554/mot09
+    expected_fps: 30
+
   # Example of a real camera later (values come from .env):
   # - id: door
   #   name: Front door
