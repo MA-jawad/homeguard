@@ -209,4 +209,63 @@ Image B of each official pair is degraded; image A stays clean, like a CCTV face
 
 ## Body ReID (Phase 5)
 
+**Data:** Market-1501 v15.09.15 (public; 6 cameras outside a supermarket at Tsinghua University). Standard test split: 3,368 query crops vs 15,913 gallery crops (19,732 minus 3,819 junk; the 2,793 distractors stay in). Gallery crops of the same person from the query's own camera are ignored, as in the standard protocol. Downloaded from a Hugging Face mirror (original host offline), SHA-256 `416bb77b…ab928fe96`; image counts match the published split.
+**Models:** OSNet weights from the author's Hugging Face repo (kaiyangzhou/osnet), **trained on MSMT17, not Market-1501**, so this is a **cross-domain** test (new place, new cameras, new people), like a home camera. torchreid 1.4.0 (official repo, commit f8cd150). Input 256×128, cosine distance on L2-normalised features. Ranking by `torchreid.metrics.evaluate_rank` (Cython).
+
+### Market-1501 query/gallery (cross-domain)
+
+| Machine | Model | Precision | Rank-1 | Rank-5 | Rank-10 | mAP | ms per crop, batch 1 / 8 / 32 | VRAM (nvidia-smi) |
+|---|---|---|---|---|---|---|---|---|
+| lab PC, RTX 2000 Ada 16 GB | osnet_x1_0 | FP16 | 66.3 % | 80.7 % | 85.8 % | 40.0 % | 5.7 / 1.12 / 1.81 | 366 MB |
+| lab PC, RTX 2000 Ada 16 GB | osnet_x0_25 | FP16 | 60.1 % | 77.6 % | 83.1 % | 33.7 % | 6.0 / 1.19 / 1.08 | 194 MB |
+| lab PC, RTX 2000 Ada 16 GB | **osnet_ain_x1_0 (chosen)** | FP16 | **70.0 %** | **84.1 %** | **88.4 %** | **43.3 %** | 6.3 / 1.22 / 1.30 | 364 MB |
+| lab PC, RTX 2000 Ada 16 GB | osnet_ain_x1_0 | FP32 | 70.0 % | 84.0 % | — | 43.3 % | — / 2.44 / — | — |
+| lab PC, RTX 2000 Ada 16 GB | osnet_ain_x1_0 + flip averaging | FP16 | 70.5 % | 84.1 % | — | 43.6 % | 11.8 / 1.88 / — | — |
+| laptop RTX 4060 8 GB | osnet_ain_x1_0 | FP16 | | | | | | |
+
+- Commands: `uv run python scripts/vram_watch.py -- uv run python scripts/eval_reid_market.py --model <model>`, then `--model osnet_ain_x1_0 --fp32` and `--flip --figure docs/images/phase5_market_ranked.png`, 2026-11-01 03:45–03:50. Raw results in `~/hg-data/logs/`: `eval_reid_osnet_x1_0_20261101_034602.json`, `eval_reid_osnet_x0_25_20261101_034633.json`, `eval_reid_osnet_ain_x1_0_20261101_034717.json` (FP16), `_034843.json` (FP32), `_034942.json` (flip).
+- **Sanity check:** the OSNet-AIN paper (Zhou et al., TPAMI 2021) reports MSMT17 → Market-1501 Rank-1 70.1 / mAP 43.3. We get 70.0 / 43.3.
+- ms per crop = GPU-synchronised time of one `embed()` call divided by the batch size (median of 30). Batch 1 is dominated by fixed per-call cost; batches of 8+ cost ~1.2 ms per crop. The batch-32 numbers are noisy (x1_0 slower than at batch 8), probably from other GPU load; not re-run.
+- VRAM is the peak per-process nvidia-smi value while embedding the 19k crops in batches of 32.
+
+![Ranked examples](images/phase5_market_ranked.png)
+
+Example ranks (osnet_ain_x1_0 with flip; query on the left, top-10 gallery, green = same person, red = different). The red ones are mostly people in similar clothes (checked shirts, yellow T-shirts), which is what body ReID cannot tell apart.
+
+**Pair scores (osnet_ain_x1_0, cross-camera query × gallery pairs):** 49,649 genuine pairs (mean cosine 0.733) vs 44.1 million impostor pairs (mean 0.462); impostors include the 0000 distractor crops. TAR at FAR 1e-2 = 0.687 (thr 0.691), at FAR 1e-3 = 0.378 (thr 0.771), at FAR 1e-4 = 0.164 (thr 0.829). For comparison, faces (Phase 4) give TAR 0.9987 at FAR 1e-5. **One body crop against another is a weak verifier**; the identity logic therefore averages a whole track and compares it with only the few people confirmed today.
+
+### Identity carried across cameras (Market-1501 simulation)
+
+`uv run python scripts/demo_reid_identity.py` (2026-11-01, 03:55:15; raw: `~/hg-data/logs/demo_reid_identity_20261101_035515.json`). One simulated day: one Market camera plays the door. N people are named there by **simulated** face matches (Market has no usable faces; the face step is measured in Phase 4), and their door crops go into the same-day gallery. Each then appears on another camera as a new track (up to 8 crops, averaged). N strangers who were never at the door also appear. 300 days per setting, using the real `IdentityResolver`. Thresholds are chosen on even person ids and reported on odd ids.
+
+| Setting (osnet_ain_x1_0) | People | Family named correctly | Family named wrongly | Family not named | Strangers given a family name |
+|---|---|---|---|---|---|
+| sweep pick: thr 0.80, margin 0 | even ids, 4 family | 75.3 % | 0.25 % | 24.5 % | 1.1 % |
+| sweep pick: thr 0.80, margin 0 | **held-out** odd ids, 4 family | 73.7 % | 0.33 % | 26.0 % | 0.8 % |
+| **configs/identity.yaml: thr 0.80, margin 0.05** | **held-out**, 4 family | **73.3 %** | **0.17 %** | 26.5 % | **0.8 %** |
+| same | held-out, 2 family | 71.5 % | 0.0 % | 28.5 % | 0.5 % |
+| same | held-out, 4 family | 71.7 % | 0.08 % | 28.3 % | 1.3 % |
+| same | held-out, 8 family | 71.3 % | 0.13 % | 28.5 % | 2.0 % |
+
+(The 2/4/8 rows use a different set of random days, seed 3, than the first held-out rows, seed 2.)
+
+- **Sweep rule** (set before running): the most "correct" among settings with ≤ 2 % strangers named and ≤ 2 % family named wrongly. Lower thresholds name more family members but also more strangers: thr 0.70 gives 95.8 % correct but 15.6 % of strangers named; thr 0.85 gives 51.3 % and 0.1 %.
+- **Margin 0.05 instead of the sweep's 0:** nearly the same on these numbers (73.3 vs 73.7 % correct, fewer wrong names). It protects against two family members in similar clothes (school uniforms), which Market's random people rarely are.
+- **Reading:** about 3 in 4 family tracks get carried to another camera. The other quarter stays "not named", which is the safe failure (treated like an unknown person, so at worst a false alarm). Strangers get a family name in about 1 % of tracks, rising with the number of people in today's gallery (0.5 % → 2.0 % from 2 → 8).
+
+![Identity demo](images/phase5_identity_demo.png)
+
+One held-out simulated day: door crops (left) → the same person on another camera with the resolver's answer (right). One family member, seen from behind at the door and from the front later, stays "unknown 0.68" (safe failure). All four strangers stay unknown.
+
+### Full identity pipeline in one process (VRAM)
+
+| Machine | Pipeline | Images in 60 s | YOLO p50 ms | Face detect p50 ms | Face embed p50 ms | OSNet p50 ms per 4 crops | VRAM (nvidia-smi, per process) |
+|---|---|---|---|---|---|---|---|
+| lab PC, RTX 2000 Ada 16 GB | **yolo26m FP16 + buffalo_l + osnet_ain_x1_0 FP16** | 1754 | 10.4 | 10.1 | 4.6 | 8.4 | **762 MB** |
+| laptop RTX 4060 8 GB | | | | | | | |
+
+- Command: `uv run python scripts/vram_watch.py -- uv run python scripts/benchmark_face.py --seconds 60 --with-detector --with-reid`, 2026-11-01, ending 03:57. LFW images for YOLO and faces, 4 Market-1501 crops per iteration for OSNet.
+- **762 MB is far under the 5 GB budget.** OSNet adds only 8 MB over YOLO + faces (754 MB, Phase 4), because it shares PyTorch's CUDA context with YOLO.
+- **The times are inflated:** another user's process (not HomeGuard) was running on the shared GPU at 91 % utilisation during this run. Use the per-model tables for speed; this row is for VRAM.
+
 ## Runtime (Phase 9)
