@@ -10,7 +10,7 @@ _Last update: 2026-11-01_
 - **Phase 2 detection:** YOLO26m FP16 (mAP50-95 0.527, 5.4 ms, 266 MB VRAM by nvidia-smi). Provisional until laptop benchmark.
 - **Phase 3 tracking:** ByteTrack (`trackers` package). MOT17 static: HOTA 36.9 vs IoU baseline 31.0; ID switches 106 vs 189. imgsz 1280 → HOTA 49.3 (candidate).
 
-## Phase 6 event engine: pure logic done, integration next
+## Phase 6 event engine + full pipeline: done
   - [x] `events/geometry.py` (point in polygon, segment crossing with on-screen direction, box anchor = feet), `events/trigger.py` (debounce / grace / cooldown state machine), `events/tamper.py` (covered = dark or featureless; moved = chance-corrected edge overlap vs reference), `events/rules.py` (RuleEngine, 7 rule types).
   - [x] `configs/zones.yaml` (example zones/line on the replay camera) and `configs/rules.yaml` (night 22:00-06:00, debounce, cooldown).
   - [x] 25 unit tests (every rule, lighting change vs moved view, brief occlusion, config errors). All tests: 93 pass.
@@ -18,6 +18,7 @@ _Last update: 2026-11-01_
   - [x] Full pipeline: `src/homeguard/pipeline.py` (detect -> track -> face on door cams -> ReID -> identity -> rules -> event records with snapshot under ~/hg-data/events) and `python -m homeguard.main` (reader threads, clean Ctrl-C/SIGTERM, summary JSON).
   - [x] Multi-camera test, 4 public fake cameras (MOT17-02/04/09 + COCO loop), GPU idle: one shared process = 870 MB VRAM, 230 % CPU, ~14 fps per camera, latency p50 26-48 ms; one process per camera = 1686 MB, 485 % CPU, 105 fps total. Chosen: one shared process (identity must be shared across cameras).
   - [x] MOT17 replay test (expected events from ground-truth tracks through the same rules): final recall 76 % / precision 62 % on the tuned sequences (04, 09), **82 % / 60 % on held-out MOT17-02** (zones committed before the fixes). Fixes: line hysteresis + zone dedupe; found a whole-pixel "exactly on the line" bug. Remaining false events are mostly tracker ID switches after occlusion. 106 tests pass.
+  - [x] docs/concepts/phase6_events.md (10 Q&As).
   - [ ] Not measured on real cameras: tamper thresholds come from synthetic scenes; a 10 % camera nudge is not detected. Next: wire the engine into a live pipeline script, then concept doc.
 
 ## Phase 5 body ReID + identity fusion: done
@@ -58,5 +59,5 @@ Public data only (LFW). Nothing enrolled, no private faces or embeddings stored.
 - Glass-to-glass latency test and home clips: skipped (shared lab), TODO later.
 
 ## Next
-- Phase 6 concept doc, then Phase 7 (storage, clips, Telegram bot with a mock backend).
+- Phase 7: storage (SQLite, encrypted embeddings), clip saver + retention, Telegram bot with a mock backend.
 - Later at home: check threshold 0.33 and the gate with my own face on the door camera (CCTV faces score lower than LFW).
