@@ -12,7 +12,8 @@ _Last update: 2026-11-01_
 
 ## Phase 7 storage + Telegram bot: in progress
   - [x] Storage: SQLite + SQLAlchemy (cameras, persons, guests with expiry, embeddings, events, visits) at ~/hg-data/db; embeddings encrypted with Fernet (key HG_EMBEDDING_KEY in .env; no key = refuse). Clip saver (5 s before + 5 s after, H.264), retention (14 days / 20 GB). Consent + DPDP Act note in decisions.md. 13 tests (synthetic data only).
-  - [ ] Telegram bot with mock backend + guest flow, pipeline hookup, concept doc.
+  - [x] Telegram bot (python-telegram-bot 22.8) behind a Transport interface: FakeTransport for tests/--dry-run, TelegramTransport for real use. Alert = snapshot + caption (+ clip); unknown person -> [Intruder] / [Allow as guest] -> name -> relationship -> expiry buttons -> guest + embeddings linked + galleries refreshed. Only TELEGRAM_CHAT_ID obeyed. `uv run python -m homeguard.bot --dry-run` runs the whole flow with synthetic data. 8 tests.
+  - [ ] Hook storage + clips + bot into homeguard.main, concept doc.
 
 ## Phase 6 event engine + full pipeline: done
   - [x] `events/geometry.py` (point in polygon, segment crossing with on-screen direction, box anchor = feet), `events/trigger.py` (debounce / grace / cooldown state machine), `events/tamper.py` (covered = dark or featureless; moved = chance-corrected edge overlap vs reference), `events/rules.py` (RuleEngine, 7 rule types).
