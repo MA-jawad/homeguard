@@ -101,3 +101,43 @@ One entry per choice: what we picked, the alternatives, and why.
 
 - **Observation:** with yolo26m at imgsz 1280, static MOT17 tracking went from HOTA 36.9 to 49.3 and MOTA from 29.4 to 48.7, because far-away small people are detected. Detector time went from 5.6 to 15.4 ms per frame.
 - **Decision:** keep imgsz 640 in `detector.yaml` for now. Decide per camera in phase 9 from the laptop's measured budget; VRAM at 1280 hasn't been measured yet. A wide-angle gate/driveway camera is the most likely to need 1280.
+
+### 2026-11-01: Face models = InsightFace buffalo_l (SCRFD-10G + ArcFace R50), run with ONNX Runtime
+
+- **Choice:** InsightFace's buffalo_l pack: SCRFD-10G for detection and 5 landmarks, ArcFace ResNet-50 trained on WebFace600K for 512-d embeddings. Run as ONNX with onnxruntime-gpu 1.31.1. We create the ORT sessions ourselves and reuse only InsightFace's SCRFD decoding and alignment template (`insightface` 2.1).
+- **Alternatives:** buffalo_s (SCRFD-500M + MobileFaceNet), dlib / face_recognition, FaceNet, AdaFace / MagFace, other detectors (RetinaFace, YuNet, MediaPipe).
+- **Why:** measured on LFW (docs/metrics.md, 2026-11-01). buffalo_l gets 99.65 % official 10-fold accuracy and TAR 0.99868 at FAR 1e-5. buffalo_s gets 99.33 % and 0.99529, so 3.5× more misses at the strict threshold we use. buffalo_l costs 9.1 + 4.0 ms per face and 566 MB VRAM (buffalo_s: 4.1 + 0.8 ms, 206 MB). Faces run only on the door camera, so the extra time is affordable.
+- **Licence:** InsightFace's pretrained weights are for non-commercial research only. HomeGuard is personal and non-commercial; a product would need other weights.
+- **Trade-offs / revisit if:** CCTV faces turn out much harder than LFW (low resolution, IR). Then try AdaFace/MagFace, which are trained for low-quality faces. buffalo_s stays the fallback if the laptop is short on time or VRAM.
+
+### 2026-11-01: onnxruntime-gpu packaging on CUDA 13
+
+- **Choice:** a uv `override-dependencies` entry stops insightface's dependency on the CPU `onnxruntime` from installing. `nvidia-curand` (CUDA 13) was added, and `face.py` preloads CUDA/cuDNN from torch's `nvidia/cu13` and `nvidia/cudnn` wheel folders before creating sessions. If the CUDA provider still fails, the session falls back to CPU and logs a warning.
+- **Why:** both ORT packages install the same `onnxruntime` module, and the CPU one overwrote the GPU build (only CPU providers were listed). ORT 1.31 needs CUDA 13 + cuDNN 9. torch's wheels already ship them, except cuRAND, but ORT's own `preload_dlls()` only searches the CUDA 12 folder layout. This avoids a system CUDA install on the shared lab PC and works the same on the laptop.
+- **Measured:** ArcFace R50 on CUDA 4.0 ms vs about 23 ms on CPU (rough check, 2026-11-01).
+
+### 2026-11-01: One face per ArcFace call (no batching)
+
+- **Choice:** `FaceAnalyzer.embed` calls ArcFace once per face.
+- **Why:** with ORT's CUDA provider, every call whose batch size differed from the previous call took ~45 ms instead of ~4 ms. This happened every time, not only the first, and it did not change with `arena_extend_strategy`, `cudnn_conv_algo_search` or `enable_mem_pattern`. Batched, embed p95 was 64 ms; one face per call it is 7.9 ms, at 566 vs 636 MB VRAM. A door camera sees 1–3 faces, so batching would gain little anyway.
+- **Revisit:** in phase 9 with TensorRT, a fixed-size batch (pad to 4) may be faster.
+
+### 2026-11-01: Match threshold 0.33 (FAR 1e-5 on LFW)
+
+- **Choice:** cosine ≥ 0.33 = same person (`configs/face.yaml`).
+- **Alternatives:** 0.270 (FAR 1e-4), 0.208 (FAR 1e-3), or the official-protocol accuracy-optimal threshold (mean 0.255).
+- **Why:** a false accept is the dangerous error at home: an intruder treated as family gets no alert. A false reject only means an "unknown person" alert. On LFW all pairs, moving from FAR 1e-4 to 1e-5 costs 0.03 % TAR (0.99900 → 0.99868). With N enrolled people, every comparison is a chance for a false accept, so a per-comparison FAR around 1e-5 keeps the per-face rate near 1e-4 for 10 people.
+- **Trade-offs / revisit if:** LFW is press photos. CCTV faces score lower for the same person (degradation: mean genuine score 0.67 → 0.59 at 24 px), so 0.33 will miss more at home. Re-check with my own face on the door camera before the home deployment, and match a track on its best few frames, not on one.
+
+### 2026-11-01: Quality gate thresholds from measurements
+
+- **Choice** (`configs/face.yaml`): face box ≥ 32 px, SCRFD score ≥ 0.6, sharpness (variance of the Laplacian on the aligned crop) ≥ 15, |yaw| ≤ 0.7, |pitch| ≤ 0.6, with yaw and pitch estimated from the 5 landmarks.
+- **Alternatives:** the first guesses (40 px, sharpness 30, yaw/pitch 0.45); a learned quality model (SER-FIQ, CR-FIQA, MagFace's feature norm); a 3D head-pose model (InsightFace's 1k3d68).
+- **Why:** degrading one image per LFW pair gave TAR at 0.33 of 0.989 at 32 px, 0.982 at 24 px, 0.932 at 16 px and 0.70 at 12 px. Blur σ 2 / 3 / 4 gave median sharpness 17.9 / 8.8 / 5.9 and TAR 0.985 / 0.962 / 0.876. The cut-offs sit just before TAR falls fast. The first yaw/pitch limits rejected 20 % of clean LFW, yet genuine scores did not drop with yaw (0.673 at 0–0.15, 0.676 at 0.45–0.6). So the limits moved to about LFW's 99th percentile, the edge of what the data covers. The final gate passes 95.4 % of LFW. Rule-based checks need no extra model, and each one is easy to explain.
+- **Trade-offs / revisit if:** the landmark-based pose is a rough proxy. LFW has few profiles, low-light faces or masks, so the gate is untested on those; re-check on home footage. Rejecting a face is cheap because a track offers many more frames.
+
+### 2026-11-01: Enrolment design and privacy guard
+
+- **Choice:** a person's template is the normalised mean of ≥ 3 good embeddings. Each enrolment photo must contain exactly one face, pass the gate, and agree with the mean of the others (cosine ≥ 0.33). The gallery is an `.npz` saved with chmod 600 under `~/hg-data/private/`. `FaceGallery.save()` refuses any path inside the repo, and `scripts/enrol_face.py` refuses to run unless `HG_PRIVATE_MACHINE=1`.
+- **Alternatives:** keep every embedding and take the max (more robust to pose, but more storage, and one bad photo can match strangers); a vector database (pointless for under 20 people).
+- **Why:** a wrong template causes wrong answers for months, so enrolment is strict. The mean cancels per-photo noise. The guards turn the CLAUDE.md privacy rule (no face data on the shared lab PC, nothing biometric in Git) into code, not just a habit. Nobody is enrolled; tests use random vectors.

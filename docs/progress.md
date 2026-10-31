@@ -21,7 +21,8 @@ _Last update: 2026-11-01_
   - [x] Threshold 0.33 (FAR 1e-5 point). Gate from degradation tests: TAR 0.989 at 32 px faces, 0.70 at 12 px; blur sigma 3 -> 0.962.
   - [x] Final gate on clean LFW: 95.4 % pass. Metrics written to docs/metrics.md.
   - [x] VRAM (nvidia-smi): buffalo_l 566 MB, buffalo_s 206 MB, buffalo_l + YOLO26m in one process 754 MB (budget 5 GB). Face detect 9.1 ms + embed 4.0 ms per face.
-  - [ ] decisions.md, final concept doc, CLAUDE.md status.
+  - [x] decisions.md: model, ORT packaging, no batching, threshold 0.33, gate, enrolment/privacy.
+  - [ ] final concept doc, CLAUDE.md status.
   - [x] Face models: buffalo_l (SCRFD-10G + ArcFace R50) and buffalo_s (SCRFD-500M + MobileFaceNet) in ~/hg-data/weights/insightface.
 
 ## Failed / skipped
