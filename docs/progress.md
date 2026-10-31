@@ -18,7 +18,9 @@ Public data only (Market-1501). No DukeMTMC (withdrawn over privacy).
   - [x] `vision/reid.py` (OSNet, batched, FP16 GPU) + `configs/reid.yaml`.
   - [x] Market-1501 cross-domain eval (MSMT17-trained weights): osnet_ain_x1_0 Rank-1 70.0 / mAP 43.3 (matches the OSNet-AIN paper's 70.1 / 43.3); osnet_x1_0 66.3 / 40.0; osnet_x0_25 60.1 / 33.7. VRAM 364 / 366 / 194 MB. ~1.2 ms per crop at batch 8. FP16 = FP32 accuracy. Flip averaging +0.5 Rank-1 at 2x latency (off). Example ranks: docs/images/phase5_market_ranked.png.
   - [x] Lesson: body ReID is a weak 1:1 verifier (TAR 0.38 at FAR 1e-3), so fusion must use small same-day galleries, track averages and a margin.
-  - [ ] identity.py fusion + tests, Market cross-camera demo, full-pipeline VRAM, docs.
+  - [x] `vision/identity.py`: face votes name a door track; its body crops fill a same-day gallery; other cameras matched by track-mean vs template (threshold + margin); PENDING / KNOWN / PROBABLE / UNKNOWN / AMBIGUOUS / CONFLICT; galleries cleared at 04:00; presence hook (Wi-Fi later). 16 unit tests with synthetic embeddings.
+  - [x] Market-1501 cross-camera demo (simulated door camera, 300 days x 4 family + 4 strangers): threshold 0.80 / margin 0.05 chosen on even ids. Held-out (odd ids): family named correctly 73.3 %, wrongly 0.2 %, not named 26.5 %; strangers given a family name 0.8 % (2.0 % with 8 family members). Figure: docs/images/phase5_identity_demo.png.
+  - [ ] full-pipeline VRAM (YOLO26m + buffalo_l + OSNet), decisions, metrics, concept doc.
 
 ## Phase 4 face recognition: done
 Public data only (LFW). Nothing enrolled, no private faces or embeddings stored.

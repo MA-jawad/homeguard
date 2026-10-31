@@ -1,0 +1,21 @@
+# Identity fusion settings (Phase 5): face at the door names a track; body appearance carries
+# that name to other cameras for the rest of the day. Thresholds chosen on Market-1501
+# (scripts/demo_reid_identity.py, docs/decisions.md).
+
+# Face evidence (scores from vision/face.py; face threshold comes from face.yaml)
+min_face_votes: 2          # agreeing face matches needed before a track is named
+min_unknown_face_votes: 3  # good-quality faces with NO match before a track is "unknown face"
+
+# Body evidence (cosine of the track's mean OSNet embedding vs a person's same-day template)
+body_threshold: 0.80       # best score must reach this
+body_margin: 0.05          # and beat the second-best person by this much, else "ambiguous"
+min_body_crops: 3          # crops averaged before a body decision is made
+max_gallery_crops: 200     # per person per day; oldest dropped first
+
+# A person cannot be in two places at once. Tracks on these camera pairs CAN overlap in view,
+# so the same name on both at the same time is not a conflict.
+overlapping_cameras: []    # e.g. [[door, porch]]
+simultaneous_s: 2.0        # tracks seen within this many seconds count as "at the same time"
+
+# Same-day galleries are cleared at this local hour (people change clothes from day to day).
+day_rollover_hour: 4
