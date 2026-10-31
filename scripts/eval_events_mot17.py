@@ -64,10 +64,10 @@ def seq_info(seq: str) -> tuple[Path, float, int, int, int]:
     return folder, float(s["frameRate"]), int(s["seqLength"]), int(s["imWidth"]), int(s["imHeight"])
 
 
-def gt_tracks(folder: Path) -> dict[int, list[TrackObs]]:
+def gt_tracks(folder: Path, min_visibility: float = MIN_VISIBILITY) -> dict[int, list[TrackObs]]:
     """frame -> TrackObs list from gt.txt (frame, id, x, y, w, h, consider, class, visibility)."""
     gt = np.loadtxt(folder / "gt" / "gt.txt", delimiter=",")
-    keep = (gt[:, 6] == 1) & (gt[:, 7] == 1) & (gt[:, 8] >= MIN_VISIBILITY)
+    keep = (gt[:, 6] == 1) & (gt[:, 7] == 1) & (gt[:, 8] >= min_visibility)
     frames: dict[int, list[TrackObs]] = {}
     for f, tid, x, y, w, h, *_ in gt[keep]:
         frames.setdefault(int(f), []).append(TrackObs(int(tid), "person", (x, y, x + w, y + h)))
@@ -81,10 +81,10 @@ def collect(events, frame_tracks: list[TrackObs], t: float, w: int, h: int, out:
             out.append(Ev(ev.rule_id, ev.type, t, anchor(boxes[ev.track_id], w, h), ev.track_id))
 
 
-def expected_events(cam: str, seq: str) -> list[Ev]:
+def expected_events(cam: str, seq: str, min_visibility: float = MIN_VISIBILITY) -> list[Ev]:
     folder, fps, n, w, h = seq_info(seq)
     engine = RuleEngine.from_config(RULES, ZONES)
-    tracks = gt_tracks(folder)
+    tracks = gt_tracks(folder, min_visibility)
     out: list[Ev] = []
     for f in range(1, n + 1):
         obs = tracks.get(f, [])
@@ -155,7 +155,7 @@ def zones_figure(out: Path) -> None:
             a = (int(line.a[0] * w), int(line.a[1] * h))
             b = (int(line.b[0] * w), int(line.b[1] * h))
             cv2.line(img, a, b, (60, 60, 230), 5)
-            cv2.putText(img, f"line: {name}", (min(a[0], b[0]) + 20, min(a[1], b[1]) - 15),
+            cv2.putText(img, f"line: {name}", (min(b[0] + 20, w - 420), b[1] - 25),  # at the b end, clear of zone labels
                         cv2.FONT_HERSHEY_SIMPLEX, 1.4, (60, 60, 230), 4)
         cv2.putText(img, seq, (20, h - 30), cv2.FONT_HERSHEY_SIMPLEX, 2, (255, 255, 255), 5)
         panels.append(cv2.resize(img, (960, 540)))
@@ -166,16 +166,19 @@ def zones_figure(out: Path) -> None:
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("--figure", type=Path, default=REPO_ROOT / "docs" / "images" / "phase6_mot17_zones.png")
+    parser.add_argument("--min-visibility", type=float, default=MIN_VISIBILITY,
+                        help="ground-truth people less visible than this are left out of the expected events")
     args = parser.parse_args()
     setup_logging(level="WARNING")
 
     cfg = load_pipeline_config(cameras=list(SEQUENCES), face_cameras=[], snapshots=False,
                                event_dir=str(data_dir() / "tmp" / "eval_events"))
-    result = {"date": datetime.now().isoformat(timespec="seconds"), "sequences": {}}
+    result = {"date": datetime.now().isoformat(timespec="seconds"), "min_visibility": args.min_visibility,
+              "sequences": {}}
     for cam, seq in SEQUENCES.items():
         # A fresh pipeline per sequence: trackers and rule state start empty.
         pipe = Pipeline(cfg, engine=RuleEngine.from_config(RULES, ZONES), with_face=False, with_reid=False)
-        expected = expected_events(cam, seq)
+        expected = expected_events(cam, seq, args.min_visibility)
         predicted, ms = pipeline_events(pipe, cam, seq)
         result["sequences"][seq] = {"per_rule": match(expected, predicted), "pipeline_ms_p50": ms}
         print(seq, json.dumps(result["sequences"][seq], indent=1))

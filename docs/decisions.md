@@ -216,3 +216,13 @@ One entry per choice: what we picked, the alternatives, and why.
   - The deciding point is **identity**: the door camera's face matches fill the same-day body gallery that every other camera reads, and the "same person in two places" check needs all cameras. In one process this is a shared Python object. Separate processes would need a shared store and messaging, which adds latency, failure modes and code to explain.
   - 14 fps per static camera is enough: Phase 3 showed half the frame rate costs 0.2 HOTA on static scenes. The latest-frame reader means a slow loop skips frames instead of falling behind (latency stays ~30–50 ms).
 - **Revisit if:** more cameras or the laptop drop below ~10 fps per camera. The first fix is batching all cameras' frames into one YOLO call (one GPU call instead of four), then TensorRT (phase 9), before splitting processes.
+
+### 2026-11-01: Line hysteresis and spatial dedupe against flickering events
+
+- **Choice:**
+  - Line crossings compare two positions that are both more than `line_margin` (0.02 of the frame) from the line.
+  - Zone entry and loitering do not fire again within `dedupe_s` (10 s) and `dedupe_dist` (0.05) of an earlier firing of the same rule on that camera, even for a new track id.
+  - Line crossings are **not** deduplicated: two people crossing at the same doorway seconds apart are two events (tested).
+- **Alternatives:** a per-zone cooldown (merges different people too); smoothing the anchor over several frames (adds latency); requiring N frames on the new side; re-linking new tracks to lost ones with OSNet embeddings (better, more work, planned).
+- **Why:** in the MOT17 replay test (docs/metrics.md), a track standing on a line fired up/down/up/down within 0.4 s, and a reflection re-detected under new ids fired 7 zone entries. Hysteresis also removed a real bug: whole-pixel positions landing exactly on the line were never counted as crossing. On the held-out MOT17-02 (zones fixed before the change), precision rose from 56 to 60 % with recall about the same (80 → 82 %).
+- **Trade-offs:** a person who steps 1–2 % past a line and back is not counted. Dedupe can merge two different people entering at the same spot within 10 s. The remaining false entries (~2 in 5 events) come mostly from tracker ID switches during occlusion.

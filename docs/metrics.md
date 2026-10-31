@@ -295,4 +295,50 @@ One held-out simulated day: door crops (left) → the same person on another cam
 - Both fit the 5 GB VRAM budget. For the decision, see docs/decisions.md.
 - **Camera-moved check on real footage:** the 3 static MOT17 cameras raised no covered/moved alert in either run. The COCO slideshow (a new photo every second) raised "moved" and cleared when the loop returned to the first image. That is correct behaviour for a view that really changes.
 
+### Event replay test on MOT17 static sequences (expected vs pipeline events)
+
+`uv run python scripts/eval_events_mot17.py`, lab PC (RTX 2000 Ada), GPU idle. Zones and lines (`configs/eval/mot17_zones.yaml`, picture `docs/images/phase6_mot17_zones.png`): MOT17-04 street line (up / down) + 10 s loitering zone at the bikes; MOT17-09 shop-front zone entry + walkway line (right / left); MOT17-02 (**held out**: zones committed in 22e4f2e before any fix was written) plaza entry, middle line, 10 s bench loitering.
+
+- **Expected events** = the same `RuleEngine` fed MOT17's ground-truth tracks (pedestrians marked "consider", visibility ≥ 0.25).
+- **Pipeline events** = YOLO26m FP16 (conf 0.1) → ByteTrack → rules on the same frames (no face/ReID: these rules don't use identity).
+- **Match** = same rule, within 1.0 s (crossing) / 1.5 s (zone entry) / 3 s (loitering), anchors within 0.1 of the frame. Greedy one-to-one.
+
+| Machine | Version | Sequences | Expected | Pipeline | Correct | Missed | False | Recall | Precision |
+|---|---|---|---|---|---|---|---|---|---|
+| lab PC | first run (04:41) | 04 + 09 | 32 | 61 | 27 | 5 | 34 | 84 % | 44 % |
+| lab PC | first run (04:41) | 02 (held out) | 25 | 36 | 20 | 5 | 16 | 80 % | 56 % |
+| lab PC | **final (04:43)** | 04 + 09 | 34 | 42 | 26 | 8 | 16 | 76 % | 62 % |
+| lab PC | **final (04:43)** | **02 (held out)** | 22 | 30 | 18 | 4 | 12 | **82 %** | **60 %** |
+
+Per rule, final run (`~/hg-data/logs/eval_events_mot17_20261101_044345.json`):
+
+| Sequence | Rule | Expected | Pipeline | Correct | Missed | False |
+|---|---|---|---|---|---|---|
+| MOT17-04 | street_up (line) | 7 | 7 | 5 | 2 | 2 |
+| MOT17-04 | street_down (line) | 8 | 8 | 7 | 1 | 1 |
+| MOT17-04 | bike_area_loiter (10 s) | 2 | 2 | 2 | 0 | 0 |
+| MOT17-09 | walk_right (line) | 9 | 7 | 5 | 4 | 2 |
+| MOT17-09 | walk_left (line) | 1 | 3 | 1 | 0 | 2 |
+| MOT17-09 | shopfront_entry (zone) | 7 | 15 | 6 | 1 | 9 |
+| MOT17-02 (held out) | middle_right (line) | 11 | 9 | 9 | 2 | 0 |
+| MOT17-02 (held out) | middle_left (line) | 2 | 1 | 0 | 2 | 1 |
+| MOT17-02 (held out) | plaza_entry (zone) | 9 | 20 | 9 | 0 | 11 |
+| MOT17-02 (held out) | bench_loiter (10 s) | 0 | 0 | 0 | 0 | 0 |
+
+**What changed between the runs, and why the "first run" numbers are not a fair baseline:**
+1. **Line hysteresis** (`line_margin` 0.02): a track's side of a line only counts when its anchor is more than 0.02 from the line. In the first run, one track standing on the MOT17-04 line fired up/down/up/down within 0.4 s (box jitter).
+2. **Dedupe for zones and loitering** (`dedupe_s` 10, `dedupe_dist` 0.05): the same rule doesn't fire again at nearly the same place within 10 s, even for a new track id. In the first run, a shop-window reflection at MOT17-09's left edge fired "entry" 7 times under 7 track ids.
+3. **A bug the hysteresis fixed:** `crossing()` treats "exactly on the line" as not crossed yet. MOT17 ground-truth boxes have whole-pixel coordinates, so a person stepping onto row 594 (= 0.55 × 1080) and then past it was never counted. That is why the expected counts changed (MOT17-04 street_down: 3 → 8). The first run's expected events were therefore partly wrong.
+4. A second bug, introduced and fixed during this work: the hysteresis memory was first keyed by line, not by rule, so two rules on one line (up/down) silenced each other. Caught by the numbers (street_down 0 events) and covered by a test now.
+
+The fixes were chosen after looking at MOT17-04/09 failures. MOT17-02 is the fair check: its zones were committed before the fixes. On it, recall stays about the same (80 → 82 %) and precision rises from 56 to 60 %.
+
+**What the remaining false events are** (checked event by event against all MOT17 ground-truth classes, final run, the 22 false zone entries on 09 and 02):
+- About **15** are real pedestrians who already had their entry. The tracker lost them, usually during an occlusion (ground-truth visibility 0.00 at that moment), and their new track id fired "entry" again somewhere else in the zone. This is the ID-switch problem from Phase 3, and dedupe only helps when the new id appears at the same spot.
+- **2** are a reflection in the shop window (MOT17 class 8, "distractor").
+- **2** are people on a vehicle (MOT17 class 2, not "pedestrian").
+- The rest are people entering at the very bottom edge, where the detector's box is cut off by the frame but the ground truth extends below it.
+
+**Reading:** about 4 in 5 expected events are found. About 2 in 5 pipeline events are extra, mostly repeats for the same person after the tracker loses them. For home alerts, repeats inside a rule's cooldown are less harmful than misses. The planned fix is re-linking a new track to a recently lost one with the body embedding (Phase 5 OSNet) before it can fire.
+
 ## Runtime (Phase 9)

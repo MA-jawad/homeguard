@@ -324,3 +324,38 @@ def test_bike_rule_high_ignores_body_only_owner():
                                               for i in range(1, 5)]
     assert len(run(engine(bike_high), DAY_T, moving("body", None))) == 1
     assert run(engine(bike_high), DAY_T, moving("face", 5)) == []
+
+
+# ---- flicker: line hysteresis and dedupe ---------------------------------------------------------------
+
+def test_jitter_on_the_line_is_not_a_crossing():
+    any_dir = Rule("gate_any", "line_crossing", "cam", line="gate", direction="any", classes=("person",))
+    # Standing on the line (y = 0.80), the box bottom jitters +/- 0.01: within the 0.02 margin band.
+    jitter = [[at(0.5, 0.80 + d)] for d in (0.01, -0.01, 0.012, -0.008, 0.01, -0.01)]
+    assert run(engine(any_dir), DAY_T, jitter) == []
+    # Coming from below, jittering on the line, then going up: exactly one crossing.
+    walk = [[at(0.5, 0.9)]] + jitter + [[at(0.5, 0.7)]]
+    assert len(run(engine(any_dir), DAY_T, walk)) == 1
+
+
+def test_new_track_ids_at_the_same_spot_are_one_event():
+    rule = Rule("yard_in", "zone_intrusion", "cam", zone="yard", classes=("person",), debounce_s=0.5, grace_s=0.5)
+    # The tracker loses and restarts the same person 3 times at the same place (ids 1, 2, 3).
+    fragments = [[at(0.5, 0.7, tid=1)]] * 3 + [[at(0.51, 0.7, tid=2)]] * 3 + [[at(0.5, 0.71, tid=3)]] * 3
+    assert len(run(engine(rule), DAY_T, fragments)) == 1
+    # Two people at clearly different places: two events.
+    two = [[at(0.2, 0.7, tid=1), at(0.8, 0.9, tid=2)]] * 3
+    assert len(run(engine(rule), DAY_T, two)) == 2
+
+
+def test_two_rules_on_one_line_both_work():
+    up = Rule("up", "line_crossing", "cam", line="gate", direction="in", classes=("person",))
+    down = Rule("down", "line_crossing", "cam", line="gate", direction="out", classes=("person",))
+    frames = [[at(0.5, 0.9)], [at(0.5, 0.7)], [at(0.5, 0.9)]]  # up, then back down (same track)
+    assert sorted(e.rule_id for e in run(engine(up, down), DAY_T, frames, step_s=20)) == ["down", "up"]
+
+
+def test_two_people_crossing_at_the_same_spot_are_two_events():
+    rule = Rule("up", "line_crossing", "cam", line="gate", direction="in", classes=("person",))
+    frames = [[at(0.5, 0.9, tid=1)], [at(0.5, 0.7, tid=1), at(0.5, 0.9, tid=2)], [at(0.5, 0.7, tid=2)]]
+    assert len(run(engine(rule), DAY_T, frames)) == 2

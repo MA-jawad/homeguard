@@ -23,7 +23,7 @@ from pathlib import Path
 import numpy as np
 
 from homeguard.config import CONFIG_DIR, ConfigError, load_yaml
-from homeguard.events.geometry import Point, anchor, crossing, point_in_polygon
+from homeguard.events.geometry import Point, anchor, crossing, point_in_polygon, side
 from homeguard.events.tamper import TamperConfig, TamperMonitor
 from homeguard.events.trigger import Edge, Trigger
 
@@ -108,6 +108,10 @@ class Rule:
     gone_s: float = 5.0
     known_person_window_s: float = 60.0
     max_frame_age_s: float = 10.0
+    # Against flicker (chosen after the MOT17 replay test, docs/metrics.md):
+    line_margin: float = 0.02    # a track's side of a line counts only when it is this far from the line
+    dedupe_s: float = 10.0       # zones/loitering: do not fire again at (nearly) the same place this soon,
+    dedupe_dist: float = 0.05    # even for a new track id (the tracker lost and restarted one person)
 
     def applies_to(self, camera: str) -> bool:
         return self.camera in ("*", camera)
@@ -206,6 +210,8 @@ class RuleEngine:
         self.last_known_seen: dict[str, dict[str, float]] = {}
         self.last_unknown_near: dict[tuple[str, int], float] = {}  # (camera, parked object id) -> time
         self.tamper: dict[str, TamperMonitor] = {}
+        self.line_anchor: dict[tuple[str, str, int], Point] = {}  # (camera, rule, track) -> last clear-side anchor
+        self.recent_fires: dict[tuple[str, str], list[tuple[float, Point]]] = {}  # (rule, camera) -> (time, anchor)
 
     @classmethod
     def from_config(cls, rules_path: Path | None = None, zones_path: Path | None = None) -> RuleEngine:
@@ -228,6 +234,15 @@ class RuleEngine:
     def _event(self, rule: Rule, camera: str, now: datetime, edge: Edge, track_id=None, message="") -> Event:
         log.info("event %s %s on %s track %s: %s", rule.id, edge.value, camera, track_id, message)
         return Event(rule.id, rule.type, camera, now, edge, track_id, message, rule.severity)
+
+    def _duplicate(self, rule: Rule, camera: str, ts: float, where: Point) -> bool:
+        """Did this rule fire on this camera within dedupe_s, within dedupe_dist of here?
+        The attempt is remembered either way, so a chain of fragments of one person stays one event."""
+        fires = self.recent_fires.setdefault((rule.id, camera), [])
+        fires[:] = [(t, p) for t, p in fires if ts - t <= rule.dedupe_s]
+        dup = any(np.hypot(where[0] - p[0], where[1] - p[1]) <= rule.dedupe_dist for _, p in fires)
+        fires.append((ts, where))
+        return dup
 
     def _relevant(self, rule: Rule, t: TrackObs) -> bool:
         if rule.classes and t.class_name not in rule.classes:
@@ -259,7 +274,7 @@ class RuleEngine:
                 for t in tracks:
                     inside = active and self._relevant(rule, t) and point_in_polygon(anchors[t.track_id], polygon)
                     edge = self._trigger(rule, camera, t.track_id).update(inside, ts)
-                    if edge == Edge.FIRED:
+                    if edge == Edge.FIRED and not self._duplicate(rule, camera, ts, anchors[t.track_id]):
                         what = "in" if rule.type == "zone_intrusion" else f"in for {rule.debounce_s:.0f} s at"
                         events.append(self._event(rule, camera, now, edge, t.track_id,
                                                   f"{t.class_name} #{t.track_id} {what} {rule.zone}"))
@@ -268,17 +283,26 @@ class RuleEngine:
                 line = geo.lines.get(rule.line)
                 if line is None:
                     continue
+                length = float(np.hypot(line.b[0] - line.a[0], line.b[1] - line.a[1]))
                 for t in tracks:
-                    previous = self.tracks.get((camera, t.track_id))
+                    p = anchors[t.track_id]
+                    if abs(side(line.a, line.b, p)) / length <= rule.line_margin:
+                        continue  # inside the band around the line: wait until it is clearly on one side
+                    key = (camera, rule.id, t.track_id)  # per rule: two rules may share a line
+                    previous = self.line_anchor.get(key)
+                    self.line_anchor[key] = p
                     if previous is None or not active or not self._relevant(rule, t):
                         continue
-                    direction = crossing(line.a, line.b, previous.last_anchor, anchors[t.track_id])
+                    # Hysteresis: compare two positions that are both clearly off the line, so a box
+                    # jittering on the line does not cross it back and forth.
+                    direction = crossing(line.a, line.b, previous, p)
                     if direction == 0:
                         continue
                     went_in = (direction > 0) == (line.in_side == "left")  # +1 = moved to the left side
                     if rule.direction == "any" or (rule.direction == "in") == went_in:
                         # A crossing is an instant: fire if the cooldown allows, then reset.
                         trig = self._trigger(rule, camera, t.track_id)
+                        # No dedupe here: two people crossing at the same doorway seconds apart is normal.
                         if trig.update(True, ts) == Edge.FIRED:
                             events.append(self._event(rule, camera, now, Edge.FIRED, t.track_id,
                                                       f"{t.class_name} #{t.track_id} crossed {rule.line} "
@@ -299,6 +323,8 @@ class RuleEngine:
         for key, mem in list(self.tracks.items()):
             if key[0] == camera and ts - mem.last_seen > FORGET_S and mem.parked_at is None:
                 del self.tracks[key]
+                for line_key in [k for k in self.line_anchor if k[0] == camera and k[2] == key[1]]:
+                    del self.line_anchor[line_key]
         return events
 
     def _expire_missing(self, rule: Rule, camera: str, present: set[int], ts: float) -> None:
