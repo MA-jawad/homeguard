@@ -2,7 +2,7 @@
 
 Short status for reading on a phone. Detailed numbers: `docs/metrics.md`; choices: `docs/decisions.md`.
 
-_Last update: 2026-11-01_
+_Last update: 2026-11-01 (Phase 4 paused)_
 
 ## Done
 - **Phase 0:** uv + Python 3.12, torch on the RTX 2000 Ada (lab PC).
@@ -17,7 +17,9 @@ _Last update: 2026-11-01_
   - [x] `vision/face.py`: SCRFD + ArcFace wrapper (GPU, CPU fallback with a warning), alignment, quality gate (size, score, blur, yaw, pitch).
   - [x] `vision/face_gallery.py` + `scripts/enrol_face.py`: enrolment and matching. Refuses to run unless HG_PRIVATE_MACHINE=1, and refuses to save inside the repo. **Nobody enrolled.**
   - [x] Tests: 49 pass (12 new face tests: random vectors, plus one LFW smoke test).
-  - [ ] LFW evaluation (running).
+  - [x] LFW evaluation (buffalo_l): official 10-fold accuracy 99.65% ± 0.26; all pairs (87M impostor): TAR 0.99914 @ FAR 1e-3, 0.99900 @ 1e-4, 0.99868 @ 1e-5. buffalo_s: 99.33%, TAR 0.9953 @ 1e-5. ROC: docs/images/phase4_lfw_roc.png.
+  - [x] Threshold 0.33 (FAR 1e-5 point). Gate from degradation tests: TAR 0.989 at 32 px faces, 0.70 at 12 px; blur sigma 3 -> 0.962.
+  - [ ] PAUSED here (user switched to another task on 2026-11-01): final gate re-run log, VRAM via nvidia-smi (scripts/benchmark_face.py under vram_watch), metrics.md + decisions.md entries, review of the drafted concepts/phase4_face.md.
   - [x] Face models: buffalo_l (SCRFD-10G + ArcFace R50) and buffalo_s (SCRFD-500M + MobileFaceNet) in ~/hg-data/weights/insightface.
 
 ## Failed / skipped
@@ -26,4 +28,4 @@ _Last update: 2026-11-01_
 - Glass-to-glass latency test and home clips: skipped (shared lab), TODO later.
 
 ## Next
-- Phase 4: LFW ROC + threshold, degradation tests, VRAM, docs.
+- Finish Phase 4: VRAM measurement, metrics.md, decisions.md, then Phase 5.

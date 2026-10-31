@@ -13,9 +13,9 @@ match_threshold: 0.33
 # Quality gate: only good faces are enrolled or matched. A bad face gives a bad embedding,
 # which leads to false matches and missed matches. Values chosen on LFW (docs/decisions.md).
 quality:
-  min_face_px: 40        # shorter side of the face box, in pixels of the original image
+  min_face_px: 32        # shorter side of the face box, in pixels of the original image
   min_det_score: 0.6     # SCRFD confidence; low scores are often partial or odd faces
-  min_sharpness: 30.0    # variance of the Laplacian on the aligned 112x112 crop; low = blurry
+  min_sharpness: 15.0    # variance of the Laplacian on the aligned 112x112 crop; low = blurry
   max_yaw: 0.7           # nose offset ratio (0 = frontal, 1 = full profile), from the 5 landmarks
   max_pitch: 0.6         # same idea up/down: nose position between eye line and mouth line
 

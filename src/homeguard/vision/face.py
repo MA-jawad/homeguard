@@ -43,9 +43,9 @@ ALIGNED_SIZE = 112  # ArcFace input
 
 @dataclass(frozen=True)
 class QualityConfig:
-    min_face_px: float = 40
+    min_face_px: float = 32
     min_det_score: float = 0.6
-    min_sharpness: float = 30.0
+    min_sharpness: float = 15.0
     max_yaw: float = 0.45
     max_pitch: float = 0.45
 
