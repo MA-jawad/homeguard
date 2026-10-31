@@ -89,6 +89,7 @@ nvidia-smi                           # GPU and VRAM check
 - Phase 2 done: YOLO26m FP16 chosen, provisional until laptop + full-pipeline benchmark.
 - Phase 3 done: ByteTrack (Roboflow `trackers` package; it left supervision) evaluated on MOT17 with TrackEval. imgsz 1280 is a candidate for wide cameras.
 - Phase 4 done (public LFW data only, nobody enrolled): InsightFace buffalo_l (SCRFD + ArcFace R50) via onnxruntime-gpu, LFW 99.65 %, TAR 0.9987 @ FAR 1e-5, threshold 0.33, quality gate, enrolment guarded by HG_PRIVATE_MACHINE=1. Face + YOLO26m 754 MB VRAM.
-- Phase 5 done (public Market-1501 only, no DukeMTMC): OSNet-AIN x1.0 (MSMT17 weights, torchreid from git) Rank-1 70.0 / mAP 43.3 cross-domain; identity fusion (face -> same-day body gallery, thr 0.80, margin 0.05): 73 % of family tracks named, 0.8 % strangers named. YOLO + face + OSNet 762 MB VRAM. Next: Phase 6 event engine.
+- Phase 5 done (public Market-1501 only, no DukeMTMC): OSNet-AIN x1.0 (MSMT17 weights, torchreid from git) Rank-1 70.0 / mAP 43.3 cross-domain; identity fusion (face -> same-day body gallery, thr 0.80, margin 0.05): 73 % of family tracks named, 0.8 % strangers named. YOLO + face + OSNet 762 MB VRAM.
+- Phase 6 started: pure-logic event engine (`src/homeguard/events/`, zones.yaml, rules.yaml), 25 unit tests; thresholds not yet checked on real cameras. Next: wire it into a live pipeline script.
 
 Data, weights and recordings live outside the repo in `~/hg-data/`.
