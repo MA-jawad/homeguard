@@ -151,6 +151,62 @@ Detector time per frame while building the caches (p50, 1920x1080 images except 
 
 ## Face recognition (Phase 4)
 
+**Data:** LFW (public figures from news photos), 13,233 images of 5,749 people, original 250×250 colour images (figshare copy, sha256 `055f7d9c…a8d536c0`). No private faces were used; nobody is enrolled.
+**Models:** InsightFace packs (ONNX, run with onnxruntime-gpu 1.31.1, CUDA provider): **buffalo_l** = SCRFD-10G detector + ArcFace ResNet-50 (WebFace600K); **buffalo_s** = SCRFD-500M + MobileFaceNet (WebFace600K). Detector input 640×640, det_thresh 0.5.
+**Per image:** detect, keep the face nearest the image centre (LFW is centred on the labelled person), align to 112×112 with the 5 landmarks, embed, L2-normalise. Score = cosine similarity. An image with no face counts as a non-match in every pair it is in.
+
+### Verification accuracy on LFW
+
+| Machine | Model | No face found | Official 10-fold accuracy (6000 pairs) | TAR @ FAR 1e-3 (thr) | TAR @ FAR 1e-4 (thr) | TAR @ FAR 1e-5 (thr) | At thr 0.33: TAR / FAR |
+|---|---|---|---|---|---|---|---|
+| lab PC, RTX 2000 Ada 16 GB | **buffalo_l (chosen)** | 18 of 13,233 | **99.65 % ± 0.26** | 0.99914 (0.208) | **0.99900 (0.270)** | 0.99868 (0.333) | 0.99870 / 1.10e-5 |
+| lab PC, RTX 2000 Ada 16 GB | buffalo_s | 15 of 13,233 | 99.33 % ± 0.42 | 0.99884 (0.234) | 0.99813 (0.297) | 0.99529 (0.361) | 0.99719 / 3.10e-5 |
+| laptop RTX 4060 8 GB | buffalo_l | | | | | | |
+
+- **TAR/FAR columns use all pairs**, not the official list: every same-person pair (242,124 genuine) and every different-person pair (87,069,381 impostor) among the 13,215 images where buffalo_l found a face. The official list has only 3000 impostor pairs, too few to measure FAR 1e-4. Thresholds are read from a histogram with 0.0005-wide bins.
+- **With the quality gate** (`configs/face.yaml`: face ≥ 32 px, det score ≥ 0.6, sharpness ≥ 15, |yaw| ≤ 0.7, |pitch| ≤ 0.6), 95.4 % of the LFW faces pass (12,602 images). buffalo_l then gives TAR 0.99926 at FAR 1e-5 (thr 0.333), and 0.99929 / FAR 1.09e-5 at thr 0.33. Rejections: 397 turned, 204 tilted, 9 low score, 6 blurry, 0 small (one face can fail several checks).
+- Command: `uv run python scripts/eval_face_lfw.py --degrade`, 2026-11-01, finished 02:30:10. Raw results: `~/hg-data/logs/eval_face_lfw_20261101_023010.json`. ROC plot: `docs/images/phase4_lfw_roc.png`. Earlier runs at 02:07 and 02:18 (same embeddings, earlier gate settings) gave identical accuracy and ROC numbers.
+- **Label noise limits the low-FAR end:** 124 impostor pairs score above 0.5 with buffalo_l. The top ones are the same photo filed under two names (Bart_Hendricks_0001 / Ricky_Ray_0001 and Carlos_Beltran_0001 / Raul_Ibanez_0001 both score 1.000), one person under two spellings (Choi_Sung-hong / Sung_Hong_Choi), and group photos where the centred face is someone else (Abdullah_Gul / Recep_Tayyip_Erdogan). So FAR below ~1e-6 is not measurable on LFW.
+
+![LFW ROC](images/phase4_lfw_roc.png)
+
+### Degraded probe vs clean photo (buffalo_l, threshold 0.33)
+
+Image B of each official pair is degraded; image A stays clean, like a CCTV face compared with a good enrolment photo. "Resolution N px": the image is shrunk so the face box is N px across, then scaled back to 250×250 (detail lost, detector input unchanged). TAR/FAR at thr 0.33 come from the 3000 genuine / 3000 impostor official pairs.
+
+| Probe | Median sharpness | Passes gate | TAR @ 0.33 | False accepts (of 3000) | 10-fold acc. | Mean genuine score |
+|---|---|---|---|---|---|---|
+| clean (reference) | 187 (all LFW) | 95.4 % | 0.9987 (all pairs) | — | 99.65 % | 0.67 |
+| resolution 64 px | 83.3 | 94.8 % | 0.9907 | 0 | 99.65 % | 0.663 |
+| resolution 48 px | 63.0 | 95.0 % | 0.9907 | 0 | 99.63 % | 0.659 |
+| resolution 32 px | 39.1 | 95.0 % | 0.9887 | 0 | 99.63 % | 0.637 |
+| resolution 24 px | 26.3 | 0 % (small) | 0.9823 | 0 | 99.55 % | 0.593 |
+| resolution 16 px | 14.2 | 0 % | 0.9320 | 0 | 99.35 % | 0.480 |
+| resolution 12 px | 9.3 | 0 % | 0.7003 | 0 | 98.62 % | 0.373 |
+| Gaussian blur σ 1 | 59.0 | 94.6 % | 0.9907 | 0 | 99.63 % | 0.660 |
+| Gaussian blur σ 2 | 17.9 | 66.1 % | 0.9850 | 0 | 99.57 % | 0.618 |
+| Gaussian blur σ 3 | 8.8 | 9.2 % | 0.9620 | 0 | 99.47 % | 0.533 |
+| Gaussian blur σ 4 | 5.9 | 1.1 % | 0.8763 | 0 | 99.15 % | 0.447 |
+
+- Same command and run as above (`--degrade`).
+- **Reading:** genuine scores fall steadily with resolution and blur, while impostor pairs stay below 0.33 (0 false accepts in every row; 3000 impostor pairs can only show FAR < ~1e-3). So bad faces mainly cause **misses**, not false accepts. The 10-fold accuracy hides this because it re-picks the threshold; TAR at our fixed threshold shows it. The gate rejects faces below 32 px and sharpness below 15, which is before TAR drops under ~0.98.
+- **Pose:** genuine official pairs binned by the larger |yaw| of the two faces: mean score 0.673 (0–0.15), 0.677 (0.15–0.3), 0.674 (0.3–0.45), 0.676 (0.45–0.6), 0.653 (> 0.6; 334 pairs). LFW has few true profiles, so this only shows that moderate turns are harmless.
+
+### Speed and VRAM
+
+| Machine | Pipeline | Images in 60 s | Face detect p50 / p95 ms | Embed per face p50 / p95 ms | YOLO p50 / p95 ms | VRAM (nvidia-smi, per process) |
+|---|---|---|---|---|---|---|
+| lab PC, RTX 2000 Ada 16 GB | **buffalo_l** | 4463 (4798 faces) | 9.1 / 10.0 | 4.0 / 7.9 | — | **566 MB** |
+| lab PC, RTX 2000 Ada 16 GB | buffalo_s | 11817 (12667 faces) | 4.1 / 4.6 | 0.8 / 1.5 | — | 206 MB |
+| lab PC, RTX 2000 Ada 16 GB | **buffalo_l + yolo26m FP16 in one process** | 2838 (3057 faces) | 8.9 / 9.8 | 3.9 / 7.9 | 7.7 / 8.6 | **754 MB** |
+| laptop RTX 4060 8 GB | | | | | | |
+
+- Commands: `uv run python scripts/vram_watch.py -- uv run python scripts/benchmark_face.py --seconds 60` (then `--pack buffalo_s`, then `--with-detector`), 2026-11-01 after 03:20. 500 LFW images (every 26th), read into memory once; SCRFD input 640. Driver 595.99.02.
+- "Embed per face" times only images where a face passed the gate. Face detection runs on the whole 250×250 image, resized to 640.
+- **Batching fix:** a first run batched all faces of an image in one ArcFace call and got embed p95 64.3 ms and 636 MB (buffalo_l). Every call whose batch size differed from the previous one took ~45 ms (ORT CUDA provider; neither arena nor cuDNN search options changed it). `FaceAnalyzer.embed` now runs one face per call. The table above is after the fix.
+- **Budget:** face (buffalo_l) + YOLO26m together use 754 MB, well inside the 5 GB runtime budget. Each ORT session starts its own CUDA context, so two ORT models + PyTorch are three contexts; one TensorRT engine set in phase 9 should be smaller.
+- YOLO26m takes 7.7 ms here vs 5.4 ms in the Phase 2 benchmark: it shares the GPU with the ORT models in the same loop, and these are tiny 250×250 images letterboxed to 640.
+
 ## Body ReID (Phase 5)
 
 ## Runtime (Phase 9)

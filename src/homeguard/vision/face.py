@@ -236,13 +236,16 @@ class FaceAnalyzer:
         return faces
 
     def embed(self, faces: list[Face]) -> None:
-        """Fill face.embedding for each face in one batch (one GPU call for all faces)."""
-        if not faces:
-            return
-        feats = self.recognizer.get_feat([f.aligned for f in faces])
-        feats = feats / np.linalg.norm(feats, axis=1, keepdims=True)
-        for face, feat in zip(faces, feats):
-            face.embedding = feat.astype(np.float32)
+        """Fill face.embedding for each face, one face per GPU call.
+
+        Why not one batch for all faces: with ONNX Runtime's CUDA provider, every call whose
+        batch size differs from the previous call took ~45 ms instead of ~4 ms (measured
+        2026-11-01, docs/decisions.md). The number of faces changes from frame to frame, so a
+        fixed batch of 1 is the fast and predictable choice for the 1-3 faces at a door.
+        """
+        for face in faces:
+            feat = self.recognizer.get_feat(face.aligned)[0]
+            face.embedding = (feat / np.linalg.norm(feat)).astype(np.float32)
 
     def analyze(self, image: np.ndarray, only_good: bool = True) -> tuple[list[Face], FaceTimes]:
         """Detect, then embed the faces that pass the quality gate (or all, if only_good=False)."""

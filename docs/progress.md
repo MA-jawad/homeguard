@@ -2,7 +2,7 @@
 
 Short status for reading on a phone. Detailed numbers: `docs/metrics.md`; choices: `docs/decisions.md`.
 
-_Last update: 2026-11-01 (Phase 4 paused)_
+_Last update: 2026-11-01_
 
 ## Done
 - **Phase 0:** uv + Python 3.12, torch on the RTX 2000 Ada (lab PC).
@@ -19,13 +19,16 @@ _Last update: 2026-11-01 (Phase 4 paused)_
   - [x] Tests: 49 pass (12 new face tests: random vectors, plus one LFW smoke test).
   - [x] LFW evaluation (buffalo_l): official 10-fold accuracy 99.65% ± 0.26; all pairs (87M impostor): TAR 0.99914 @ FAR 1e-3, 0.99900 @ 1e-4, 0.99868 @ 1e-5. buffalo_s: 99.33%, TAR 0.9953 @ 1e-5. ROC: docs/images/phase4_lfw_roc.png.
   - [x] Threshold 0.33 (FAR 1e-5 point). Gate from degradation tests: TAR 0.989 at 32 px faces, 0.70 at 12 px; blur sigma 3 -> 0.962.
-  - [ ] PAUSED here (user switched to another task on 2026-11-01): final gate re-run log, VRAM via nvidia-smi (scripts/benchmark_face.py under vram_watch), metrics.md + decisions.md entries, review of the drafted concepts/phase4_face.md.
+  - [x] Final gate on clean LFW: 95.4 % pass. Metrics written to docs/metrics.md.
+  - [x] VRAM (nvidia-smi): buffalo_l 566 MB, buffalo_s 206 MB, buffalo_l + YOLO26m in one process 754 MB (budget 5 GB). Face detect 9.1 ms + embed 4.0 ms per face.
+  - [ ] decisions.md, final concept doc, CLAUDE.md status.
   - [x] Face models: buffalo_l (SCRFD-10G + ArcFace R50) and buffalo_s (SCRFD-500M + MobileFaceNet) in ~/hg-data/weights/insightface.
 
 ## Failed / skipped
+- Batched ArcFace calls: each change of batch size took ~45 ms (ORT CUDA). Fixed by embedding one face per call (p95 64 -> 7.9 ms).
 - insightface pulls in CPU `onnxruntime`, which overwrote the GPU build. Fixed with a uv override in pyproject.toml.
 - ORT CUDA provider first failed: `libcublasLt.so.13` not found. Fixed by preloading from the venv's nvidia/cu13 folder.
 - Glass-to-glass latency test and home clips: skipped (shared lab), TODO later.
 
 ## Next
-- Finish Phase 4: VRAM measurement, metrics.md, decisions.md, then Phase 5.
+- Finish Phase 4 docs (decisions, concept doc), then Phase 5 body ReID.
