@@ -21,7 +21,8 @@ Public data only (Market-1501). No DukeMTMC (withdrawn over privacy).
   - [x] `vision/identity.py`: face votes name a door track; its body crops fill a same-day gallery; other cameras matched by track-mean vs template (threshold + margin); PENDING / KNOWN / PROBABLE / UNKNOWN / AMBIGUOUS / CONFLICT; galleries cleared at 04:00; presence hook (Wi-Fi later). 16 unit tests with synthetic embeddings.
   - [x] Market-1501 cross-camera demo (simulated door camera, 300 days x 4 family + 4 strangers): threshold 0.80 / margin 0.05 chosen on even ids. Held-out (odd ids): family named correctly 73.3 %, wrongly 0.2 %, not named 26.5 %; strangers given a family name 0.8 % (2.0 % with 8 family members). Figure: docs/images/phase5_identity_demo.png.
   - [x] Full pipeline in one process (YOLO26m + buffalo_l + OSNet-AIN): 762 MB VRAM (budget 5 GB). Metrics in docs/metrics.md.
-  - [ ] decisions, concept doc.
+  - [x] decisions.md: torchreid source, data/weights, OSNet-AIN FP16, fusion design.
+  - [ ] concept doc.
 
 ## Phase 4 face recognition: done
 Public data only (LFW). Nothing enrolled, no private faces or embeddings stored.

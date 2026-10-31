@@ -141,3 +141,35 @@ One entry per choice: what we picked, the alternatives, and why.
 - **Choice:** a person's template is the normalised mean of ≥ 3 good embeddings. Each enrolment photo must contain exactly one face, pass the gate, and agree with the mean of the others (cosine ≥ 0.33). The gallery is an `.npz` saved with chmod 600 under `~/hg-data/private/`. `FaceGallery.save()` refuses any path inside the repo, and `scripts/enrol_face.py` refuses to run unless `HG_PRIVATE_MACHINE=1`.
 - **Alternatives:** keep every embedding and take the max (more robust to pose, but more storage, and one bad photo can match strangers); a vector database (pointless for under 20 people).
 - **Why:** a wrong template causes wrong answers for months, so enrolment is strict. The mean cancels per-photo noise. The guards turn the CLAUDE.md privacy rule (no face data on the shared lab PC, nothing biometric in Git) into code, not just a habit. Nobody is enrolled; tests use random vectors.
+
+### 2026-11-01: torchreid from the official GitHub repo, not PyPI
+
+- **Choice:** `torchreid @ git+https://github.com/KaiyangZhou/deep-person-reid@f8cd150` (1.4.0, Jan 2026), with its undeclared build dependencies listed under `[tool.uv.extra-build-dependencies]`.
+- **Alternatives:** PyPI `torchreid` 0.2.5; copying only OSNet's model file into the repo.
+- **Why:** the PyPI package is a 2022 third-party repackaging (uploaded by `kadirnar`, not the author) and fails on import (`No module named 'gdown'`). The official repo is maintained by OSNet's author. Its `setup.py` executes the package's `__init__` to read the version, which imports torch, tensorboard, gdown and more, so they must exist at build time. Pinning the commit keeps the build reproducible. Copying the model file would have been lighter but would lose `evaluate_rank` (Cython) and the weight loader.
+- **Cost:** it pulls in dev tools we don't use (flake8, yapf, isort 4.3.21, tb-nightly). Acceptable in the dev environment; trim in the phase 9 Docker image if needed.
+
+### 2026-11-01: ReID data and weights: Market-1501 for testing, MSMT17-trained OSNet, no DukeMTMC
+
+- **Choice:** evaluate on Market-1501. Use OSNet weights trained on MSMT17 (the author's Hugging Face repo), so the Market numbers are cross-domain. Market-1501 comes from a Hugging Face mirror, verified by SHA-256 and the published image counts.
+- **Alternatives:** Market-trained weights (same-domain, much higher numbers, about 94 % Rank-1, but they would overstate how a home camera will do); DukeMTMC-reID (withdrawn by its authors over privacy, never used); fine-tuning on Market's train split (not done yet).
+- **Why:** home cameras are a new domain for any public model. A cross-domain test predicts that better than the usual same-dataset score. Our result (70.0 / 43.3) matches the OSNet-AIN paper's MSMT17 → Market figure (70.1 / 43.3), which also checks the pipeline. Market-1501's original host and torchreid's link are offline.
+- **Trade-offs / revisit if:** MSMT17 itself is distributed only on request by its authors; we use weights trained on it, not its images. Market-1501 images are used only on the lab PC for evaluation, plus a few thumbnails in docs/images, as is common in papers.
+
+### 2026-11-01: OSNet-AIN x1.0 in FP16, no flip
+
+- **Choice:** `osnet_ain_x1_0`, FP16, 256×128, batch up to 32, no test-time flip (`configs/reid.yaml`).
+- **Alternatives:** osnet_x1_0 (66.3 / 40.0), osnet_x0_25 (60.1 / 33.7, 194 MB vs 364 MB), FP32, flip averaging.
+- **Why:** best cross-domain accuracy (Rank-1 70.0, mAP 43.3) at the same cost as osnet_x1_0 (~1.2 ms per crop at batch 8). Its instance normalisation was designed for new domains, which is exactly the home case. FP16 gives the same accuracy as FP32 (70.0 vs 70.0 Rank-1) at half the time. Flip adds only +0.5 Rank-1 and doubles the time.
+- **Revisit if:** the laptop runs short on VRAM; osnet_x0_25 saves 170 MB for −10 Rank-1.
+
+### 2026-11-01: Identity fusion: face names a track, body carries the name for the same day
+
+- **Choice** (`vision/identity.py`, `configs/identity.yaml`):
+  - 2 agreeing face matches name a door track (KNOWN). Its body crops go into a same-day gallery.
+  - Tracks elsewhere compare their **average** embedding (≥ 3 crops) with each person's same-day template. PROBABLE needs cosine ≥ **0.80** and a lead of ≥ **0.05** over the next person; otherwise the track is UNKNOWN or AMBIGUOUS.
+  - Face beats body. Different face names on one track → CONFLICT. The same name on two non-overlapping cameras at the same moment → CONFLICT for the weaker match.
+  - Galleries clear at 04:00. A presence hook (Wi-Fi later) can downgrade a match to AMBIGUOUS when that person is away.
+- **Alternatives:** matching body crops one by one (TAR only 0.38 at FAR 1e-3 per pair); a long-lived body gallery (clothes change daily); per-person max-score instead of the mean template; letting body evidence override faces.
+- **Why:** measured in a Market-1501 simulation (docs/metrics.md). Thresholds were chosen on even ids under a rule fixed before the run (≤ 2 % strangers named, ≤ 2 % wrong names). On held-out ids: 73 % of family tracks named correctly, 0.2 % wrongly, 0.8 % of strangers given a family name. Averaging a track and comparing with only today's few people makes the problem much easier than Market's 750-person gallery. When unsure, the status is UNKNOWN or AMBIGUOUS, so the failure is a false alarm, not a missed intruder.
+- **Trade-offs / revisit if:** about 1 in 4 family tracks stays unnamed (e.g. seen from behind at the door, from the front later). The stranger rate grows with the number of people in the day's gallery (2.0 % with 8). Thresholds come from Market's outdoor summer scenes; re-check on home footage, and at night under IR, where colour disappears.
