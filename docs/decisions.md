@@ -152,7 +152,7 @@ One entry per choice: what we picked, the alternatives, and why.
 ### 2026-11-01: ReID data and weights: Market-1501 for testing, MSMT17-trained OSNet, no DukeMTMC
 
 - **Choice:** evaluate on Market-1501. Use OSNet weights trained on MSMT17 (the author's Hugging Face repo), so the Market numbers are cross-domain. Market-1501 comes from a Hugging Face mirror, verified by SHA-256 and the published image counts.
-- **Alternatives:** Market-trained weights (same-domain, much higher numbers, about 94 % Rank-1, but they would overstate how a home camera will do); DukeMTMC-reID (withdrawn by its authors over privacy, never used); fine-tuning on Market's train split (not done yet).
+- **Alternatives:** Market-trained weights (same-domain; torchreid's model zoo lists about 94 % Rank-1 for osnet_x1_0, not measured by us, but such numbers would overstate how a home camera will do); DukeMTMC-reID (withdrawn by its authors over privacy, never used); fine-tuning on Market's train split (not done yet).
 - **Why:** home cameras are a new domain for any public model. A cross-domain test predicts that better than the usual same-dataset score. Our result (70.0 / 43.3) matches the OSNet-AIN paper's MSMT17 → Market figure (70.1 / 43.3), which also checks the pipeline. Market-1501's original host and torchreid's link are offline.
 - **Trade-offs / revisit if:** MSMT17 itself is distributed only on request by its authors; we use weights trained on it, not its images. Market-1501 images are used only on the lab PC for evaluation, plus a few thumbnails in docs/images, as is common in papers.
 

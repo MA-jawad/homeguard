@@ -10,7 +10,7 @@ _Last update: 2026-11-01_
 - **Phase 2 detection:** YOLO26m FP16 (mAP50-95 0.527, 5.4 ms, 266 MB VRAM by nvidia-smi). Provisional until laptop benchmark.
 - **Phase 3 tracking:** ByteTrack (`trackers` package). MOT17 static: HOTA 36.9 vs IoU baseline 31.0; ID switches 106 vs 189. imgsz 1280 → HOTA 49.3 (candidate).
 
-## Phase 5 body ReID + identity fusion: in progress
+## Phase 5 body ReID + identity fusion: done
 Public data only (Market-1501). No DukeMTMC (withdrawn over privacy).
   - [x] torchreid 1.4.0 from the official GitHub repo (pinned commit f8cd150). The PyPI `torchreid` is a third-party 2022 repackaging that fails to import (missing gdown).
   - [x] Market-1501 v15.09.15 from a Hugging Face mirror (original host offline). SHA-256 checked; image counts match the paper: 12,936 train / 19,732 gallery / 3,368 query.
@@ -22,7 +22,7 @@ Public data only (Market-1501). No DukeMTMC (withdrawn over privacy).
   - [x] Market-1501 cross-camera demo (simulated door camera, 300 days x 4 family + 4 strangers): threshold 0.80 / margin 0.05 chosen on even ids. Held-out (odd ids): family named correctly 73.3 %, wrongly 0.2 %, not named 26.5 %; strangers given a family name 0.8 % (2.0 % with 8 family members). Figure: docs/images/phase5_identity_demo.png.
   - [x] Full pipeline in one process (YOLO26m + buffalo_l + OSNet-AIN): 762 MB VRAM (budget 5 GB). Metrics in docs/metrics.md.
   - [x] decisions.md: torchreid source, data/weights, OSNet-AIN FP16, fusion design.
-  - [ ] concept doc.
+  - [x] docs/concepts/phase5_reid.md (triplet loss, Rank-1 vs mAP, same-day only, failure cases, 10 Q&As). Tests: 68 pass.
 
 ## Phase 4 face recognition: done
 Public data only (LFW). Nothing enrolled, no private faces or embeddings stored.
@@ -48,4 +48,5 @@ Public data only (LFW). Nothing enrolled, no private faces or embeddings stored.
 - Glass-to-glass latency test and home clips: skipped (shared lab), TODO later.
 
 ## Next
+- Phase 6 event engine, pure logic (zones, lines, loitering, night, bike moved, offline / covered / moved camera, debounce + cooldown).
 - Later at home: check threshold 0.33 and the gate with my own face on the door camera (CCTV faces score lower than LFW).
