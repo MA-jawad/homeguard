@@ -9,6 +9,9 @@ authors = [
 requires-python = ">=3.12"
 dependencies = [
     "imageio-ffmpeg>=0.7.0",
+    "insightface>=2.1",
+    "nvidia-curand>=10.4,<11",
+    "onnxruntime-gpu>=1.31.1",
     "psutil>=7.2.2",
     "python-dotenv>=1.2.4",
     "pyyaml>=6.0.3",
@@ -34,3 +37,8 @@ dev = [
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
+
+[tool.uv]
+# insightface depends on the CPU `onnxruntime`, which shares the module name with
+# `onnxruntime-gpu` and overwrites its files. Never install the CPU one.
+override-dependencies = ["onnxruntime; sys_platform == 'never'"]

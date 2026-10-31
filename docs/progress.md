@@ -12,9 +12,14 @@ _Last update: 2026-11-01_
 
 ## In progress
 - **Phase 4 face recognition** (public data only: LFW). Nothing enrolled, no private faces stored.
+  - [x] insightface 2.1 + onnxruntime-gpu 1.31.1. GPU provider works after preloading the CUDA 13 libs that torch ships (+ `nvidia-curand`). Rough check: ArcFace R50 4.2 ms GPU vs 23 ms CPU.
+  - [x] LFW downloaded: 5749 people, 13,233 images, official pairs.txt (6000 pairs).
+  - [x] Face models: buffalo_l (SCRFD-10G + ArcFace R50) and buffalo_s (SCRFD-500M + MobileFaceNet) in ~/hg-data/weights/insightface.
 
 ## Failed / skipped
+- insightface pulls in CPU `onnxruntime`, which overwrote the GPU build. Fixed with a uv override in pyproject.toml.
+- ORT CUDA provider first failed: `libcublasLt.so.13` not found. Fixed by preloading from the venv's nvidia/cu13 folder.
 - Glass-to-glass latency test and home clips: skipped (shared lab), TODO later.
 
 ## Next
-- Phase 4 steps: insightface + onnxruntime-gpu, LFW download, face.py wrapper, quality gate, LFW ROC, VRAM, tests, docs.
+- Phase 4 steps: face.py wrapper, quality gate, LFW ROC, VRAM, tests, docs.
