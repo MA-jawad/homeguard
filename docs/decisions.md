@@ -195,3 +195,13 @@ One entry per choice: what we picked, the alternatives, and why.
   - All thresholds are set from synthetic tests and the rule logic. None is measured on real home cameras yet. A 10 % nudge of the camera (score 0.44) is not detected.
   - Night without IR looks "dark", which could read as covered: check on the real cameras and raise `dark_brightness` or use a night-only rule if needed.
   - A real home needs its zones and lines redrawn, and the example geometry on the `replay` camera is only for tests and demos.
+
+### 2026-11-01: Alert severity: body ReID may silence only LOW-risk alerts
+
+- **Choice:** every rule in `configs/rules.yaml` has `severity: low | high`.
+  - **Low** (daytime zone entry, daytime gate entry, loitering): a person named by face **or** same-day body ReID silences it (`ignore_known`).
+  - **High** (night intrusion, night gate entry into the house, bike moved/gone, camera offline/covered/moved, and later climbing/crouching): only a **fresh face match on that same track**, within `fresh_face_s` = 120 s, can silence it. Body ReID never can.
+  - Tamper/offline rules must be high; the config loader refuses otherwise. `TrackObs.trusted()` holds the policy in one place, and it also decides who counts as "a known person nearby" for the bike rule.
+- **Alternatives:** one rule for all alerts (any known identity silences everything); never silencing anything (every family movement alerts, so people start ignoring alerts); a per-alert confidence score instead of two classes.
+- **Why:** in the Market-1501 simulation (docs/metrics.md), body ReID gave a stranger a family name in **0.8 % of tracks with 4 family members and 2.0 % with 8**. For a daytime "someone in the driveway" alert, a 2 % chance of silencing a stranger is an acceptable price for not alerting on family every few minutes. For a break-in, a missed alert costs too much, and a stranger in the same clothes as a family member is exactly the case to worry about. A face match is about 1000× stricter (LFW: FAR 1e-5 at threshold 0.33), and "fresh" means the face was seen within 2 minutes on this track, not inherited through a body match on another camera.
+- **Trade-offs:** family members walking in the garden at night will cause high alerts unless they pass the door camera within 2 minutes. At home, tune the night hours, or add a "family home" switch (Wi-Fi presence) that changes notification behaviour, not the rule severity. Tests: `tests/test_events.py` (severity section).

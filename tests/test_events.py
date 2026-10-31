@@ -260,7 +260,8 @@ def test_brief_occlusion_is_not_moved():
 # ---- config ------------------------------------------------------------------------------------------------
 
 def test_shipped_configs_load():
-    rules, geometry, night, _ = load_rules()
+    rules, geometry, night, _, fresh = load_rules()
+    assert fresh == 120
     assert {r.type for r in rules} >= {"zone_intrusion", "line_crossing", "loitering", "object_moved",
                                        "camera_offline", "camera_covered", "camera_moved"}
     assert night == NIGHT and "replay" in geometry
@@ -274,9 +275,52 @@ def test_config_errors(tmp_path):
         "bad type": "rules:\n  - {id: a, type: teleport, camera: cam}\n",
         "duplicate id": "rules:\n  - {id: a, type: camera_offline}\n  - {id: a, type: camera_moved}\n",
         "bad when": "rules:\n  - {id: a, type: camera_offline, when: sometimes}\n",
+        "bad severity": "rules:\n  - {id: a, type: zone_intrusion, camera: cam, zone: yard, severity: medium}\n",
+        "low tamper": "rules:\n  - {id: a, type: camera_covered, severity: low}\n",
     }
     for text in bad.values():
         rules = tmp_path / "rules.yaml"
         rules.write_text(text)
         with pytest.raises(ConfigError):
             load_rules(rules, zones)
+
+
+# ---- severity policy ------------------------------------------------------------------------------------
+
+def person(x, y, tid=1, known_by=None, face_age_s=None):
+    t = at(x, y, tid)
+    return TrackObs(t.track_id, t.class_name, t.box, known=known_by is not None, name="asha" if known_by else None,
+                    known_by=known_by, face_age_s=face_age_s)
+
+
+HIGH_ZONE = Rule("night_yard", "zone_intrusion", "cam", zone="yard", classes=("person",), when="night",
+                 severity="high", ignore_known=True, debounce_s=1.0, cooldown_s=60)
+LOW_ZONE = Rule("day_yard", "zone_intrusion", "cam", zone="yard", classes=("person",), when="day",
+                severity="low", ignore_known=True, debounce_s=1.0, cooldown_s=60)
+
+
+def test_body_reid_never_silences_a_high_alert():
+    frames = [[person(0.5, 0.7, known_by="body")]] * 3
+    events = run(engine(HIGH_ZONE), NIGHT_T, frames)
+    assert [(e.rule_id, e.severity) for e in events] == [("night_yard", "high")]
+
+
+def test_fresh_face_silences_a_high_alert_but_a_stale_one_does_not():
+    assert run(engine(HIGH_ZONE), NIGHT_T, [[person(0.5, 0.7, known_by="face", face_age_s=10)]] * 3) == []
+    stale = run(engine(HIGH_ZONE), NIGHT_T, [[person(0.5, 0.7, known_by="face", face_age_s=300)]] * 3)
+    assert len(stale) == 1  # older than fresh_face_s = 120
+
+
+def test_body_reid_silences_a_low_alert():
+    assert run(engine(LOW_ZONE), DAY_T, [[person(0.5, 0.7, known_by="body")]] * 3) == []
+    assert len(run(engine(LOW_ZONE), DAY_T, [[person(0.5, 0.7)]] * 3)) == 1  # a stranger still alerts
+
+
+def test_bike_rule_high_ignores_body_only_owner():
+    bike_high = Rule("bike_moved", "object_moved", "cam", classes=("bicycle",), severity="high", min_move=0.08,
+                     settle_s=10, gone_s=5, known_person_window_s=30, cooldown_s=300)
+    moving = lambda kb, age: parked_bike() + [[at(0.2 + 0.05 * i, 0.5, tid=9, cls="bicycle"),
+                                               person(0.25 + 0.05 * i, 0.55, tid=4, known_by=kb, face_age_s=age)]
+                                              for i in range(1, 5)]
+    assert len(run(engine(bike_high), DAY_T, moving("body", None))) == 1
+    assert run(engine(bike_high), DAY_T, moving("face", 5)) == []

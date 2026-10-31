@@ -98,6 +98,7 @@ class Identity:
     source: str | None = None    # "face" or "body"
     score: float = 0.0           # face: mean match score; body: cosine to the template
     note: str = ""               # why, in a few words (for logs and the alert text)
+    face_time: datetime | None = None  # last face match on this track (only for source "face")
 
     @property
     def is_known_person(self) -> bool:
@@ -111,6 +112,7 @@ class TrackState:
     last_seen: datetime
     face_votes: dict[str, list[float]] = field(default_factory=dict)  # name -> match scores
     unknown_faces: int = 0
+    last_face_match: datetime | None = None
     bodies: list[np.ndarray] = field(default_factory=list)
     identity: Identity = field(default_factory=Identity)
 
@@ -190,6 +192,7 @@ class IdentityResolver:
             track.unknown_faces += 1
         else:
             track.face_votes.setdefault(name, []).append(score)
+            track.last_face_match = now
         self._decide_face(track)
         if track.identity.status == Status.KNOWN:
             gallery.add(track.identity.name, track.bodies)  # back-fill crops seen before the name was known
@@ -216,7 +219,7 @@ class IdentityResolver:
         elif len(confident) == 1:
             name, scores = next(iter(confident.items()))
             track.identity = Identity(Status.KNOWN, name, "face", float(np.mean(scores)),
-                                      f"{len(scores)} face matches")
+                                      f"{len(scores)} face matches", track.last_face_match)
         elif not track.face_votes and track.unknown_faces >= self.cfg.min_unknown_face_votes:
             track.identity = Identity(Status.UNKNOWN, source="face",
                                       note=f"{track.unknown_faces} clear faces, no match")

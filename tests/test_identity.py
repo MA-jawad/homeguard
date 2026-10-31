@@ -185,3 +185,10 @@ def test_gallery_keeps_newest_crops():
 def test_config_rejects_unknown_keys():
     with pytest.raises(ConfigError):
         load_identity_config(typo=1)
+
+
+def test_face_identity_records_when_the_face_last_matched():
+    r = resolver()
+    r.observe_face("door", 1, "asha", 0.6, T0)
+    ident = r.observe_face("door", 1, "asha", 0.6, T0 + timedelta(seconds=5))
+    assert ident.face_time == T0 + timedelta(seconds=5)

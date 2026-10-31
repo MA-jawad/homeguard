@@ -14,6 +14,7 @@ _Last update: 2026-11-01_
   - [x] `events/geometry.py` (point in polygon, segment crossing with on-screen direction, box anchor = feet), `events/trigger.py` (debounce / grace / cooldown state machine), `events/tamper.py` (covered = dark or featureless; moved = chance-corrected edge overlap vs reference), `events/rules.py` (RuleEngine, 7 rule types).
   - [x] `configs/zones.yaml` (example zones/line on the replay camera) and `configs/rules.yaml` (night 22:00-06:00, debounce, cooldown).
   - [x] 25 unit tests (every rule, lighting change vs moved view, brief occlusion, config errors). All tests: 93 pass.
+  - [x] Severity policy: `severity: low|high` per rule; body ReID silences only LOW alerts; HIGH ones only by a face match on the same track < 120 s old (reason: body ReID names 0.8-2.0 % of strangers). 5 new tests; 98 pass.
   - [ ] Not measured on real cameras: tamper thresholds come from synthetic scenes; a 10 % camera nudge is not detected. Next: wire the engine into a live pipeline script, then concept doc.
 
 ## Phase 5 body ReID + identity fusion: done

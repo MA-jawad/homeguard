@@ -4,8 +4,15 @@
 #   cooldown_s: after an alert, the same rule + camera + object stays quiet this long
 # when: always | night | day (night hours below). ignore_known: skip people the identity step
 # names as family/guests (KNOWN by face or PROBABLE by body, Phase 5).
+#
+# severity decides WHO may silence a rule through ignore_known (docs/decisions.md):
+#   low:  any known identity, including body ReID (same-day clothes match);
+#   high: only a FRESH face match on that track (within fresh_face_s). Body ReID gives a stranger a
+#         family name in ~1-2 % of tracks, acceptable for nuisance alerts, not for break-ins.
+# Tamper/offline rules are always high (no identity can silence them).
 
 night: {start: "22:00", end: "06:00"}   # local time; may wrap past midnight
+fresh_face_s: 120                       # a face match older than this no longer silences HIGH alerts
 
 rules:
   - id: person_in_driveway_at_night
@@ -14,18 +21,43 @@ rules:
     zone: driveway
     classes: [person]
     when: night
+    severity: high
     ignore_known: true
     debounce_s: 1.0
     grace_s: 1.0
     cooldown_s: 300
 
-  - id: entered_through_gate
+  - id: person_in_driveway_day
+    type: zone_intrusion
+    camera: replay
+    zone: driveway
+    classes: [person]
+    when: day
+    severity: low
+    ignore_known: true
+    debounce_s: 2.0
+    grace_s: 1.0
+    cooldown_s: 600
+
+  - id: entered_through_gate_day
     type: line_crossing
     camera: replay
     line: gate
     direction: in             # in | out | any
     classes: [person, car, motorcycle, bicycle]
-    when: always
+    when: day
+    severity: low
+    ignore_known: true
+    cooldown_s: 60
+
+  - id: entered_through_gate_night
+    type: line_crossing
+    camera: replay
+    line: gate
+    direction: in
+    classes: [person, car, motorcycle, bicycle]
+    when: night
+    severity: high
     ignore_known: true
     cooldown_s: 60
 
@@ -35,6 +67,7 @@ rules:
     zone: porch
     classes: [person]
     when: always
+    severity: low
     ignore_known: true
     debounce_s: 60            # 1 minute in the zone
     grace_s: 5.0              # brief occlusions keep the timer running
@@ -44,6 +77,7 @@ rules:
     type: object_moved
     camera: replay
     classes: [bicycle, motorcycle]
+    severity: high
     min_move: 0.08            # anchor moved this far (normalised) from where it was parked
     settle_s: 30              # an object still for this long counts as "parked"
     gone_s: 5                 # a parked object unseen this long counts as "gone"
@@ -53,12 +87,14 @@ rules:
   - id: camera_offline
     type: camera_offline
     camera: "*"
+    severity: high
     max_frame_age_s: 10       # from CameraReader.frame_age()
     cooldown_s: 900
 
   - id: camera_covered
     type: camera_covered
     camera: "*"
+    severity: high
     debounce_s: 5             # longer than a car's headlights or the IR switching on
     grace_s: 2
     cooldown_s: 900
@@ -66,6 +102,7 @@ rules:
   - id: camera_moved
     type: camera_moved
     camera: "*"
+    severity: high
     debounce_s: 10            # a person walking close past the lens hides edges only briefly
     grace_s: 2
     cooldown_s: 900

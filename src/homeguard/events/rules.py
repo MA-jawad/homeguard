@@ -44,6 +44,21 @@ class TrackObs:
     box: tuple[float, float, float, float]  # x1, y1, x2, y2 in pixels
     known: bool = False                      # identity is KNOWN or PROBABLE (Phase 5)
     name: str | None = None
+    known_by: str | None = None              # "face" or "body"
+    face_age_s: float | None = None          # seconds since this track's last face match
+
+    def trusted(self, severity: str, fresh_face_s: float) -> bool:
+        """May this person's identity silence an alert of this severity?
+
+        LOW: any known identity (face, or same-day body ReID) is enough.
+        HIGH: only a FRESH face match on this very track. Body ReID gives a stranger a family name
+        in ~1-2 % of tracks (Market-1501 simulation, docs/metrics.md), which is fine for a
+        nuisance alert but not for a break-in."""
+        if not self.known:
+            return False
+        if severity == "low":
+            return True
+        return self.known_by == "face" and self.face_age_s is not None and self.face_age_s <= fresh_face_s
 
 
 @dataclass(frozen=True)
@@ -55,6 +70,7 @@ class Event:
     edge: Edge                  # FIRED = new alert; CLEARED = the condition ended (e.g. camera back)
     track_id: int | None = None
     message: str = ""
+    severity: str = "low"
 
 
 # ---- config -------------------------------------------------------------------------------
@@ -82,6 +98,7 @@ class Rule:
     direction: str = "any"
     classes: tuple[str, ...] = ()
     when: str = "always"
+    severity: str = "low"        # low | high: who may silence it (see TrackObs.trusted)
     ignore_known: bool = False
     debounce_s: float = 0.0
     grace_s: float = 0.0
@@ -109,7 +126,7 @@ def in_window(t: time, start: time, end: time) -> bool:
 
 
 def load_rules(rules_path: Path | None = None, zones_path: Path | None = None
-               ) -> tuple[list[Rule], dict[str, CameraGeometry], tuple[time, time], TamperConfig]:
+               ) -> tuple[list[Rule], dict[str, CameraGeometry], tuple[time, time], TamperConfig, float]:
     rules_cfg = load_yaml(rules_path or CONFIG_DIR / "rules.yaml")
     zones_cfg = load_yaml(zones_path or CONFIG_DIR / "zones.yaml")
 
@@ -138,6 +155,10 @@ def load_rules(rules_path: Path | None = None, zones_path: Path | None = None
             raise ConfigError(f"rule {rule.id}: unknown type {rule.type!r}")
         if rule.when not in ("always", "night", "day"):
             raise ConfigError(f"rule {rule.id}: when must be always, night or day")
+        if rule.severity not in ("low", "high"):
+            raise ConfigError(f"rule {rule.id}: severity must be low or high")
+        if rule.type.startswith("camera_") and rule.severity != "high":
+            raise ConfigError(f"rule {rule.id}: tamper/offline rules are always high severity")
         cams = list(geometry) if rule.camera == "*" else [rule.camera]
         for cam in cams:
             g = geometry.get(cam, CameraGeometry())
@@ -151,7 +172,8 @@ def load_rules(rules_path: Path | None = None, zones_path: Path | None = None
 
     night = rules_cfg.get("night") or {"start": "22:00", "end": "06:00"}
     tamper = TamperConfig(**(rules_cfg.get("tamper") or {}))
-    return rules, geometry, (_hhmm(night["start"]), _hhmm(night["end"])), tamper
+    fresh_face_s = float(rules_cfg.get("fresh_face_s", 120.0))
+    return rules, geometry, (_hhmm(night["start"]), _hhmm(night["end"])), tamper, fresh_face_s
 
 
 # ---- per-object memory --------------------------------------------------------------------
@@ -172,14 +194,16 @@ class TrackMemory:
 
 class RuleEngine:
     def __init__(self, rules: list[Rule], geometry: dict[str, CameraGeometry],
-                 night: tuple[time, time], tamper: TamperConfig) -> None:
+                 night: tuple[time, time], tamper: TamperConfig, fresh_face_s: float = 120.0) -> None:
         self.rules = rules
+        self.fresh_face_s = fresh_face_s
         self.geometry = geometry
         self.night = night
         self.tamper_cfg = tamper
         self.triggers: dict[tuple[str, str, object], Trigger] = {}
         self.tracks: dict[tuple[str, int], TrackMemory] = {}
-        self.last_known_seen: dict[str, float] = {}         # camera -> time a known person was last seen
+        # camera -> {severity -> time a person trusted at that severity was last seen}
+        self.last_known_seen: dict[str, dict[str, float]] = {}
         self.last_unknown_near: dict[tuple[str, int], float] = {}  # (camera, parked object id) -> time
         self.tamper: dict[str, TamperMonitor] = {}
 
@@ -203,10 +227,12 @@ class RuleEngine:
 
     def _event(self, rule: Rule, camera: str, now: datetime, edge: Edge, track_id=None, message="") -> Event:
         log.info("event %s %s on %s track %s: %s", rule.id, edge.value, camera, track_id, message)
-        return Event(rule.id, rule.type, camera, now, edge, track_id, message)
+        return Event(rule.id, rule.type, camera, now, edge, track_id, message, rule.severity)
 
     def _relevant(self, rule: Rule, t: TrackObs) -> bool:
-        return (not rule.classes or t.class_name in rule.classes) and not (rule.ignore_known and t.known)
+        if rule.classes and t.class_name not in rule.classes:
+            return False
+        return not (rule.ignore_known and t.trusted(rule.severity, self.fresh_face_s))
 
     # -- tracks --
 
@@ -217,8 +243,10 @@ class RuleEngine:
         geo = self.geometry.get(camera, CameraGeometry())
         events: list[Event] = []
         anchors = {t.track_id: anchor(t.box, width, height) for t in tracks}
-        if any(t.known and t.class_name == "person" for t in tracks):
-            self.last_known_seen[camera] = ts
+        seen = self.last_known_seen.setdefault(camera, {})
+        for severity in ("low", "high"):
+            if any(t.class_name == "person" and t.trusted(severity, self.fresh_face_s) for t in tracks):
+                seen[severity] = ts
 
         for rule in self.rules:
             if not rule.applies_to(camera) or rule.type.startswith("camera_"):
@@ -293,8 +321,11 @@ class RuleEngine:
         (the owner taking their own bike)."""
         ts = now.timestamp()
         events = []
-        known_recently = ts - self.last_known_seen.get(camera, -np.inf) <= rule.known_person_window_s
-        people = [anchors[t.track_id] for t in tracks if t.class_name == "person" and not t.known]
+        last_trusted = self.last_known_seen.get(camera, {}).get(rule.severity, -np.inf)
+        known_recently = ts - last_trusted <= rule.known_person_window_s
+        # People near the bike who are NOT trusted at this rule's severity count as strangers.
+        people = [anchors[t.track_id] for t in tracks
+                  if t.class_name == "person" and not t.trusted(rule.severity, self.fresh_face_s)]
         seen = set()
         for t in tracks:
             if t.class_name not in rule.classes:
