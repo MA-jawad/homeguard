@@ -14,6 +14,10 @@ _Last update: 2026-11-01_
 - **Phase 4 face recognition** (public data only: LFW). Nothing enrolled, no private faces stored.
   - [x] insightface 2.1 + onnxruntime-gpu 1.31.1. GPU provider works after preloading the CUDA 13 libs that torch ships (+ `nvidia-curand`). Rough check: ArcFace R50 4.2 ms GPU vs 23 ms CPU.
   - [x] LFW downloaded: 5749 people, 13,233 images, official pairs.txt (6000 pairs).
+  - [x] `vision/face.py`: SCRFD + ArcFace wrapper (GPU, CPU fallback with a warning), alignment, quality gate (size, score, blur, yaw, pitch).
+  - [x] `vision/face_gallery.py` + `scripts/enrol_face.py`: enrolment and matching. Refuses to run unless HG_PRIVATE_MACHINE=1, and refuses to save inside the repo. **Nobody enrolled.**
+  - [x] Tests: 49 pass (12 new face tests: random vectors, plus one LFW smoke test).
+  - [ ] LFW evaluation (running).
   - [x] Face models: buffalo_l (SCRFD-10G + ArcFace R50) and buffalo_s (SCRFD-500M + MobileFaceNet) in ~/hg-data/weights/insightface.
 
 ## Failed / skipped
@@ -22,4 +26,4 @@ _Last update: 2026-11-01_
 - Glass-to-glass latency test and home clips: skipped (shared lab), TODO later.
 
 ## Next
-- Phase 4 steps: face.py wrapper, quality gate, LFW ROC, VRAM, tests, docs.
+- Phase 4: LFW ROC + threshold, degradation tests, VRAM, docs.

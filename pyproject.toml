@@ -37,6 +37,8 @@ dev = [
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
+# insightface calls a deprecated scikit-image method (not our code); see vision/face.py.
+filterwarnings = ["ignore:`estimate` is deprecated:FutureWarning"]
 
 [tool.uv]
 # insightface depends on the CPU `onnxruntime`, which shares the module name with
