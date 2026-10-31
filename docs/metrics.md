@@ -333,11 +333,10 @@ Per rule, final run (`~/hg-data/logs/eval_events_mot17_20261101_044345.json`):
 
 The fixes were chosen after looking at MOT17-04/09 failures. MOT17-02 is the fair check: its zones were committed before the fixes. On it, recall stays about the same (80 → 82 %) and precision rises from 56 to 60 %.
 
-**What the remaining false events are** (checked event by event against all MOT17 ground-truth classes, final run, the 22 false zone entries on 09 and 02):
-- About **15** are real pedestrians who already had their entry. The tracker lost them, usually during an occlusion (ground-truth visibility 0.00 at that moment), and their new track id fired "entry" again somewhere else in the zone. This is the ID-switch problem from Phase 3, and dedupe only helps when the new id appears at the same spot.
-- **2** are a reflection in the shop window (MOT17 class 8, "distractor").
-- **2** are people on a vehicle (MOT17 class 2, not "pedestrian").
-- The rest are people entering at the very bottom edge, where the detector's box is cut off by the frame but the ground truth extends below it.
+**What the remaining false events are.** I checked each of the 20 false zone entries in the final run (9 on MOT17-09, 11 on MOT17-02) against the nearest ground-truth box of any class:
+- **16 are real pedestrians.** Most are repeats of the same person: ground-truth person 23 caused 4, person 36 caused 3, often right after being fully hidden (visibility 0.00 at that moment). The tracker lost them and their new track id fired "entry" again somewhere else in the zone. This is the ID-switch problem from Phase 3; dedupe only helps when the new id appears at the same spot. 3 of the 16 are at the bottom edge (anchor y ≥ 0.9), where the detector's box is cut off by the frame but the ground truth extends below it.
+- **2 are a reflection** in the shop window (MOT17 class 8, "distractor").
+- **2 are people on a vehicle** (MOT17 class 2, not "pedestrian").
 
 **Reading:** about 4 in 5 expected events are found. About 2 in 5 pipeline events are extra, mostly repeats for the same person after the tracker loses them. For home alerts, repeats inside a rule's cooldown are less harmful than misses. The planned fix is re-linking a new track to a recently lost one with the body embedding (Phase 5 OSNet) before it can fire.
 
