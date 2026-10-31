@@ -1,0 +1,20 @@
+# Progress log
+
+Short status for reading on a phone. Detailed numbers: `docs/metrics.md`; choices: `docs/decisions.md`.
+
+_Last update: 2026-11-01_
+
+## Done
+- **Phase 0:** uv + Python 3.12, torch on the RTX 2000 Ada (lab PC).
+- **Phase 1 ingestion:** threaded CameraReader, lag demo (naive p50 20 s vs reader 22 ms), 30-min phone soak (0 reconnects), MediaMTX fake camera.
+- **Phase 2 detection:** YOLO26m FP16 (mAP50-95 0.527, 5.4 ms, 266 MB VRAM by nvidia-smi). Provisional until laptop benchmark.
+- **Phase 3 tracking:** ByteTrack (`trackers` package). MOT17 static: HOTA 36.9 vs IoU baseline 31.0; ID switches 106 vs 189. imgsz 1280 → HOTA 49.3 (candidate).
+
+## In progress
+- **Phase 4 face recognition** (public data only: LFW). Nothing enrolled, no private faces stored.
+
+## Failed / skipped
+- Glass-to-glass latency test and home clips: skipped (shared lab), TODO later.
+
+## Next
+- Phase 4 steps: insightface + onnxruntime-gpu, LFW download, face.py wrapper, quality gate, LFW ROC, VRAM, tests, docs.
