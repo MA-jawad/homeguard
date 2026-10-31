@@ -64,7 +64,7 @@ Reason: body ReID gave a stranger a family name in 0.8–2.0 % of tracks in our 
 ## Why these choices
 
 - **Rules as data** (YAML) with a few rule types, not code per alert: a new zone or time window is a config change, and every rule type is tested once.
-- **A pure engine** (no camera, model or network inside): it takes observations and a clock, so tests drive it with made-up tracks and timestamps (35 event tests), and the same engine scores the ground truth in the replay test.
+- **A pure engine** (no camera, model or network inside): it takes observations and a clock, so tests drive it with made-up tracks and timestamps (33 event tests), and the same engine scores the ground truth in the replay test.
 - **One process, shared models:** measured 870 MB VRAM vs 1686 MB for one process per camera. The identity state must be shared (the door camera's face feeds every other camera), and 14 fps per static camera is enough (Phase 3: half the frame rate cost 0.2 HOTA).
 - **Expected events from ground-truth tracks through the same rules:** only the input differs, so the test measures the pipeline (detection + tracking), not the wording of the rules. A held-out sequence, with zones committed before any fix, keeps the numbers honest.
 
