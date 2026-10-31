@@ -10,6 +10,13 @@ _Last update: 2026-11-01_
 - **Phase 2 detection:** YOLO26m FP16 (mAP50-95 0.527, 5.4 ms, 266 MB VRAM by nvidia-smi). Provisional until laptop benchmark.
 - **Phase 3 tracking:** ByteTrack (`trackers` package). MOT17 static: HOTA 36.9 vs IoU baseline 31.0; ID switches 106 vs 189. imgsz 1280 → HOTA 49.3 (candidate).
 
+## Phase 5 body ReID + identity fusion: in progress
+Public data only (Market-1501). No DukeMTMC (withdrawn over privacy).
+  - [x] torchreid 1.4.0 from the official GitHub repo (pinned commit f8cd150). The PyPI `torchreid` is a third-party 2022 repackaging that fails to import (missing gdown).
+  - [x] Market-1501 v15.09.15 from a Hugging Face mirror (original host offline). SHA-256 checked; image counts match the paper: 12,936 train / 19,732 gallery / 3,368 query.
+  - [x] OSNet weights from the author's HF repo (kaiyangzhou/osnet), trained on MSMT17, so Market-1501 is a cross-domain test: osnet_x1_0, osnet_x0_25, osnet_ain_x1_0.
+  - [ ] reid.py wrapper, Market eval, identity.py fusion, demo, VRAM, docs.
+
 ## Phase 4 face recognition: done
 Public data only (LFW). Nothing enrolled, no private faces or embeddings stored.
   - [x] insightface 2.1 + onnxruntime-gpu 1.31.1. GPU provider works after preloading the CUDA 13 libs that torch ships (+ `nvidia-curand`). Rough check: ArcFace R50 4.2 ms GPU vs 23 ms CPU.
@@ -26,11 +33,12 @@ Public data only (LFW). Nothing enrolled, no private faces or embeddings stored.
   - [x] Face models: buffalo_l (SCRFD-10G + ArcFace R50) and buffalo_s (SCRFD-500M + MobileFaceNet) in ~/hg-data/weights/insightface.
 
 ## Failed / skipped
+- torchreid from PyPI (broken third-party build). torchreid from git needed its build deps declared in pyproject.toml (`extra-build-dependencies`).
+- Market-1501's original download link (torchreid's) is dead; used a verified mirror.
 - Batched ArcFace calls: each change of batch size took ~45 ms (ORT CUDA). Fixed by embedding one face per call (p95 64 -> 7.9 ms).
 - insightface pulls in CPU `onnxruntime`, which overwrote the GPU build. Fixed with a uv override in pyproject.toml.
 - ORT CUDA provider first failed: `libcublasLt.so.13` not found. Fixed by preloading from the venv's nvidia/cu13 folder.
 - Glass-to-glass latency test and home clips: skipped (shared lab), TODO later.
 
 ## Next
-- Phase 5 body ReID (OSNet), waiting for your go.
 - Later at home: check threshold 0.33 and the gate with my own face on the door camera (CCTV faces score lower than LFW).
