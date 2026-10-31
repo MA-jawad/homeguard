@@ -13,6 +13,13 @@ rules:
   - {id: walk_left, type: line_crossing, camera: mot09, line: walkway, direction: out, classes: [person], severity: low}
   - {id: shopfront_entry, type: zone_intrusion, camera: mot09, zone: shopfront, classes: [person], severity: low,
      debounce_s: 0.5, grace_s: 1.0, cooldown_s: 3600}
+  # held-out sequence (MOT17-02), same rule types
+  - {id: middle_right, type: line_crossing, camera: mot02, line: middle, direction: in, classes: [person], severity: low}
+  - {id: middle_left, type: line_crossing, camera: mot02, line: middle, direction: out, classes: [person], severity: low}
+  - {id: plaza_entry, type: zone_intrusion, camera: mot02, zone: plaza, classes: [person], severity: low,
+     debounce_s: 0.5, grace_s: 1.0, cooldown_s: 3600}
+  - {id: bench_loiter, type: loitering, camera: mot02, zone: bench, classes: [person], severity: low,
+     debounce_s: 10, grace_s: 1.0, cooldown_s: 3600}
   - {id: camera_offline, type: camera_offline, camera: "*", severity: high, max_frame_age_s: 10, cooldown_s: 900}
   - {id: camera_covered, type: camera_covered, camera: "*", severity: high, debounce_s: 5, grace_s: 2, cooldown_s: 900}
   - {id: camera_moved, type: camera_moved, camera: "*", severity: high, debounce_s: 10, grace_s: 2, cooldown_s: 900}

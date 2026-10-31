@@ -13,3 +13,11 @@ cameras:
       shopfront: [[0.0, 0.62], [0.58, 0.62], [0.58, 1.0], [0.0, 1.0]]       # floor in front of the phone shop
     lines:
       walkway: {a: [0.5, 0.55], b: [0.5, 1.0], in_side: left}             # "in" = walking to the right
+  # HELD-OUT check: drawn on 2026-11-01 BEFORE the line hysteresis / dedupe fixes were written,
+  # after looking only at the first frame. Not used to choose any setting.
+  mot02:                       # MOT17-02: town square, eye level, 600 frames (20 s)
+    zones:
+      plaza: [[0.10, 0.60], [0.90, 0.60], [0.90, 0.95], [0.10, 0.95]]        # foreground paving
+      bench: [[0.45, 0.45], [0.62, 0.45], [0.62, 0.58], [0.45, 0.58]]        # people sit/stand by the tree
+    lines:
+      middle: {a: [0.5, 0.50], b: [0.5, 0.95], in_side: left}             # "in" = walking to the right
