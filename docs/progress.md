@@ -2,7 +2,7 @@
 
 Short status for reading on a phone. Detailed numbers: `docs/metrics.md`; choices: `docs/decisions.md`.
 
-_Last update: 2026-11-01_
+_Last update: 2026-11-01 (Phase 7 done)_
 
 ## Done
 - **Phase 0:** uv + Python 3.12, torch on the RTX 2000 Ada (lab PC).
@@ -10,11 +10,11 @@ _Last update: 2026-11-01_
 - **Phase 2 detection:** YOLO26m FP16 (mAP50-95 0.527, 5.4 ms, 266 MB VRAM by nvidia-smi). Provisional until laptop benchmark.
 - **Phase 3 tracking:** ByteTrack (`trackers` package). MOT17 static: HOTA 36.9 vs IoU baseline 31.0; ID switches 106 vs 189. imgsz 1280 → HOTA 49.3 (candidate).
 
-## Phase 7 storage + Telegram bot: in progress
+## Phase 7 storage + Telegram bot: done
   - [x] Storage: SQLite + SQLAlchemy (cameras, persons, guests with expiry, embeddings, events, visits) at ~/hg-data/db; embeddings encrypted with Fernet (key HG_EMBEDDING_KEY in .env; no key = refuse). Clip saver (5 s before + 5 s after, H.264), retention (14 days / 20 GB). Consent + DPDP Act note in decisions.md. 13 tests (synthetic data only).
   - [x] Telegram bot (python-telegram-bot 22.8) behind a Transport interface: FakeTransport for tests/--dry-run, TelegramTransport for real use. Alert = snapshot + caption (+ clip); unknown person -> [Intruder] / [Allow as guest] -> name -> relationship -> expiry buttons -> guest + embeddings linked + galleries refreshed. Only TELEGRAM_CHAT_ID obeyed. `uv run python -m homeguard.bot --dry-run` runs the whole flow with synthetic data. 8 tests.
   - [x] `homeguard/hub.py` connects pipeline -> database + clips + pending samples + bot + hourly housekeeping; `python -m homeguard.main --bot-dry-run` runs the whole system without a token. 40 s live test on 2 public fake cameras (GPU shared): 60 events, each with DB row + snapshot + 10 s clip + alert. Found and fixed a clip-speed bug (clips played 1.5x fast). 133 tests pass.
-  - [ ] Concept doc phase7_bot_storage.md.
+  - [x] docs/concepts/phase7_bot_storage.md (10 Q&As).
 
 ## Phase 6 event engine + full pipeline: done
   - [x] `events/geometry.py` (point in polygon, segment crossing with on-screen direction, box anchor = feet), `events/trigger.py` (debounce / grace / cooldown state machine), `events/tamper.py` (covered = dark or featureless; moved = chance-corrected edge overlap vs reference), `events/rules.py` (RuleEngine, 7 rule types).
@@ -65,5 +65,7 @@ Public data only (LFW). Nothing enrolled, no private faces or embeddings stored.
 - Glass-to-glass latency test and home clips: skipped (shared lab), TODO later.
 
 ## Next
-- Phase 7: storage (SQLite, encrypted embeddings), clip saver + retention, Telegram bot with a mock backend.
+- Your part: create a bot with @BotFather, put TELEGRAM_BOT_TOKEN / TELEGRAM_CHAT_ID / HG_EMBEDDING_KEY in .env, run `uv run python -m homeguard.bot` (sends one test message).
+- Known gaps: event I/O in the main loop (p95 231 ms on a busy camera), no alert retry queue, tamper thresholds untested on real cameras, ID switches cause repeat zone events.
+- Next phase: 8 (own data + fine-tuning + pose behaviour) when you say go.
 - Later at home: check threshold 0.33 and the gate with my own face on the door camera (CCTV faces score lower than LFW).
