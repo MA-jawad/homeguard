@@ -15,7 +15,10 @@ Public data only (Market-1501). No DukeMTMC (withdrawn over privacy).
   - [x] torchreid 1.4.0 from the official GitHub repo (pinned commit f8cd150). The PyPI `torchreid` is a third-party 2022 repackaging that fails to import (missing gdown).
   - [x] Market-1501 v15.09.15 from a Hugging Face mirror (original host offline). SHA-256 checked; image counts match the paper: 12,936 train / 19,732 gallery / 3,368 query.
   - [x] OSNet weights from the author's HF repo (kaiyangzhou/osnet), trained on MSMT17, so Market-1501 is a cross-domain test: osnet_x1_0, osnet_x0_25, osnet_ain_x1_0.
-  - [ ] reid.py wrapper, Market eval, identity.py fusion, demo, VRAM, docs.
+  - [x] `vision/reid.py` (OSNet, batched, FP16 GPU) + `configs/reid.yaml`.
+  - [x] Market-1501 cross-domain eval (MSMT17-trained weights): osnet_ain_x1_0 Rank-1 70.0 / mAP 43.3 (matches the OSNet-AIN paper's 70.1 / 43.3); osnet_x1_0 66.3 / 40.0; osnet_x0_25 60.1 / 33.7. VRAM 364 / 366 / 194 MB. ~1.2 ms per crop at batch 8. FP16 = FP32 accuracy. Flip averaging +0.5 Rank-1 at 2x latency (off). Example ranks: docs/images/phase5_market_ranked.png.
+  - [x] Lesson: body ReID is a weak 1:1 verifier (TAR 0.38 at FAR 1e-3), so fusion must use small same-day galleries, track averages and a margin.
+  - [ ] identity.py fusion + tests, Market cross-camera demo, full-pipeline VRAM, docs.
 
 ## Phase 4 face recognition: done
 Public data only (LFW). Nothing enrolled, no private faces or embeddings stored.
