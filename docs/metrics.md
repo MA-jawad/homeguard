@@ -427,4 +427,64 @@ Tests: `tests/test_bot.py` (8), `tests/test_hub.py` (5), `tests/test_storage.py`
 - Event counts differ between the runs because the processed frames differ (frame timing).
 - **Probe fix found here:** under `taskset` the probe first reported all 18 cores. It now counts only the CPUs the process may use (`psutil.Process().cpu_affinity()`), which matters in containers with a CPU limit.
 
+## Suspicious activity (Phase 9)
+
+### Line counting on MOT17 (pipeline vs ground-truth counts)
+
+`uv run python scripts/eval_counting_mot17.py`, 2026-11-01 17:28. Raw: `~/hg-data/logs/eval_counting_mot17_20261101_172806.json`.
+- **Lines:** the `count: [person]` lines in `configs/eval/mot17_zones.yaml`.
+- **Ground truth:** the same `LineCounter` fed MOT17's annotated tracks (consider flag, visibility ≥ 0.25).
+- **Pipeline:** YOLO26m → ByteTrack → `LineCounter`.
+- **Matching** of single crossings: same direction, ≤ 1 s, ≤ 0.1 apart.
+- The GPU showed 31 % utilisation from another process at the start. This is an accuracy test, so it doesn't matter.
+
+| Machine | Sequence / line | Direction | GT count | Pipeline count | Correct | Missed | Extra |
+|---|---|---|---|---|---|---|---|
+| lab PC | MOT17-04 street | in | 7 | 7 | 5 | 2 | 2 |
+| | | out | 8 | 8 | 7 | 1 | 1 |
+| | MOT17-09 walkway | in | 9 | 7 | 5 | 4 | 2 |
+| | | out | 1 | 3 | 1 | 0 | 2 |
+| | MOT17-02 middle (held out) | in | 11 | 9 | 9 | 2 | 0 |
+| | | out | 2 | 1 | 0 | 2 | 1 |
+| | **total** | | **38** | **35** | **27** | **11** | **8** |
+
+- **Totals** are close: 35 vs 38, −8 %. Misses and extras partly cancel, so a daily total looks better than the individual crossings: 71 % of crossings found, 77 % of counted crossings correct.
+- **Worst line:** MOT17-09's walkway. People enter the frame near the line, the bottom edge cuts their box, and a short track can miss its "clear" side.
+
+### Fight detection from skeletons (Surveillance Camera Fight + MOT17)
+
+- **Data and features:**
+  - `scripts/extract_pose_sequences.py` runs YOLO26s-pose (conf 0.1) + ByteTrack, resampled to 10 fps.
+  - Data: Surveillance Camera Fight (Akti et al. 2019; 300 clips, 150 fight / 150 not, mean 21.6 frames ≈ 2.2 s) and all 7 MOT17 train sequences (normal footage, nobody fights).
+  - Features (`vision/actions.py`): the closest pair of people per frame, both skeletons around the pair's centre in body heights, plus distance and offset. 1.6 s windows (16 frames).
+- **Models:**
+  - GRU: bidirectional, 64 units, about 50k parameters, with frame-to-frame differences as speed.
+  - Rule baseline: share of frames with two people within D body heights and a wrist faster than S body heights per second. Score threshold and D/S are chosen per fold on the training clips only.
+- **Evaluation:**
+  - 5-fold cross-validation **by clip**, stratified; scores pooled over the 5 test folds.
+  - False alarms: the final model on MOT17. 1.6 s windows every 0.5 s; an alarm = 2 positive windows in a row, merged while it lasts.
+
+`uv run python training/train_fight_gru.py [--hard-negatives]`, 2026-11-01 17:30 and 17:31, CPU (training takes about 30 s). Raw: `~/hg-data/logs/train_fight_gru_2026110117*.json`.
+
+| Machine | Model | CV precision | CV recall | CV F1 | CV confusion (TP / FP / FN / TN) | False alarms on normal footage |
+|---|---|---|---|---|---|---|
+| lab PC | Rule baseline (pair distance + wrist speed) | 0.652 | 0.700 | 0.675 | 105 / 56 / 45 / 94 | 32 in 214 s, all 7 MOT17 seqs (≈ 538 / h) |
+| lab PC | GRU | 0.650 | 0.707 | 0.677 | 106 / 57 / 44 / 93 | 24 in 214 s (≈ 404 / h) |
+| lab PC | GRU + hard negatives (MOT17-02/04/05/09 windows as "not fight") | **0.694** | 0.680 | **0.687** | 102 / 45 / 48 / 105 | **4 in 82 s**, held-out MOT17-10/11/13 only (≈ 176 / h). Rule on the same 82 s: 12; GRU without hard negatives on the same sequences: 10 |
+
+Threshold sweep, GRU + hard negatives (CV on the fight clips; alarms on the held-out 82 s):
+
+| Threshold | 0.5 | 0.6 | 0.7 | 0.8 | 0.9 | 0.95 |
+|---|---|---|---|---|---|---|
+| CV precision | 0.694 | 0.705 | 0.694 | 0.704 | 0.716 | 0.732 |
+| CV recall | 0.680 | 0.620 | 0.560 | 0.540 | 0.487 | 0.473 |
+| Alarms in 82 s | 4 | 3 | 2 | 2 | 2 | 2 |
+
+**Reading (honest):**
+- **Weak on this data.** Both approaches reach only about 0.68 F1 on 2-second YouTube clips with clip-level labels. The learned model is no better than the explainable rule until it sees hard negatives.
+- **Hard negatives were the biggest gain.** Without them the GRU was confidently wrong on normal crowds: raising the threshold to 0.95 still left 20 alarms in 214 s. It had learned "two people close together = fight". Adding normal crowd windows as negatives cut false alarms on unseen sequences from 10 to 4 and raised CV F1 to 0.687.
+- **Still far too many alarms for a HIGH alert on its own:** on the order of 100+ per hour of busy street footage, measured on only 82 s, so the rate is very uncertain. A home camera sees far fewer people than MOT17's streets.
+- **Next steps:** RWF-2000 (2000 real CCTV clips, needs your signed request, see `docs/data_requests.md`), longer windows, and an RGB motion stream.
+- **Climb, fall, run and crouch** are explainable rules in `vision/actions.py` with unit tests on synthetic skeletons, but **not evaluated on real footage**: no public dataset without a request (see `docs/data_requests.md`).
+
 ## Runtime (Phase 9)

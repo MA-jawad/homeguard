@@ -13,7 +13,9 @@ _Last update: 2026-11-01 (Phase 7 done)_
   - [x] CPU-only end-to-end (GPU hidden): 2 fake 1080p cameras, all features but recognition: 8.5 fps/camera on 36 threads, 5.7 on 4 cores. Probe now respects CPU affinity.
   - [x] Line counting: `events/counting.py` (shared hysteresis via geometry.LineSideTracker), daily totals in DB table line_counts, daily Telegram summary at 21:00. 5 tests. MOT17 accuracy: pending (GPU busy with the profile benchmark).
   - [x] Recognition is now opt-in (`pipeline.yaml recognition: false`); profiles applied in `homeguard run` (detector settings, frame skip, max cameras warning).
-  - [ ] Action recognition, theft/vandalism rules.
+  - [x] Line counting accuracy on MOT17: 35 counted vs 38 true (-8 %), 27 of 38 crossings matched.
+  - [x] Fight detection from skeletons (YOLO26s-pose -> closest pair -> GRU) vs rule baseline, 5-fold CV on Surveillance Camera Fight (300 public clips): both ~0.68 F1. Hard negatives (normal MOT17 crowds) -> GRU F1 0.687 and false alarms on held-out MOT17 10 -> 4 in 82 s. FAILED to reach alert quality: still ~100+ false alarms/hour on busy streets. Needs RWF-2000 (your request).
+  - [ ] Wire actions (fight/crouch/climb/fall/run), bike interaction + vandalism rule into the engine as HIGH; concept doc.
   - [x] `homeguard` CLI: doctor (hardware, profile + reasons, backends, ffmpeg, disk, .env keys set/missing without values, cameras), init (wizard; camera passwords moved to .env), run. README quick start + hardware table. GitHub Actions CPU tests (not yet seen running on GitHub). 16 new tests.
   - [x] Secret scan of the git history: clean (only fake test credentials).
   - [x] docs/licenses.md: every library/model/dataset; recommended licence AGPL-3.0-or-later (Ultralytics); release blockers listed (MOT17/Market images in docs, InsightFace + MSMT17-trained weights non-commercial, LICENSE file not yet added: your call). docs/data_requests.md: RWF-2000 (signed agreement), UCF-Crime (site down), NTU RGB+D, fall datasets, own climbing footage.

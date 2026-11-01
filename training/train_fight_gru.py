@@ -106,7 +106,16 @@ def alarms(probs: np.ndarray, threshold: float) -> int:
     return count
 
 
+HARD_NEG_SEQS = ("MOT17-02", "MOT17-04", "MOT17-05", "MOT17-09")  # normal crowds used as "not fight" in training
+HELD_OUT_SEQS = ("MOT17-10", "MOT17-11", "MOT17-13")              # false alarms measured only on these
+
+
 def main() -> None:
+    import argparse
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--hard-negatives", action="store_true",
+                        help=f"add windows of {HARD_NEG_SEQS} as negatives; false alarms only on {HELD_OUT_SEQS}")
+    args = parser.parse_args()
     setup_logging()
     paths = sorted((POSE / "surv_fight").glob("*.npz"))
     clips = [load_clip(p) for p in paths]
@@ -122,13 +131,18 @@ def main() -> None:
     for label in (0, 1):
         idx = rng.permutation(np.nonzero(labels == label)[0])
         fold[idx] = np.arange(len(idx)) % 5
+    hard_x = np.zeros((0, WINDOW, feats[0].shape[1]), np.float32)
+    if args.hard_negatives:
+        hard_x = np.concatenate([windows(features(load_clip(POSE / "mot17" / f"{s_}.npz")[0]), stride=FPS // 2)
+                                 for s_ in HARD_NEG_SEQS])
+        log.info("hard negatives: %d windows from %s", len(hard_x), HARD_NEG_SEQS)
     gru_pred, rule_pred, gru_scores = np.zeros(len(clips), int), np.zeros(len(clips), int), np.zeros(len(clips))
     rule_params = []
     for k in range(5):
         train, test = np.nonzero(fold != k)[0], np.nonzero(fold == k)[0]
         xw = [windows(feats[i]) for i in train]
-        x = np.concatenate(xw)
-        y = np.concatenate([[labels[i]] * len(w) for i, w in zip(train, xw)])
+        x = np.concatenate(xw + [hard_x])
+        y = np.concatenate([[labels[i]] * len(w) for i, w in zip(train, xw)] + [np.zeros(len(hard_x))])
         model = train_gru(x, y)
         for i in test:
             gru_scores[i] = clip_score(model, feats[i])
@@ -139,20 +153,25 @@ def main() -> None:
             rule_pred[i] = int(rule_fight_score(seqs[i], params[0], params[1]) >= params[2])
         log.info("fold %d: GRU acc %.3f, rule acc %.3f (rule params %s)", k, np.mean(gru_pred[test] == labels[test]),
                  np.mean(rule_pred[test] == labels[test]), params)
-    result = {"date": datetime.now().isoformat(timespec="seconds"), "clips": len(clips), "fight_clips": int(labels.sum()),
+    result = {"date": datetime.now().isoformat(timespec="seconds"), "hard_negatives": args.hard_negatives,
+              "clips": len(clips), "fight_clips": int(labels.sum()),
               "window_frames": WINDOW, "fps": FPS,
               "cv_gru": prf(labels, gru_pred), "cv_rule": prf(labels, rule_pred), "rule_params_per_fold": rule_params}
 
     # Final model on everything, then false alarms on normal footage.
     xw = [windows(f) for f in feats]
-    final = train_gru(np.concatenate(xw), np.concatenate([[labels[i]] * len(w) for i, w in enumerate(xw)]))
-    out = data_dir() / "weights" / "actions" / "fight_gru.pt"
+    final = train_gru(np.concatenate(xw + [hard_x]),
+                      np.concatenate([[labels[i]] * len(w) for i, w in enumerate(xw)] + [np.zeros(len(hard_x))]))
+    out = data_dir() / "weights" / "actions" / ("fight_gru_hardneg.pt" if args.hard_negatives else "fight_gru.pt")
     out.parent.mkdir(parents=True, exist_ok=True)
     torch.save(final.state_dict(), out)
     final_rule = fit_rule(seqs, labels)
     mot = sorted((POSE / "mot17").glob("*.npz"))
+    if args.hard_negatives:  # never measure false alarms on footage the model trained on
+        mot = [p_ for p_ in mot if p_.stem in HELD_OUT_SEQS]
     total_s, fa_gru, fa_rule = 0.0, 0, 0
     per_seq = {}
+    all_probs = []
     for p in mot:
         seq, _ = load_clip(p)
         f = features(seq)
@@ -161,6 +180,7 @@ def main() -> None:
             probs = torch.sigmoid(final(torch.from_numpy(w))).numpy()
         starts = range(0, max(len(seq) - WINDOW, 0) + 1, FPS // 2)
         rule_scores = np.array([rule_fight_score(seq[s:s + WINDOW], final_rule[0], final_rule[1]) for s in starts])
+        all_probs.append(probs)
         g, r = alarms(probs, 0.5), alarms(rule_scores, final_rule[2])
         seconds = len(seq) / FPS
         per_seq[p.stem] = {"seconds": round(seconds, 1), "gru_alarms": g, "rule_alarms": r,
@@ -170,6 +190,14 @@ def main() -> None:
                                     "gru_per_hour": round(fa_gru / total_s * 3600, 1),
                                     "rule_per_hour": round(fa_rule / total_s * 3600, 1),
                                     "rule_params": final_rule, "per_sequence": per_seq}
+    # Operating points: a higher threshold means fewer false alarms but fewer fights found.
+    # Recall/precision use the out-of-fold CV scores; alarms use the final model on MOT17.
+    result["threshold_sweep"] = []
+    for thr in (0.5, 0.6, 0.7, 0.8, 0.9, 0.95):
+        cv = prf(labels, (gru_scores >= thr).astype(int))
+        fa = sum(alarms(p_, thr) for p_ in all_probs)
+        result["threshold_sweep"].append({"threshold": thr, "cv_precision": cv["precision"], "cv_recall": cv["recall"],
+                                          "mot17_alarms": fa, "mot17_alarms_per_hour": round(fa / total_s * 3600, 1)})
     print(json.dumps(result, indent=1))
     log_path = data_dir() / "logs" / f"train_fight_gru_{datetime.now():%Y%m%d_%H%M%S}.json"
     log_path.write_text(json.dumps(result, indent=1))
