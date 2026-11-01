@@ -79,6 +79,10 @@ nvidia-smi                           # GPU and VRAM check
 ## Current status
 
 - Phases 0–7 done (first plan, single-home target): ingestion, YOLO26 detection, ByteTrack, faces (LFW), body ReID (Market-1501), event engine with severity, full pipeline (one process, shared models), SQLite + encrypted embeddings + clips + Telegram bot with a mock transport. Details in `docs/progress.md` and `docs/metrics.md`.
-- From 2026-11-01: new direction, a general open-source product on unknown hardware. Remaining phases are in `docs/ROADMAP.md` (hardware profiles, suspicious activity, line counting, product basics, licences).
+- From 2026-11-01: new direction, a general open-source product on unknown hardware (`docs/ROADMAP.md`).
+- Phase 8 done: hardware probe + profiles (TensorRT 10.16 / PyTorch CUDA / OpenVINO / ONNX Runtime), benchmarked on the lab PC; CPU-only end to end works (OpenVINO yolo26s).
+- Phase 9 mostly done: line counting (-8 % vs MOT17 truth), pose-based fight GRU (~0.69 F1, still too many false alarms; needs RWF-2000), explainable climb/crouch/fall/run/vandalism rules (unit-tested, not yet evaluated on real footage), bike-theft interaction; all HIGH severity.
+- Phase 10 partly done: `homeguard` CLI (doctor/init/run), README, CPU CI, `.claude/settings.json`. Dashboard (zone drawing) not started.
+- Phase 11 done: `docs/licenses.md` (recommend AGPL-3.0-or-later; LICENSE file is the owner's call), secret scan clean.
 
 Data, weights and recordings live outside the repo in `~/hg-data/` (override with `HG_DATA_DIR`).

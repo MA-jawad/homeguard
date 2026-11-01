@@ -16,7 +16,7 @@ _Last update: 2026-11-01 (Phase 7 done)_
   - [x] Line counting accuracy on MOT17: 35 counted vs 38 true (-8 %), 27 of 38 crossings matched.
   - [x] Fight detection from skeletons (YOLO26s-pose -> closest pair -> GRU) vs rule baseline, 5-fold CV on Surveillance Camera Fight (300 public clips): both ~0.68 F1. Hard negatives (normal MOT17 crowds) -> GRU F1 0.687 and false alarms on held-out MOT17 10 -> 4 in 82 s. FAILED to reach alert quality: still ~100+ false alarms/hour on busy streets. Needs RWF-2000 (your request).
   - [x] Actions wired: pose (YOLO26s-pose) in the pipeline when the profile allows (`actions: auto`), ActionMonitor (fight via GRU, crouch/climb/fall/run/fast-limb rules), new rule types `action` and `vandalism` (fast hands on a parked vehicle or protected zone), bike theft now needs >= 2 s of stranger contact. All HIGH except running (low); Telegram via the hub. Smoke test on MOT17-09: pose 5.8 ms/frame (GPU shared), no action events on normal footage. 13 new tests (synthetic skeletons). NOT evaluated on real climbing/fall/vandalism footage (no public data without a request; UCF-Crime site down).
-  - [ ] Concept docs for phases 8-9.
+  - [x] docs/concepts/phase8_runtime.md and phase9_activity.md (10 Q&As each); CLAUDE.md and ROADMAP status updated.
   - [x] `homeguard` CLI: doctor (hardware, profile + reasons, backends, ffmpeg, disk, .env keys set/missing without values, cameras), init (wizard; camera passwords moved to .env), run. README quick start + hardware table. GitHub Actions CPU tests (not yet seen running on GitHub). 16 new tests.
   - [x] Secret scan of the git history: clean (only fake test credentials).
   - [x] docs/licenses.md: every library/model/dataset; recommended licence AGPL-3.0-or-later (Ultralytics); release blockers listed (MOT17/Market images in docs, InsightFace + MSMT17-trained weights non-commercial, LICENSE file not yet added: your call). docs/data_requests.md: RWF-2000 (signed agreement), UCF-Crime (site down), NTU RGB+D, fall datasets, own climbing footage.
@@ -82,6 +82,8 @@ Public data only (LFW). Nothing enrolled, no private faces or embeddings stored.
 - Glass-to-glass latency test and home clips: skipped (shared lab), TODO later.
 
 ## Next
+- Your part: request RWF-2000 (signed agreement), try UCF-Crime later (site was down), decide the LICENSE (recommended AGPL-3.0-or-later), check that GitHub Actions passes on GitHub.
+- Not done this batch: dashboard with zone/line drawing (Phase 10), real-footage evaluation of climb/crouch/fall/vandalism, Docker images, Windows test.
 - Your part: create a bot with @BotFather, put TELEGRAM_BOT_TOKEN / TELEGRAM_CHAT_ID / HG_EMBEDDING_KEY in .env, run `uv run python -m homeguard.bot` (sends one test message).
 - Known gaps: event I/O in the main loop (p95 231 ms on a busy camera), no alert retry queue, tamper thresholds untested on real cameras, ID switches cause repeat zone events.
 - Next phase: 8 (own data + fine-tuning + pose behaviour) when you say go.

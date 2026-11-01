@@ -22,6 +22,13 @@
 | 6 | Event engine, severity policy, full pipeline, MOT17 replay | `events/`, `pipeline.py`, `main.py` |
 | 7 | SQLite, encrypted embeddings, clips, retention, Telegram bot | `storage/`, `bot/`, `hub.py` |
 
+## Status (2026-11-01)
+
+- Phase 8: done (profiles, backends, CPU path, benchmarks).
+- Phase 9: counting done; fight model trained but not alert quality; other actions as rules, not yet evaluated on real footage (data requests pending).
+- Phase 10: CLI, README, CI done; dashboard not started.
+- Phase 11: done, except adding the LICENSE file (owner's decision) and the release blockers listed in docs/licenses.md.
+
 ## Remaining phases (rewritten)
 
 ### Phase 8: hardware-agnostic runtime
