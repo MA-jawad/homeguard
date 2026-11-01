@@ -4,6 +4,14 @@ Short status for reading on a phone. Detailed numbers: `docs/metrics.md`; choice
 
 _Last update: 2026-11-01 (Phase 7 done)_
 
+## Batch 2026-11-01 (new direction: general open-source product)
+  - [x] Item 0: nothing left from the previous batch (it was Phase 6 + 7, both done); no "A fixes / Phase 8 / Phase 9" batch was ever received. Known gaps moved to docs/ROADMAP.md.
+  - [x] CLAUDE.md rewritten for the new direction (unknown hardware, profiles, priorities, opt-in recognition); docs/ROADMAP.md with the new phases 8-12.
+  - [x] .claude/settings.json denies Claude reading .env.
+  - [ ] Hardware probe + profiles + backends, CPU-only path, profile benchmarks.
+  - [ ] Line counting, action recognition, theft/vandalism rules.
+  - [ ] CLI, README, CI. Licences + secret scan.
+
 ## Done
 - **Phase 0:** uv + Python 3.12, torch on the RTX 2000 Ada (lab PC).
 - **Phase 1 ingestion:** threaded CameraReader, lag demo (naive p50 20 s vs reader 22 ms), 30-min phone soak (0 reconnects), MediaMTX fake camera.

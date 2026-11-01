@@ -1,96 +1,84 @@
-# HomeGuard: AI Home CCTV
+# HomeGuard: open-source AI home CCTV
 
-Self-hosted AI CCTV for my home: detect people and vehicles, recognise family and regular visitors, register guests through a Telegram bot, and alert on intruders, theft attempts and break-ins. This is my final-semester resume project, and I must be able to explain every line in interviews.
+A general, self-hosted, open-source home CCTV system that anyone can install on the hardware they already have. In priority order:
+1. **Person and vehicle detection on any hardware**: any NVIDIA GPU (TensorRT optional), CPU-only machines (ONNX Runtime / OpenVINO), Linux, Windows and Docker; Apple Silicon if cheap to support.
+2. **Suspicious activity:** climbing a wall/gate, bike/vehicle theft, fighting, attacking or damaging things (vandalism), crouching at a lock, loitering, night intrusion.
+3. **Line counting:** people entering and exiting per line, with daily totals.
+4. **Optional known-person recognition** (family, workers) with names: opt-in, off by default.
+
+It started as my final-semester resume project, and I must still be able to explain every line in interviews. Roadmap: `docs/ROADMAP.md`.
 
 ## How to work with me (most important)
 
 - **You write ALL the code**, including core CV/ML logic. I study it after each phase, so keep it readable: short comments on the WHY, clear names, no clever tricks.
 - **No teaching stops before each component.** At the end of each phase, write `docs/concepts/<phase>.md` in plain words (what it does, alternatives, why this choice, failure cases) plus 10 interview Q&As with answers.
 - **Small verified steps.** Run each thing and check it works before moving on.
-- **Real numbers only.** Every number in `docs/metrics.md` must come from a real run: state the machine, command and date. Never invent numbers.
+- **Real numbers only.** Every number in `docs/metrics.md` must come from a real run: state the machine, command and date. Never invent numbers. If another process loads the GPU during a timing run, wait or mark the numbers "GPU shared".
 - **Record choices** in `docs/decisions.md` (choice, alternatives, why).
 - Never install packages with `sudo pip` or apt's `python3-torch`; use `uv add`.
-- Commit and `git push` after each logical step with a clear message. No need to wait for approval; list the commit messages in the end-of-batch report.
+- Commit and `git push` after each logical step with a clear message, and update `docs/progress.md` after every commit. No need to wait for approval; list the commit messages in the end-of-batch report.
 
-## Machines
+## Hardware: unknown, so detected
 
-- **Now (about 3 months):** college lab PC, Ubuntu, 16 GB VRAM GPU, 64 GB RAM. Used for training, experiments and development.
-- **After graduation:** laptop, RTX 4060 8 GB VRAM, Windows + WSL2 Ubuntu-24.04. Runs the system 24/7 at home.
-- Runtime must fit in **under 5 GB VRAM**. Training can use the full 16 GB on the lab PC.
-- Code must run on both machines: use `pathlib`, configs in `configs/*.yaml`, no hard-coded paths, Python scripts instead of shell scripts.
-- TensorRT engines are built per machine from the ONNX export; never commit `.engine` files.
+- The target hardware is unknown. `homeguard/runtime/hardware.py` probes the GPU vendor, VRAM, CPU and RAM, then picks a **profile** (`configs/profiles.yaml`): model size, input size, FP16/INT8, backend (TensorRT > CUDA > OpenVINO / ONNX Runtime CPU), frame skip and max cameras. It logs why it chose that profile. A CPU-only machine must work end to end.
+- Development machine: college lab PC (Ubuntu, RTX 2000 Ada 16 GB, 36 CPU threads, 64 GB RAM), shared with other users. Use it for training, experiments and benchmarking every profile.
+- Code must run everywhere: `pathlib`, configs in `configs/*.yaml`, no hard-coded paths, Python scripts instead of shell scripts.
+- Models are downloaded on first run into the data folder, never committed. TensorRT engines and ONNX/OpenVINO exports are built per machine; never commit `.engine`, `.onnx` or `.xml/.bin` exports.
 
 ## Privacy rules
 
-- The lab PC is shared. Never store family photos, face embeddings or home footage here. Test face features with my own face and public datasets.
-- No secrets in the repo: Telegram token and camera passwords go in `.env` (git-ignored).
-- Datasets, weights, recordings and `.env` stay out of Git.
+- The lab PC is shared. Never store family photos, face embeddings or home footage here. Test face features with my own face and public datasets only.
+- Known-person recognition is **opt-in and off by default**. Embeddings are encrypted at rest (`HG_EMBEDDING_KEY`), and guests expire.
+- No secrets in the repo: tokens, keys and camera passwords go in `.env` (git-ignored). Claude must never read `.env` (enforced in `.claude/settings.json`).
+- Datasets, weights, recordings, databases and `.env` stay out of Git.
+- Public datasets only for training and evaluation. Datasets that need a signed agreement or an access request go in `docs/data_requests.md` for me; never work around an access process.
+- Check licences before using any model or dataset, and record them in `docs/licenses.md`.
 
 ## Stack
 
 - Python 3.12, managed with **uv** (`uv add`, `uv run`, `uv sync`).
-- Video: OpenCV + ffmpeg, RTSP (phone IP Webcam app until real cameras exist).
-- Detection: Ultralytics **YOLO26** (person, bicycle, motorcycle, car); fine-tuned later on night/CCTV-angle data.
-- Tracking: ByteTrack via `supervision`.
-- Faces: InsightFace (SCRFD + ArcFace), enrolment + cosine matching; door camera only.
-- Body ReID: OSNet (torchreid), same-day identity carried from the door camera.
-- Behaviour: YOLO26-pose keypoints + small classifier (climb, crouch, run).
-- Events: rule engine driven by `configs/zones.yaml` and `configs/rules.yaml`.
-- Alerts: python-telegram-bot, with the guest flow (Intruder / Allow as guest, name, relationship, expiry).
-- Storage: SQLite via SQLAlchemy (Postgres later in Docker). API: FastAPI.
-- Experiments: MLflow. Packaging (phase 9): Docker Compose + NVIDIA Container Toolkit.
+- Video: OpenCV + ffmpeg, RTSP. Fake cameras: MediaMTX + public clips (`scripts/fake_camera.py`).
+- Detection: YOLO26 (person, bicycle, motorcycle, car) through a backend layer: PyTorch/CUDA, TensorRT, ONNX Runtime, OpenVINO.
+- Tracking: ByteTrack (Roboflow `trackers`).
+- Suspicious activity: YOLO26-pose keypoints per track → rules + a small temporal model (fight, climb, fall, run, crouch); interaction rules for theft and vandalism.
+- Events: rule engine (`configs/zones.yaml`, `configs/rules.yaml`), low/high severity, debounce/cooldown; line counters.
+- Optional recognition: InsightFace (SCRFD + ArcFace) at the door, OSNet body ReID for the same day.
+- Alerts: python-telegram-bot (Transport interface, `--dry-run`), with the guest flow.
+- Storage: SQLite via SQLAlchemy, Fernet-encrypted embeddings, clips + retention. Dashboard/API: FastAPI.
+- Experiments: MLflow. Packaging: Docker Compose (CPU and NVIDIA images), GitHub Actions CI on CPU.
 
 ## Repo layout
 
 ```
-configs/                cameras.yaml, detector.yaml, zones.yaml, rules.yaml
-src/homeguard/          config.py, logging_setup.py, main.py
+configs/                cameras, detector, tracker, face, reid, identity, zones, rules, pipeline, storage, profiles
+src/homeguard/          main.py (run), pipeline.py, hub.py, cli.py, config.py, logging_setup.py
+src/homeguard/runtime/  hardware probe, profiles, inference backends
 src/homeguard/ingest/   threaded RTSP readers, reconnect
-src/homeguard/vision/   detect.py, track.py, face.py, reid.py, pose.py, identity.py
-src/homeguard/events/   rule engine, tamper and offline checks
-src/homeguard/storage/  DB models, clip saver, retention
+src/homeguard/vision/   detect, track, face, reid, identity, pose/actions
+src/homeguard/events/   geometry, triggers, rules, tamper, line counting, sink
+src/homeguard/storage/  DB models, encryption, clips, retention
 src/homeguard/bot/      Telegram alerts + guest flow
-src/homeguard/api/      FastAPI dashboard
-scripts/                runnable demos, benchmarks, soak tests
-training/               dataset prep, fine-tune, evaluation
-tests/                  unit tests + tests/videos for replay tests
-docs/                   decisions.md, metrics.md, concepts/
-docker/                 Dockerfiles, compose.yaml
+src/homeguard/api/      FastAPI dashboard (zones and lines drawing, counts)
+scripts/                demos, benchmarks, evaluations, fake cameras
+training/               dataset downloads/prep, training, evaluation
+tests/                  unit + replay tests (CPU-only in CI)
+docs/                   ROADMAP, decisions, metrics, progress, licenses, data_requests, concepts/
 ```
-
-## Phases (current phase is noted at the bottom)
-
-0. Setup both machines, repo, YOLO26 runs on GPU
-1. Video ingestion: threaded reader, latest frame, reconnect, latency
-2. Detection: YOLO26 n/s/m benchmark (FPS, mAP, VRAM)
-3. Tracking: ByteTrack, ID switches
-4. Face recognition: enrolment, quality gate, ROC + threshold
-5. Body ReID + identity fusion
-6. Event engine: zones, lines, loitering, bike moved, tamper/offline
-7. Telegram bot + database + guest flow
-8. Own data + fine-tuning YOLO26 + pose behaviour classifier
-9. Production: ONNX/TensorRT, Docker Compose, recording + retention, health checks, tests, run on laptop
-10. Home deployment (after graduation)
 
 ## Commands
 
 ```bash
 uv sync                              # install locked deps
-uv run python -m homeguard.main      # run the pipeline (once it exists)
+uv run homeguard doctor              # check GPU, ffmpeg, cameras, chosen profile
+uv run homeguard init                # wizard that writes the configs
+uv run homeguard run                 # run the pipeline (same as python -m homeguard.main)
 uv run pytest                        # tests
-uv run mlflow ui                     # experiment dashboard
 nvidia-smi                           # GPU and VRAM check
 ```
 
 ## Current status
 
-- Phase 0 done: uv + Python 3.12, torch 2.15.0+cu132 sees the RTX 2000 Ada 16 GB, YOLO26n runs, repo pushed.
-- Phase 1 done: CameraReader, lag demo, 30-min soak, fake RTSP camera (MediaMTX in ~/hg-tools). Glass-to-glass latency test still TODO; no home clips recorded (shared lab).
-- Phase 2 done: YOLO26m FP16 chosen, provisional until laptop + full-pipeline benchmark.
-- Phase 3 done: ByteTrack (Roboflow `trackers` package; it left supervision) evaluated on MOT17 with TrackEval. imgsz 1280 is a candidate for wide cameras.
-- Phase 4 done (public LFW data only, nobody enrolled): InsightFace buffalo_l (SCRFD + ArcFace R50) via onnxruntime-gpu, LFW 99.65 %, TAR 0.9987 @ FAR 1e-5, threshold 0.33, quality gate, enrolment guarded by HG_PRIVATE_MACHINE=1. Face + YOLO26m 754 MB VRAM.
-- Phase 5 done (public Market-1501 only, no DukeMTMC): OSNet-AIN x1.0 (MSMT17 weights, torchreid from git) Rank-1 70.0 / mAP 43.3 cross-domain; identity fusion (face -> same-day body gallery, thr 0.80, margin 0.05): 73 % of family tracks named, 0.8 % strangers named. YOLO + face + OSNet 762 MB VRAM.
-- Phase 6 done: event engine (`src/homeguard/events/`, zones/rules.yaml with low/high severity), full pipeline `python -m homeguard.main` (one process, shared models: 4 fake cams 870 MB, ~14 fps each), MOT17 replay held-out recall 82 % / precision 60 %. Tamper thresholds not yet checked on real cameras.
-- Phase 7 done (synthetic/public data, no real token yet): SQLite + SQLAlchemy at ~/hg-data/db (embeddings Fernet-encrypted, key HG_EMBEDDING_KEY), guests with expiry, ring-buffer clips + retention, Telegram bot behind a Transport interface (`python -m homeguard.bot --dry-run`, `python -m homeguard.main --bot-dry-run`). Next: real Telegram token test, then Phase 8.
+- Phases 0–7 done (first plan, single-home target): ingestion, YOLO26 detection, ByteTrack, faces (LFW), body ReID (Market-1501), event engine with severity, full pipeline (one process, shared models), SQLite + encrypted embeddings + clips + Telegram bot with a mock transport. Details in `docs/progress.md` and `docs/metrics.md`.
+- From 2026-11-01: new direction, a general open-source product on unknown hardware. Remaining phases are in `docs/ROADMAP.md` (hardware profiles, suspicious activity, line counting, product basics, licences).
 
-Data, weights and recordings live outside the repo in `~/hg-data/`.
+Data, weights and recordings live outside the repo in `~/hg-data/` (override with `HG_DATA_DIR`).
