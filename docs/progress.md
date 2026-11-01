@@ -15,7 +15,7 @@ _Last update: 2026-11-01 (Phase 7 done)_
   - [ ] Action recognition, theft/vandalism rules.
   - [x] `homeguard` CLI: doctor (hardware, profile + reasons, backends, ffmpeg, disk, .env keys set/missing without values, cameras), init (wizard; camera passwords moved to .env), run. README quick start + hardware table. GitHub Actions CPU tests (not yet seen running on GitHub). 16 new tests.
   - [x] Secret scan of the git history: clean (only fake test credentials).
-  - [ ] Licences doc.
+  - [x] docs/licenses.md: every library/model/dataset; recommended licence AGPL-3.0-or-later (Ultralytics); release blockers listed (MOT17/Market images in docs, InsightFace + MSMT17-trained weights non-commercial, LICENSE file not yet added: your call). docs/data_requests.md: RWF-2000 (signed agreement), UCF-Crime (site down), NTU RGB+D, fall datasets, own climbing footage.
 
 ## Done
 - **Phase 0:** uv + Python 3.12, torch on the RTX 2000 Ada (lab PC).

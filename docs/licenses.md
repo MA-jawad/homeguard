@@ -1,0 +1,87 @@
+# Licences audit (2026-11-01)
+
+Libraries: from the installed packages' metadata (`importlib.metadata`, versions from `uv.lock`). Models and datasets: from their official pages or repos as I know them. Items marked **verify** should be re-checked against the current official text before any release. This is an engineering audit, not legal advice.
+
+## Libraries
+
+| Package (version) | Licence | Notes |
+|---|---|---|
+| ultralytics (8.4.192) | **AGPL-3.0** | Detection and pose. Strong copyleft, including network use. Ultralytics sells an Enterprise licence. **The key constraint for this repo.** |
+| torch (2.15.0), torchvision (0.29.2) | BSD-3 style (+ bundled permissive) | — |
+| nvidia-curand (10.4.4.72), and the CUDA/cuDNN wheels torch pulls in | NVIDIA proprietary (CUDA EULA) | Installed from PyPI as runtime libraries; we don't redistribute them ourselves. |
+| tensorrt-cu13 (10.16.1.11) | NVIDIA proprietary (TensorRT SLA) | **Optional extra** (`--extra tensorrt`); the user installs it. |
+| openvino (2026.4.1) | Apache-2.0 | Optional extra. Ships optional telemetry (`openvino-telemetry`, opt-in). |
+| onnxruntime-gpu (1.31.1) | MIT | — |
+| onnx, onnxslim (0.1.98) | Apache-2.0, MIT | — |
+| insightface (2.1) | MIT (code) | **The pretrained models are a separate licence (below).** |
+| torchreid (1.4.0, git f8cd150) | MIT | Pulls in dev tools (flake8, yapf, isort, tb-nightly): permissive. |
+| supervision (0.31.3) | MIT | — |
+| trackers (2.6.1) | Apache-2.0 | ByteTrack. |
+| trackeval (1.3.0) | MIT | Evaluation only. |
+| opencv-python | Apache-2.0 | — |
+| imageio-ffmpeg (0.7.0) | BSD-2 (wrapper) | **The bundled ffmpeg binary is GPL** (static build with x264). We run it as a separate process: aggregation, not linking. **verify** for a binary distribution. |
+| python-telegram-bot (22.8) | LGPL-3.0 | Used as a library, unmodified: fine for any licence of ours. |
+| SQLAlchemy (2.1.6) | MIT | — |
+| cryptography (50.0.2) | Apache-2.0 OR BSD-3 | — |
+| numpy, scipy, scikit-image, h5py, psutil, python-dotenv | BSD | — |
+| pyyaml, gdown | MIT | — |
+| yacs, tb-nightly | Apache-2.0 | (torchreid dependencies) |
+| MediaMTX (v1.21.2, tool, not a Python dependency) | MIT | Used only for fake test cameras. |
+
+## Models
+
+| Model | Licence / terms | Used for | Release impact |
+|---|---|---|---|
+| YOLO26 n/s/m (+ pose) weights, Ultralytics | AGPL-3.0 (or Enterprise) | detection, pose | Same as the library. |
+| InsightFace buffalo_l / buffalo_s (SCRFD + ArcFace) | **Non-commercial research use only** (InsightFace README) | optional face recognition | **Blocks commercial use.** Optional feature, off by default. |
+| OSNet weights (huggingface.co/kaiyangzhou/osnet) | Repo licence MIT, but trained on **MSMT17**, whose terms are research-only via a signed agreement | optional body ReID | **verify** whether the weights inherit MSMT17's terms. Treat as non-commercial. |
+| Fight GRU (ours, `~/hg-data/weights/actions/fight_gru.pt`) | Ours, but trained on Surveillance Camera Fight (YouTube footage; see below) | fight detection | Don't ship the trained weights in a commercial product without clearing the training data. |
+
+## Datasets (used on the lab PC; none are in the repo)
+
+| Dataset | Terms | Used for | In the repo? |
+|---|---|---|---|
+| COCO val2017 | Annotations CC BY 4.0; images under Flickr licences (COCO terms of use) | detector benchmark | No (only numbers). |
+| MOT17 (MOTChallenge) | **CC BY-NC-SA 3.0** | tracking, events, counting, false alarms | **Yes, a derived figure:** `docs/images/phase6_mot17_zones.png` (frames with drawn zones) must carry attribution and the NC-SA licence. |
+| LFW | No formal licence; press photos of public figures, research use | face verification | No images; only an ROC plot (our own numbers). |
+| Market-1501 | Research use (authors' terms; no formal open licence) **verify** | body ReID evaluation | **Yes, thumbnails:** `docs/images/phase5_market_ranked.png`, `phase5_identity_demo.png`. Remove or replace before a public release unless the terms allow it. |
+| Surveillance Camera Fight (Akti et al., IPTA 2019) | Repo: MIT. The clips are from YouTube, so the uploaders' copyright applies | fight model training and evaluation | No. |
+| DukeMTMC-reID | Withdrawn by its authors over privacy | **Not used** | — |
+| RWF-2000, UCF-Crime, Hockey/Movies Fight, NTU RGB+D | See `docs/data_requests.md` | not used yet | — |
+
+## Recommended licence for this repository: **AGPL-3.0-or-later**
+
+- HomeGuard imports Ultralytics (AGPL-3.0) in its core pipeline. Distributing HomeGuard, or offering it over a network, then has to follow AGPL terms anyway, so a permissive licence (MIT/Apache) on our code would be misleading about what users can actually do.
+- AGPL also fits the goal: anyone may self-host and modify it, and improvements to a hosted version stay open.
+- Our own code is original, so we can re-license it later.
+
+**Alternative, if a permissive licence (Apache-2.0 / MIT) is wanted:**
+- replace Ultralytics with Apache-2.0 detectors and pose models (e.g. RT-DETR, RTMDet/RTMPose from OpenMMLab, YOLOX), keeping the same backend layer;
+- keep recognition models optional and downloaded by the user under their own terms.
+
+## What blocks a release
+
+**Public, non-commercial open-source release (AGPL repo):**
+1. Add a `LICENSE` file (AGPL-3.0) and licence headers or notes. *Not done: your decision.*
+2. `docs/images/phase6_mot17_zones.png`: add MOTChallenge attribution and note the CC BY-NC-SA licence for that file (or replace it with our own footage).
+3. Market-1501 thumbnails in `docs/images/`: remove or replace unless the authors' terms allow redistribution (**verify**).
+4. `configs/cameras.yaml` contains the lab phone's private LAN address (`172.16.89.91`). Not a secret, but replace it with an example address.
+5. README: state that the InsightFace models are non-commercial and that recognition is optional.
+
+**Commercial use or sale:**
+1. Ultralytics: buy an Enterprise licence or replace the detector and pose model.
+2. InsightFace models: non-commercial. Replace them (train ArcFace on a commercially licensed dataset) or licence them from InsightFace.
+3. OSNet weights trained on MSMT17: treat as non-commercial; retrain on licensed data.
+4. Fight model: retrain on data with clear commercial rights.
+5. Evaluation datasets (MOT17, Market-1501, LFW, COCO images) may be used for research numbers, not shipped.
+6. TensorRT / CUDA: allowed as user-installed runtimes under NVIDIA's terms; check the redistribution clauses before bundling them in a Docker image (**verify**).
+7. Privacy law: a commercial or hosted service falls outside India's DPDP domestic exemption. See `docs/decisions.md`.
+
+## Secret scan of the git history (2026-11-01)
+
+- **Method:** `git log --all -p` searched for Telegram bot tokens (`\d{8,10}:[A-Za-z0-9_-]{35}`), private keys, AWS keys, GitHub tokens, Slack tokens, `api_key=...`, filled-in `HG_EMBEDDING_KEY=` / `TELEGRAM_BOT_TOKEN=` / `PASSWORD=` lines, RTSP URLs with credentials, and 44-character Fernet-key-like strings. Plus `git log --all -- .env`, and a list of every committed file with a data, weights or media suffix (`.sqlite .db .npz .pt .pth .engine .onnx .jpg .mp4`).
+- **Result: clean.**
+  - `.env` was never committed.
+  - No databases, weights, exports, photos or clips were ever committed. Committed images are only the documentation figures in `docs/images/` (see above).
+  - The only credential-shaped strings are the fake `admin:s3cret` / `pw` URLs in `tests/test_config.py` (URL redaction) and `tests/test_cli.py`.
+- **Prevention:** `.env` is git-ignored, Claude is denied reading it (`.claude/settings.json`), `homeguard init` writes camera passwords to `.env` (mode 600) and only `${...}` placeholders to `configs/`, and `homeguard doctor` reports keys as set/missing without printing values.
