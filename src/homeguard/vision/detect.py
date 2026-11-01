@@ -20,6 +20,7 @@ import torch
 from ultralytics import YOLO
 
 from homeguard.config import CONFIG_DIR, ConfigError, data_dir, load_yaml
+from homeguard.runtime.backends import BACKENDS, prepare
 
 log = logging.getLogger(__name__)
 
@@ -34,6 +35,9 @@ class DetectorConfig:
     conf: float = 0.35
     max_det: int = 100
     classes: dict[str, int] | None = None  # name -> model class id
+    backend: str = "torch"   # torch | tensorrt | onnx | openvino (runtime/backends.py); usually set by the profile
+    int8: bool = False       # INT8 export (tensorrt/openvino) calibrated on calibration_data
+    calibration_data: str | None = None
 
     @property
     def weights_path(self) -> Path:
@@ -52,6 +56,8 @@ def load_detector_config(path: Path | None = None, **overrides: object) -> Detec
     data["weights_dir"] = Path(weights_dir).expanduser() if weights_dir else data_dir() / "weights"
     if "model" not in data:
         raise ConfigError("detector.yaml needs a 'model' entry")
+    if data.get("backend", "torch") not in BACKENDS:
+        raise ConfigError(f"detector backend must be one of {BACKENDS}")
     try:
         return DetectorConfig(**data)
     except TypeError as e:
@@ -80,14 +86,22 @@ class Detector:
         if cfg.device.startswith("cuda") and not torch.cuda.is_available():
             raise RuntimeError("detector.yaml asks for CUDA but torch sees no GPU")
         # FP16 only makes sense on GPU; on CPU Ultralytics would ignore it anyway.
-        self.half = cfg.half and cfg.device.startswith("cuda")
+        self.half = cfg.half and (cfg.device.startswith("cuda") or cfg.backend == "tensorrt")
         cfg.weights_dir.mkdir(parents=True, exist_ok=True)
-        # Passing a full path makes Ultralytics download official weights into weights_dir
-        # instead of the current folder (which would be the repo).
-        self.model = YOLO(str(cfg.weights_path))
+        if cfg.backend == "torch":
+            # Passing a full path makes Ultralytics download official weights into weights_dir
+            # instead of the current folder (which would be the repo).
+            self.model = YOLO(str(cfg.weights_path))
+        else:
+            if not cfg.weights_path.exists():
+                YOLO(str(cfg.weights_path))  # first run: download the .pt, then export it
+            calib = Path(cfg.calibration_data).expanduser() if cfg.calibration_data else None
+            path = prepare(cfg.weights_path, cfg.backend, cfg.imgsz, self.half, cfg.int8, calib)
+            self.model = YOLO(str(path), task="detect")
         self.names: dict[int, str] = self.model.names
-        log.info("detector %s on %s (%s), classes %s", cfg.model, cfg.device,
-                 "FP16" if self.half else "FP32", cfg.classes)
+        precision = "INT8" if cfg.int8 else ("FP16" if self.half else "FP32")
+        log.info("detector %s via %s on %s (%s, imgsz %d), classes %s", cfg.model, cfg.backend, cfg.device,
+                 precision, cfg.imgsz, cfg.classes)
 
     def warmup(self, frame: np.ndarray, n: int = 10) -> None:
         """First calls are slow (CUDA kernels compiled and picked, memory allocated): run them early."""
@@ -106,9 +120,10 @@ class Detector:
             conf=self.cfg.conf,
             classes=self.cfg.class_ids or None,  # filter inside Ultralytics, before NMS/top-k
             max_det=self.cfg.max_det,
-            quantize=16 if self.half else 32,  # Ultralytics' new name for the old half=True
             device=self.cfg.device,
             verbose=False,
+            # Precision of an exported model is fixed at export; only PyTorch takes it per call.
+            **({"quantize": 16 if self.half else 32} if self.cfg.backend == "torch" else {}),
         )[0]
         t_convert = time.perf_counter()
         detections = sv.Detections.from_ultralytics(result)  # also fills data["class_name"]

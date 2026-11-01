@@ -8,7 +8,8 @@ _Last update: 2026-11-01 (Phase 7 done)_
   - [x] Item 0: nothing left from the previous batch (it was Phase 6 + 7, both done); no "A fixes / Phase 8 / Phase 9" batch was ever received. Known gaps moved to docs/ROADMAP.md.
   - [x] CLAUDE.md rewritten for the new direction (unknown hardware, profiles, priorities, opt-in recognition); docs/ROADMAP.md with the new phases 8-12.
   - [x] .claude/settings.json denies Claude reading .env.
-  - [ ] Hardware probe + profiles + backends, CPU-only path, profile benchmarks.
+  - [x] Hardware probe (`runtime/hardware.py`), profiles (`configs/profiles.yaml`, chosen top-down with logged reasons), backends by export (TensorRT / ONNX / OpenVINO, cached per machine). This PC: nvidia_tensorrt; with HG_FORCE_CPU=1: cpu_openvino. TensorRT 11 needs NVIDIA ModelOpt in Ultralytics' export, so pinned TensorRT 10.16 instead.
+  - [ ] Profile benchmarks (running), CPU-only end-to-end run.
   - [ ] Line counting, action recognition, theft/vandalism rules.
   - [ ] CLI, README, CI. Licences + secret scan.
 

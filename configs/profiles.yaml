@@ -1,0 +1,56 @@
+# Runtime profiles (Phase 8). Tried top to bottom; the FIRST whose `requires` all hold is used.
+# Override with `profile: <name>` in configs/pipeline.yaml (default auto).
+# `detector` overrides configs/detector.yaml. Numbers behind these choices: docs/metrics.md
+# (Runtime profiles) and docs/decisions.md.
+#
+# requires keys: gpu_vendor, min_vram_gb, min_cpu_cores, min_ram_gb, tensorrt, openvino, cuda, mps
+
+profiles:
+  - name: nvidia_tensorrt
+    description: NVIDIA GPU with TensorRT installed - fastest
+    requires: {gpu_vendor: nvidia, min_vram_gb: 4, tensorrt: true}
+    detector: {model: yolo26m.pt, imgsz: 640, half: true, int8: false, backend: tensorrt, device: "cuda:0"}
+    frame_skip: 1
+    max_cameras: 8
+
+  - name: nvidia_cuda
+    description: NVIDIA GPU (4 GB+), PyTorch CUDA, no TensorRT needed
+    requires: {gpu_vendor: nvidia, min_vram_gb: 4}
+    detector: {model: yolo26m.pt, imgsz: 640, half: true, int8: false, backend: torch, device: "cuda:0"}
+    frame_skip: 1
+    max_cameras: 6
+
+  - name: nvidia_small
+    description: small NVIDIA GPU (under 4 GB), smaller model
+    requires: {gpu_vendor: nvidia, min_vram_gb: 1.5}
+    detector: {model: yolo26s.pt, imgsz: 640, half: true, int8: false, backend: torch, device: "cuda:0"}
+    frame_skip: 1
+    max_cameras: 3
+    recognition_ok: false
+
+  - name: apple_mps
+    description: "Apple Silicon GPU through PyTorch MPS (untested by us, no Mac available)"
+    requires: {mps: true}
+    detector: {model: yolo26s.pt, imgsz: 640, half: false, int8: false, backend: torch, device: mps}
+    frame_skip: 2
+    max_cameras: 3
+    recognition_ok: false
+
+  - name: cpu_openvino
+    description: CPU only, OpenVINO (Intel/AMD x86), 4+ cores
+    requires: {openvino: true, min_cpu_cores: 4}
+    detector: {model: yolo26s.pt, imgsz: 640, half: false, int8: true, backend: openvino, device: cpu,
+               calibration_data: ~/hg-data/datasets/coco_val2017/coco_val_4cls.yaml}
+    frame_skip: 3
+    max_cameras: 2
+    recognition_ok: false
+    pose_ok: false
+
+  - name: cpu_onnx
+    description: any CPU (fallback, ONNX Runtime)
+    requires: {}
+    detector: {model: yolo26n.pt, imgsz: 640, half: false, int8: false, backend: onnx, device: cpu}
+    frame_skip: 5
+    max_cameras: 1
+    recognition_ok: false
+    pose_ok: false

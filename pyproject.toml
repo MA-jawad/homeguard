@@ -13,6 +13,7 @@ dependencies = [
     "insightface>=2.1",
     "nvidia-curand>=10.4,<11",
     "onnxruntime-gpu>=1.31.1",
+    "onnxslim>=0.1.98",
     "psutil>=7.2.2",
     "python-dotenv>=1.2.4",
     "python-telegram-bot>=22.8",
@@ -29,6 +30,14 @@ dependencies = [
 
 [project.scripts]
 homeguard = "homeguard:main"
+
+[project.optional-dependencies]
+tensorrt = [
+    "tensorrt-cu13==10.16.1.11",
+]
+openvino = [
+    "openvino==2026.4.1",
+]
 
 [build-system]
 requires = ["uv_build>=0.13.6,<0.14.0"]
