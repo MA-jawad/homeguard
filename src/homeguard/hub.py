@@ -46,7 +46,7 @@ class EventHub:
 
     def maybe_send_summary(self, now: datetime) -> bool:
         """Send today's summary once, at the configured time (pipeline.yaml daily_summary_at)."""
-        at = getattr(self.pipeline.cfg, "daily_summary_at", None)
+        at = getattr(getattr(self.pipeline, "cfg", None), "daily_summary_at", None)
         today = now.strftime("%Y-%m-%d")
         if self.bot is None or not at or self.summary_sent_for == today or now.strftime("%H:%M") < at:
             return False
