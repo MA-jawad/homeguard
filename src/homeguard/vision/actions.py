@@ -1,0 +1,200 @@
+"""Suspicious activity from body pose: keypoint sequences per person -> fight / crouch / run / fall / climb.
+
+Why skeletons and not raw video: a skeleton (17 COCO keypoints from YOLO26-pose) ignores clothes,
+lighting and background, so a small model trained on few public clips can still generalise, and it
+is cheap: the pose model already finds the people. A fight is mostly about TWO people: close
+together and moving their arms fast. So the fight features describe the closest PAIR of people.
+
+Two approaches, compared in docs/metrics.md:
+- explainable RULES on the keypoints (no training), and
+- a small GRU over 1.6 s windows of pair features (training/train_fight_gru.py).
+
+Keypoint order (COCO): 0 nose, 1-4 eyes/ears, 5/6 shoulders, 7/8 elbows, 9/10 wrists,
+11/12 hips, 13/14 knees, 15/16 ankles.
+"""
+
+from __future__ import annotations
+
+from dataclasses import dataclass
+
+import numpy as np
+import torch
+from torch import nn
+
+FPS = 10            # every sequence is resampled to this rate
+WINDOW = 16         # frames per window: 1.6 s
+WRISTS = (9, 10)
+HIPS = (11, 12)
+SHOULDERS = (5, 6)
+KNEES = (13, 14)
+ANKLES = (15, 16)
+
+
+@dataclass
+class Person:
+    """One tracked person in one frame."""
+    track_id: int
+    box: np.ndarray   # x1, y1, x2, y2 (pixels)
+    kps: np.ndarray   # (17, 3): x, y, confidence
+
+
+def body_height(p: Person) -> float:
+    return max(float(p.box[3] - p.box[1]), 1.0)
+
+
+def centre(p: Person) -> np.ndarray:
+    return np.array([(p.box[0] + p.box[2]) / 2, (p.box[1] + p.box[3]) / 2])
+
+
+def normalised_skeleton(p: Person, origin: np.ndarray, scale: float) -> np.ndarray:
+    """(17, 3): keypoints relative to `origin`, divided by `scale`, with their confidence.
+    Low-confidence keypoints are zeroed, so the model never learns from guessed joints."""
+    xy = (p.kps[:, :2] - origin) / scale
+    conf = p.kps[:, 2:3]
+    xy = np.where(conf >= 0.3, xy, 0.0)
+    return np.concatenate([xy, conf], axis=1)
+
+
+def closest_pair(people: list[Person]) -> tuple[Person, Person | None, float]:
+    """The two people closest to each other, relative to their size; distance in body heights.
+    With one person: (that person, None, inf)."""
+    best = (people[0], None, np.inf)
+    for i in range(len(people)):
+        for j in range(i + 1, len(people)):
+            a, b = people[i], people[j]
+            d = np.linalg.norm(centre(a) - centre(b)) / ((body_height(a) + body_height(b)) / 2)
+            if d < best[2]:
+                best = (a, b, d)
+    return best
+
+
+PAIR_FEATURES = 17 * 3 * 2 + 4  # two skeletons + (dx, dy, distance, has_pair)
+
+
+def pair_features(people: list[Person]) -> np.ndarray:
+    """One frame -> a fixed-size vector describing the closest pair (zeros when nobody is there).
+    Both skeletons are expressed around the PAIR's centre and scaled by their mean height, so the
+    model sees where each person's limbs are relative to the other person."""
+    out = np.zeros(PAIR_FEATURES, np.float32)
+    if not people:
+        return out
+    a, b, dist = closest_pair(people)
+    if b is None:
+        scale = body_height(a)
+        out[:51] = normalised_skeleton(a, centre(a), scale).ravel()
+        return out
+    scale = (body_height(a) + body_height(b)) / 2
+    mid = (centre(a) + centre(b)) / 2
+    # Order the pair left-to-right so the features do not depend on track ids.
+    if centre(a)[0] > centre(b)[0]:
+        a, b = b, a
+    out[:51] = normalised_skeleton(a, mid, scale).ravel()
+    out[51:102] = normalised_skeleton(b, mid, scale).ravel()
+    dx, dy = (centre(b) - centre(a)) / scale
+    out[102:] = [dx, dy, min(dist, 5.0), 1.0]
+    return out
+
+
+def windows(frames: np.ndarray, size: int = WINDOW, stride: int = 4) -> np.ndarray:
+    """(T, F) -> (N, size, F) sliding windows; short sequences are zero-padded at the end."""
+    if len(frames) < size:
+        frames = np.concatenate([frames, np.zeros((size - len(frames), frames.shape[1]), frames.dtype)])
+    starts = range(0, len(frames) - size + 1, stride)
+    return np.stack([frames[s:s + size] for s in starts])
+
+
+# ---- the learned model ------------------------------------------------------------------------
+
+class FightGRU(nn.Module):
+    """A small recurrent model over a window of pair features plus their frame-to-frame change
+    (speed is the strongest fight cue). Mean over time -> one logit. About 50k parameters."""
+
+    def __init__(self, features: int = PAIR_FEATURES, hidden: int = 64) -> None:
+        super().__init__()
+        self.norm = nn.LayerNorm(features * 2)
+        self.gru = nn.GRU(features * 2, hidden, batch_first=True, bidirectional=True)
+        self.head = nn.Sequential(nn.Dropout(0.3), nn.Linear(hidden * 2, 1))
+
+    def forward(self, x: torch.Tensor) -> torch.Tensor:  # x: (batch, time, features)
+        velocity = torch.diff(x, dim=1, prepend=x[:, :1])
+        h, _ = self.gru(self.norm(torch.cat([x, velocity], dim=2)))
+        return self.head(h.mean(dim=1)).squeeze(1)
+
+
+# ---- explainable rules ------------------------------------------------------------------------
+
+def wrist_speed(seq: list[list[Person]], fps: float = FPS) -> np.ndarray:
+    """Per frame: the fastest wrist of the closest pair, in body heights per second (0 if unknown)."""
+    speeds = np.zeros(len(seq))
+    previous: dict[int, np.ndarray] = {}
+    for t, people in enumerate(seq):
+        current = {}
+        for p in people:
+            current[p.track_id] = p
+            if p.track_id in previous:
+                old = previous[p.track_id]
+                for w in WRISTS:
+                    if p.kps[w, 2] >= 0.3 and old.kps[w, 2] >= 0.3:
+                        v = np.linalg.norm(p.kps[w, :2] - old.kps[w, :2]) * fps / body_height(p)
+                        speeds[t] = max(speeds[t], v)
+        previous = current
+    return speeds
+
+
+def rule_fight_score(seq: list[list[Person]], max_dist: float = 1.0, min_speed: float = 2.0) -> float:
+    """Share of frames where two people are within `max_dist` body heights AND a wrist moves faster
+    than `min_speed` body heights per second. A score, so a threshold can be chosen on training data."""
+    if not seq:
+        return 0.0
+    speeds = wrist_speed(seq)
+    close = np.array([len(f) >= 2 and closest_pair(f)[2] <= max_dist for f in seq])
+    return float(np.mean(close & (speeds >= min_speed)))
+
+
+def crouching(p: Person) -> bool:
+    """Hips down near the knees and the body box short and wide: crouching (e.g. at a lock)."""
+    k = p.kps
+    if min(k[HIPS, 2].min(), k[KNEES, 2].min(), k[SHOULDERS, 2].min()) < 0.3:
+        return False
+    hip_y, knee_y, shoulder_y = k[HIPS, 1].mean(), k[KNEES, 1].mean(), k[SHOULDERS, 1].mean()
+    torso = max(hip_y - shoulder_y, 1.0)
+    w, h = p.box[2] - p.box[0], p.box[3] - p.box[1]
+    return (knee_y - hip_y) < 0.35 * torso and h / max(w, 1.0) < 1.6
+
+
+def hands_above_head(p: Person) -> bool:
+    """Both wrists above the nose: reaching up (part of the climbing rule)."""
+    k = p.kps
+    return bool(k[0, 2] >= 0.3 and (k[WRISTS, 2] >= 0.3).all() and (k[WRISTS, 1] < k[0, 1]).all())
+
+
+def speed_heights_per_s(track: list[Person], fps: float = FPS) -> float:
+    """How fast the feet move over the track, in body heights per second (running > ~1.5)."""
+    if len(track) < 2:
+        return 0.0
+    feet = np.array([[(p.box[0] + p.box[2]) / 2, p.box[3]] for p in track])
+    heights = np.array([body_height(p) for p in track])
+    step = np.linalg.norm(np.diff(feet, axis=0), axis=1) / heights[1:]
+    return float(np.median(step) * fps)
+
+
+def fell(track: list[Person], fps: float = FPS) -> bool:
+    """A fall: the box turns from tall to wide within about a second, and stays wide."""
+    if len(track) < fps:
+        return False
+    ratios = np.array([(p.box[3] - p.box[1]) / max(p.box[2] - p.box[0], 1.0) for p in track])
+    n = int(fps)
+    return bool(ratios[:n].max() > 1.5 and ratios[-n // 2:].max() < 0.9)
+
+
+def climbing(track: list[Person], fps: float = FPS) -> bool:
+    """Climbing a wall or gate: for at least a second the feet rise (image y goes up) while the hands
+    are above the head, with little sideways movement. Walking up stairs keeps the hands low."""
+    n = int(fps)
+    if len(track) < n:
+        return False
+    recent = track[-n:]
+    rise = (recent[0].box[3] - recent[-1].box[3]) / body_height(recent[-1])
+    sideways = abs((recent[-1].box[0] + recent[-1].box[2]) - (recent[0].box[0] + recent[0].box[2])) / 2 / body_height(recent[-1])
+    hands_up = np.mean([hands_above_head(p) for p in recent])
+    return bool(rise > 0.3 and hands_up >= 0.5 and sideways < 0.5)

@@ -9,7 +9,8 @@ _Last update: 2026-11-01 (Phase 7 done)_
   - [x] CLAUDE.md rewritten for the new direction (unknown hardware, profiles, priorities, opt-in recognition); docs/ROADMAP.md with the new phases 8-12.
   - [x] .claude/settings.json denies Claude reading .env.
   - [x] Hardware probe (`runtime/hardware.py`), profiles (`configs/profiles.yaml`, chosen top-down with logged reasons), backends by export (TensorRT / ONNX / OpenVINO, cached per machine). This PC: nvidia_tensorrt; with HG_FORCE_CPU=1: cpu_openvino. TensorRT 11 needs NVIDIA ModelOpt in Ultralytics' export, so pinned TensorRT 10.16 instead.
-  - [ ] Profile benchmarks (running), CPU-only end-to-end run.
+  - [x] Profile benchmarks on this PC (16 configs; CPU ones with all threads and 4 cores): GPU yolo26m TensorRT FP16 4.6 ms / mAP 0.553, PyTorch 5.4 ms / 0.550; TensorRT INT8 -0.053 mAP (not used); CPU OpenVINO yolo26s 14.6 ms on 4 cores / 0.498, about 2x ONNX Runtime. This CPU has AMX, so OpenVINO "FP32" is bf16 and INT8 did not help here.
+  - [x] CPU-only end-to-end (GPU hidden): 2 fake 1080p cameras, all features but recognition: 8.5 fps/camera on 36 threads, 5.7 on 4 cores. Probe now respects CPU affinity.
   - [x] Line counting: `events/counting.py` (shared hysteresis via geometry.LineSideTracker), daily totals in DB table line_counts, daily Telegram summary at 21:00. 5 tests. MOT17 accuracy: pending (GPU busy with the profile benchmark).
   - [x] Recognition is now opt-in (`pipeline.yaml recognition: false`); profiles applied in `homeguard run` (detector settings, frame skip, max cameras warning).
   - [ ] Action recognition, theft/vandalism rules.

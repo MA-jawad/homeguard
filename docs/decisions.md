@@ -247,3 +247,16 @@ One entry per choice: what we picked, the alternatives, and why.
   - **Security:** encrypted embeddings, secrets only in `.env`, and nothing biometric on the shared lab PC (only synthetic or public data there).
   - **Erasure:** removing a person deletes their embeddings (cascade).
 - **Open points:** cameras that see the street or a neighbour's gate capture people who never agreed, so point cameras at our own property and mask public areas. If HomeGuard were ever offered to others as a product, the domestic exemption would not cover it: check the Act and its Rules as notified then.
+
+### 2026-11-01: Hardware profiles instead of one target machine
+
+- **Choice:** `runtime/hardware.py` probes the machine. The first matching profile in `configs/profiles.yaml` sets the detector model, size, precision and backend, the frame skip and a camera limit, and the reasons are logged and shown by `homeguard doctor`.
+  - Backends are Ultralytics exports, built once per machine and cached in `~/hg-data/weights/exports/`.
+  - Ultralytics' runtime auto-install is disabled; optional backends are uv extras (`tensorrt`, `openvino` with `nncf`).
+- **Profile settings, from the benchmark (docs/metrics.md, Runtime profiles):**
+  - **NVIDIA:** yolo26m FP16, TensorRT if installed, else PyTorch. TensorRT FP16 has the same mAP (0.553 vs 0.550) and is 15 % faster. **INT8 is not used:** −0.053 mAP and more VRAM.
+  - **CPU:** OpenVINO yolo26s FP32 (0.498 mAP, 14.6 ms on 4 cores here), frame skip 3, 2 cameras. OpenVINO is about 2× faster than ONNX Runtime at the same accuracy. ONNX Runtime yolo26n is the fallback (any CPU, no extra install).
+  - **Apple:** PyTorch MPS, yolo26s. Untested: no Mac available.
+- **TensorRT 10.16, not 11:** Ultralytics' TensorRT 11 export path needs NVIDIA ModelOpt, which pins its own onnxruntime-gpu and could clash with ours. TensorRT 10 still has the FP16/INT8 builder flags.
+- **Caveat:** the benchmark CPU has AMX, so OpenVINO runs "FP32" in bf16 and INT8 brought no speed-up. On CPUs without AMX, INT8 may be worth enabling (`int8: true`); a user can switch it in the profile.
+- **Revisit if:** benchmarks on real home machines (laptop, mini PC, Raspberry Pi-class hardware) disagree. Add profiles for them rather than changing these.

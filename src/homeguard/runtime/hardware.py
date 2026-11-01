@@ -101,12 +101,20 @@ def probe() -> HardwareInfo:
     if _installed("onnxruntime"):
         import onnxruntime as ort
         providers = tuple(ort.get_available_providers())
+    # Count only the CPUs this process may use (taskset, containers with a CPU limit), not the whole machine.
+    threads = psutil.cpu_count() or 1
+    try:
+        usable = len(psutil.Process().cpu_affinity())
+    except (AttributeError, OSError):  # cpu_affinity is not available on macOS
+        usable = threads
+    physical = psutil.cpu_count(logical=False) or threads
+    cores = min(physical, usable)  # with a CPU limit, each usable CPU may be a whole core
     return HardwareInfo(
         os=f"{platform.system()} {platform.release()}",
         machine=platform.machine(),
         cpu_name=_cpu_name(),
-        cpu_cores=psutil.cpu_count(logical=False) or psutil.cpu_count() or 1,
-        cpu_threads=psutil.cpu_count() or 1,
+        cpu_cores=cores,
+        cpu_threads=usable,
         ram_gb=round(psutil.virtual_memory().total / 1024**3, 1),
         gpus=gpus,
         cuda=cuda,

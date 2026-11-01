@@ -369,4 +369,62 @@ The fixes were chosen after looking at MOT17-04/09 failures. MOT17-02 is the fai
 
 Tests: `tests/test_bot.py` (8), `tests/test_hub.py` (5), `tests/test_storage.py` (14).
 
+## Runtime profiles (Phase 8)
+
+### Detector on every backend (lab PC)
+
+`uv run python scripts/bench_profiles.py` (2026-11-01, 16:59–17:17) and `--only cpu_openvino_{n,s,m}_int8` (17:23, after adding `nncf`). Raw: `~/hg-data/logs/bench_profiles_20261101_171725.json`, `..._172309.json`.
+
+- **Machine:** lab PC: Intel Xeon w5-2565X (18 cores / 36 threads, **AMX and AVX-512 VNNI**), 62 GB RAM, RTX 2000 Ada 16 GB, driver 595.99.02. GPU idle at the start (nvidia-smi 2–5 %, no other compute process).
+- **Each config** is a fresh subprocess.
+- **Latency:** batch 1, 640 px, 300 frames of the COCO loop video after 30 warm-up frames.
+- **Accuracy:** mAP for our 4 classes on a **fixed 1000-image subset** of COCO val2017 (the first 1000 by file name, the same for every config; Phase 2 used all 5000, so numbers differ slightly).
+- **CPU configs** hide the GPU (`CUDA_VISIBLE_DEVICES=""`) and run twice: all threads, and pinned to 4 cores (`taskset -c 0-3`, `OMP_NUM_THREADS=4`).
+- **"Load/export"** is the first-run export time on this machine; later runs load the cached export.
+
+| Config | Backend | Precision | CPU threads | Latency p50 / p95 ms | FPS | mAP50-95 | mAP50 | VRAM (nvidia-smi) | First-run export |
+|---|---|---|---|---|---|---|---|---|---|
+| yolo26n | PyTorch CUDA | FP16 | – | 4.84 / 6.19 | 196 | 0.425 | 0.662 | 206 MB | – |
+| yolo26s | PyTorch CUDA | FP16 | – | 4.80 / 4.91 | 209 | 0.494 | 0.737 | 216 MB | – |
+| **yolo26m** | **PyTorch CUDA** | FP16 | – | **5.43** / 5.50 | 183 | **0.550** | 0.786 | 266 MB | – |
+| yolo26n | TensorRT 10.16 | FP16 | – | 2.35 / 2.51 | 421 | 0.412 | 0.655 | 186 MB | 225 s* |
+| yolo26s | TensorRT 10.16 | FP16 | – | 3.07 / 3.29 | 321 | 0.499 | 0.736 | 328 MB | 201 s |
+| **yolo26m** | **TensorRT 10.16** | FP16 | – | **4.60** / 4.82 | 216 | **0.553** | 0.779 | 404 MB | 215 s |
+| yolo26m | TensorRT 10.16 | INT8 | – | 3.44 / 3.72 | 289 | 0.500 | 0.744 | 684 MB | 350 s |
+| yolo26n | PyTorch CPU | FP32 | 36 / 4 | 14.2 / 28.9 (p50) | 69 / 34 | 0.426 | 0.664 | – | – |
+| yolo26n | ONNX Runtime CPU | FP32 | 36 / 4 | 10.3 / 11.2 | 97 / 89 | 0.414 | 0.655 | – | 1.2 s |
+| yolo26s | ONNX Runtime CPU | FP32 | 36 / 4 | 18.9 / 19.7 | 53 / 50 | 0.500 | 0.737 | – | 1.3 s |
+| yolo26n | OpenVINO 2026.4 | "FP32" (bf16, see below) | 36 / 4 | 5.61 / 8.40 | 178 / 119 | 0.412 | 0.656 | – | 0.4 s |
+| **yolo26s** | **OpenVINO 2026.4** | "FP32" (bf16) | 36 / 4 | 9.73 / **14.55** | 102 / 68 | **0.498** | 0.734 | – | 1.8 s |
+| yolo26m | OpenVINO 2026.4 | "FP32" (bf16) | 36 / 4 | 15.2 / 26.6 | 65 / 38 | 0.551 | 0.777 | – | 2.1 s |
+| yolo26n | OpenVINO + NNCF | INT8 | 36 / 4 | 5.87 / 10.8 | 170 / 92 | 0.404 | 0.642 | – | 29 s |
+| yolo26s | OpenVINO + NNCF | INT8 | 36 / 4 | 9.67 / 16.8 | 103 / 59 | 0.487 | 0.732 | – | 41 s |
+| yolo26m | OpenVINO + NNCF | INT8 | 36 / 4 | 15.7 / 28.4 | 63 / 35 | 0.540 | 0.764 | – | 72 s |
+| any | laptop / other machines | | | | | | | | |
+
+\* yolo26n TensorRT was exported in the trial run (16:56); the full run loaded it (0.3 s).
+
+**Reading:**
+- **TensorRT FP16** keeps the accuracy (0.553 vs 0.550) and is 15 % faster than PyTorch for yolo26m (4.60 vs 5.43 ms). The gain is small because pre- and post-processing are a large share at batch 1. The engine build costs 3–4 minutes once per machine.
+- **TensorRT INT8** costs 0.053 mAP (0.553 → 0.500) for 25 % less latency, and used **more** VRAM (684 MB) here. Not used.
+- **OpenVINO is the best CPU backend:** about 2× faster than ONNX Runtime at the same accuracy.
+- **On this CPU, "FP32" is really bf16.** OpenVINO reports `INFERENCE_PRECISION_HINT = bfloat16` here, because the Xeon has AMX (`amx_bf16`, `amx_int8` in /proc/cpuinfo). That is why FP32 is fast and INT8 gives no speed-up (yolo26s 16.8 vs 14.6 ms on 4 cores) while losing about 0.01 mAP. **A typical home CPU without AMX will be slower in FP32, and INT8 may help there.** That can't be measured on this machine.
+- **Accuracy depends on the model size, not the backend:** n ≈ 0.41–0.43, s ≈ 0.49–0.50, m ≈ 0.55 everywhere (FP32/FP16/bf16).
+
+### CPU-only end-to-end run (GPU hidden)
+
+`CUDA_VISIBLE_DEVICES="" [taskset -c 0-3] uv run homeguard run --cameras mot04 mot09 --seconds 60 --bot-dry-run --rules configs/eval/mot17_rules.yaml --zones configs/eval/mot17_zones.yaml`, 2026-11-01 17:23 and 17:25. Two public 1080p 30 fps fake cameras, recognition off (the default), database + snapshots + clips + dry-run alerts on. The probe chose **cpu_openvino** (yolo26s, OpenVINO, frame skip 3, so at most 10 fps per camera). Raw: `~/hg-data/logs/cpu_e2e_all.json`, `cpu_e2e_4.json`.
+
+| Machine (CPU only) | Camera | Processed fps (max 10) | Grab → done p50 / p95 ms | Detect p50 ms | Events in 60 s | Process CPU |
+|---|---|---|---|---|---|---|
+| lab PC, all 36 threads | mot04 | 8.6 | 25.6 / 79.3 | 13.5 | 27 | 581 % |
+| | mot09 | 8.5 | 38.7 / 184.4 | 13.8 | 80 | |
+| lab PC, pinned to 4 cores | mot04 | 5.7 | 31.3 / 279.2 | 20.0 | 29 | 126 % |
+| | mot09 | 5.7 | 52.4 / 306.9 | 19.5 | 73 | |
+
+- The whole system (decode, detect, track, rules, database, snapshots, clips, alerts) works without a GPU.
+- On 4 cores, two 1080p cameras run at about 5.7 processed fps each. The process used only 126 % CPU of the 400 % available, so the single main loop plus the two H.264 decoding threads are the limit, not detection alone.
+- Event counts differ between the runs because the processed frames differ (frame timing).
+- **Probe fix found here:** under `taskset` the probe first reported all 18 cores. It now counts only the CPUs the process may use (`psutil.Process().cpu_affinity()`), which matters in containers with a CPU limit.
+
 ## Runtime (Phase 9)

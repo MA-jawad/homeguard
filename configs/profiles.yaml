@@ -39,8 +39,10 @@ profiles:
   - name: cpu_openvino
     description: CPU only, OpenVINO (Intel/AMD x86), 4+ cores
     requires: {openvino: true, min_cpu_cores: 4}
-    detector: {model: yolo26s.pt, imgsz: 640, half: false, int8: true, backend: openvino, device: cpu,
-               calibration_data: ~/hg-data/datasets/coco_val2017/coco_val_4cls.yaml}
+    # FP32: on the benchmark CPU (Xeon with AMX) OpenVINO already runs FP32 models in bf16, and INT8
+    # was slower and less accurate. On CPUs without AMX, INT8 may be faster: set int8: true and a
+    # calibration_data yaml (needs the nncf package from the openvino extra).
+    detector: {model: yolo26s.pt, imgsz: 640, half: false, int8: false, backend: openvino, device: cpu}
     frame_skip: 3
     max_cameras: 2
     recognition_ok: false
