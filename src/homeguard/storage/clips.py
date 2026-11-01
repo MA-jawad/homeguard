@@ -62,7 +62,8 @@ class ClipRecorder:
         due = self.next_due.get(camera, -np.inf)
         if t < due:
             return
-        self.next_due[camera] = max(due + step, t - step)  # catch up after a gap, but never burst
+        # Stay on the schedule; after a gap (or at the start) restart it from now, never in a burst.
+        self.next_due[camera] = due + step if due + step > t else t + step
         small = self._small(frame)
         buf = self.buffers.setdefault(camera, deque())
         buf.append((t, small))

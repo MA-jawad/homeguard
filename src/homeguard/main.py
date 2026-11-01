@@ -54,7 +54,7 @@ class Stats:
         self.total_ms: list[float] = []     # time inside Pipeline.process
         self.event_latency_ms: list[float] = []
         self.events = 0
-        self.stage_ms: dict[str, list[float]] = {k: [] for k in ("detect", "track", "face", "reid", "rules")}
+        self.stage_ms: dict[str, list[float]] = {k: [] for k in ("detect", "track", "face", "reid", "pose", "rules")}
 
 
 def summary(stats: dict[str, Stats], elapsed: float, cpu_percent: float, readers: dict[str, CameraReader]) -> dict:
@@ -151,8 +151,10 @@ def main(argv: list[str] | None = None) -> int:
     skip = args.frame_skip or profile.frame_skip
     log.info("loading models (profile %s, frame skip %d, recognition %s)", profile.name, skip,
              "on" if cfg.recognition else "off")
+    actions = profile.pose_ok if cfg.actions == "auto" else bool(cfg.actions)
+    log.info("suspicious-activity actions (pose): %s", "on" if actions else "off")
     pipeline = Pipeline(cfg, engine=RuleEngine.from_config(args.rules, args.zones), detector_overrides=profile.detector,
-                        zones_path=args.zones)
+                        zones_path=args.zones, with_actions=actions)
     hub, transport = (None, None) if args.no_storage else build_hub(pipeline, args.bot_dry_run)
     stats = {c: Stats() for c in cfg.cameras}
     with ExitStack() as stack:

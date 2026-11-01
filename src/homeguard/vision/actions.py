@@ -16,6 +16,7 @@ Keypoint order (COCO): 0 nose, 1-4 eyes/ears, 5/6 shoulders, 7/8 elbows, 9/10 wr
 from __future__ import annotations
 
 from dataclasses import dataclass
+from pathlib import Path
 
 import numpy as np
 import torch
@@ -198,3 +199,77 @@ def climbing(track: list[Person], fps: float = FPS) -> bool:
     sideways = abs((recent[-1].box[0] + recent[-1].box[2]) - (recent[0].box[0] + recent[0].box[2])) / 2 / body_height(recent[-1])
     hands_up = np.mean([hands_above_head(p) for p in recent])
     return bool(rise > 0.3 and hands_up >= 0.5 and sideways < 0.5)
+
+
+# ---- live monitor --------------------------------------------------------------------------------
+
+@dataclass(frozen=True)
+class ActionObs:
+    """One observation for the rule engine. kind: fight | crouch | climb | fall | run | fast_limb."""
+    kind: str
+    track_ids: tuple[int, ...]
+    score: float
+    points: tuple[tuple[float, float], ...] = ()  # pixel points the rule may check against zones (e.g. wrists)
+
+
+class ActionMonitor:
+    """Keeps the last WINDOW frames (sampled at FPS) of people per camera and turns them into ActionObs.
+
+    Fight uses the trained GRU when its weights exist (hard-negative version preferred), otherwise the
+    rule score. The other actions are the explainable rules above."""
+
+    def __init__(self, gru_weights: Path | None = None, fight_threshold: float = 0.7,
+                 run_speed: float = 1.5, limb_speed: float = 3.0) -> None:
+        self.fight_threshold = fight_threshold
+        self.run_speed = run_speed
+        self.limb_speed = limb_speed
+        self.model = None
+        if gru_weights is not None and Path(gru_weights).is_file():
+            self.model = FightGRU()
+            self.model.load_state_dict(torch.load(gru_weights, map_location="cpu"))
+            self.model.eval()
+        self.history: dict[str, list[list[Person]]] = {}
+        self.next_due: dict[str, float] = {}
+
+    def update(self, camera: str, t: float, people: list[Person]) -> list[ActionObs]:
+        due = self.next_due.get(camera, -np.inf)
+        if t < due:
+            return []  # keep the 10 fps rhythm the models and rules were built for
+        step = 1.0 / FPS
+        # Stay on the schedule; after a gap (or at the start) restart it from now, never in a burst.
+        self.next_due[camera] = due + step if due + step > t else t + step
+        seq = self.history.setdefault(camera, [])
+        seq.append(people)
+        del seq[:-WINDOW]
+        out: list[ActionObs] = []
+        if len(seq) >= WINDOW // 2 and sum(len(f) >= 2 for f in seq) >= WINDOW // 4:
+            if self.model is not None:
+                with torch.no_grad():
+                    x = torch.from_numpy(windows(np.stack([pair_features(f) for f in seq]))[-1:])
+                    score = float(torch.sigmoid(self.model(x))[0])
+            else:
+                score = rule_fight_score(seq)
+            a, b, _ = closest_pair(people) if len(people) >= 2 else (None, None, 0)
+            if score >= self.fight_threshold and b is not None:
+                out.append(ActionObs("fight", tuple(sorted((a.track_id, b.track_id))), score))
+        tracks: dict[int, list[Person]] = {}
+        for frame in seq:
+            for p in frame:
+                tracks.setdefault(p.track_id, []).append(p)
+        for p in people:
+            track = tracks.get(p.track_id, [p])
+            foot = ((p.box[0] + p.box[2]) / 2, float(p.box[3]))
+            if crouching(p):
+                out.append(ActionObs("crouch", (p.track_id,), 1.0, (foot,)))
+            if climbing(track):
+                out.append(ActionObs("climb", (p.track_id,), 1.0, (foot,)))
+            if fell(track):
+                out.append(ActionObs("fall", (p.track_id,), 1.0, (foot,)))
+            speed = speed_heights_per_s(track)
+            if speed >= self.run_speed:
+                out.append(ActionObs("run", (p.track_id,), speed, (foot,)))
+            wrists = tuple((float(p.kps[w, 0]), float(p.kps[w, 1])) for w in WRISTS if p.kps[w, 2] >= 0.3)
+            limb = wrist_speed([track[-2:-1], [p]])[-1] if len(track) >= 2 else 0.0  # this person's own wrists
+            if wrists and limb >= self.limb_speed:
+                out.append(ActionObs("fast_limb", (p.track_id,), float(limb), wrists))
+        return out

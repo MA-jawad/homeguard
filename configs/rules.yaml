@@ -82,6 +82,64 @@ rules:
     settle_s: 30              # an object still for this long counts as "parked"
     gone_s: 5                 # a parked object unseen this long counts as "gone"
     known_person_window_s: 60 # no alert if a known person was on this camera this recently
+    min_interaction_s: 2.0    # a stranger must have handled it (boxes overlapping) for this long
+    cooldown_s: 300
+
+  # Suspicious activity from body pose (needs actions on in pipeline.yaml). Debounce = how long it must
+  # persist; fight detection is weak on public data (docs/metrics.md), so it must persist 2 s.
+  - id: fight
+    type: action
+    action: fight
+    camera: "*"
+    severity: high
+    min_score: 0.7
+    debounce_s: 2.0
+    grace_s: 0.5
+    cooldown_s: 300
+
+  - id: climbing
+    type: action
+    action: climb
+    camera: "*"
+    severity: high
+    debounce_s: 0.5
+    cooldown_s: 300
+
+  - id: crouching_at_door
+    type: action
+    action: crouch
+    camera: replay
+    zone: porch
+    severity: high
+    ignore_known: true        # only a fresh face match silences it (HIGH)
+    debounce_s: 5.0           # someone tying a shoe briefly is fine; 5 s at the lock is not
+    cooldown_s: 600
+
+  - id: fall
+    type: action
+    action: fall
+    camera: "*"
+    severity: high            # a family member may need help
+    debounce_s: 2.0           # lying for 2 s after the fall
+    cooldown_s: 600
+
+  - id: running_at_night
+    type: action
+    action: run
+    camera: "*"
+    when: night
+    severity: low
+    min_score: 2.0            # body heights per second
+    debounce_s: 1.0
+    cooldown_s: 300
+
+  - id: vandalism
+    type: vandalism
+    camera: "*"
+    severity: high
+    min_score: 3.0            # wrist speed, body heights per second
+    protected_classes: [car, motorcycle, bicycle]
+    debounce_s: 0.5           # hitting a car: fast hands ON the car for half a second
     cooldown_s: 300
 
   - id: camera_offline

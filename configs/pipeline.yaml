@@ -10,6 +10,13 @@ face_cameras: []           # door cameras: SCRFD + ArcFace run only here (needs 
 reid_every_n: 5            # embed each person track's body crop every Nth processed frame
 min_reid_height_px: 64     # person boxes shorter than this are too small for useful body ReID
 
+# Suspicious activity from body pose (fight, climb, crouch, fall, run, vandalism). auto = on when the
+# hardware profile has room for the pose model (profiles.yaml pose_ok); true / false to force.
+actions: auto
+pose_model: yolo26s-pose.pt
+fight_model: actions/fight_gru_hardneg.pt   # under weights_dir; if missing, the explainable rule is used
+fight_threshold: 0.7
+
 tamper_every_s: 1.0        # covered / moved check per camera
 forget_track_s: 30         # a tracker id unseen this long is ended in the identity resolver
 event_dir: null            # null = <HG_DATA_DIR or ~/hg-data>/events (snapshots + events.jsonl)

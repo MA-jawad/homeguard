@@ -31,7 +31,8 @@ log = logging.getLogger(__name__)
 
 FORGET_S = 600.0
 RULE_TYPES = {"zone_intrusion", "line_crossing", "loitering", "object_moved",
-              "camera_offline", "camera_covered", "camera_moved"}
+              "camera_offline", "camera_covered", "camera_moved", "action", "vandalism"}
+ACTIONS = {"fight", "crouch", "climb", "fall", "run"}
 
 
 # ---- inputs and outputs ------------------------------------------------------------------
@@ -108,6 +109,10 @@ class Rule:
     gone_s: float = 5.0
     known_person_window_s: float = 60.0
     max_frame_age_s: float = 10.0
+    action: str | None = None         # action rules: fight | crouch | climb | fall | run
+    min_score: float = 0.0            # action rules: minimum score (fight probability, run speed, ...)
+    min_interaction_s: float = 2.0    # object_moved: a stranger must have touched the object this long
+    protected_classes: tuple[str, ...] = ("car", "motorcycle", "bicycle")  # vandalism: parked vehicles
     # Against flicker (chosen after the MOT17 replay test, docs/metrics.md):
     line_margin: float = 0.02    # a track's side of a line counts only when it is this far from the line
     dedupe_s: float = 10.0       # zones/loitering: do not fire again at (nearly) the same place this soon,
@@ -151,6 +156,8 @@ def load_rules(rules_path: Path | None = None, zones_path: Path | None = None
     for raw in rules_cfg.get("rules") or []:
         raw = dict(raw)
         raw["classes"] = tuple(raw.get("classes") or ())
+        if "protected_classes" in raw:
+            raw["protected_classes"] = tuple(raw["protected_classes"] or ())
         try:
             rule = Rule(**raw)
         except TypeError as e:
@@ -161,6 +168,8 @@ def load_rules(rules_path: Path | None = None, zones_path: Path | None = None
             raise ConfigError(f"rule {rule.id}: when must be always, night or day")
         if rule.severity not in ("low", "high"):
             raise ConfigError(f"rule {rule.id}: severity must be low or high")
+        if rule.type == "action" and rule.action not in ACTIONS:
+            raise ConfigError(f"rule {rule.id}: action must be one of {sorted(ACTIONS)}")
         if rule.type.startswith("camera_") and rule.severity != "high":
             raise ConfigError(f"rule {rule.id}: tamper/offline rules are always high severity")
         cams = list(geometry) if rule.camera == "*" else [rule.camera]
@@ -210,6 +219,8 @@ class RuleEngine:
         self.last_known_seen: dict[str, dict[str, float]] = {}
         self.last_unknown_near: dict[tuple[str, int], float] = {}  # (camera, parked object id) -> time
         self.tamper: dict[str, TamperMonitor] = {}
+        self.interaction_s: dict[tuple[str, int], float] = {}  # (camera, parked object) -> seconds a stranger touched it
+        self.last_frame_ts: dict[str, float] = {}
         self.line_trackers: dict[tuple[str, str], LineSideTracker] = {}  # (camera, rule) -> crossing detector
         self.recent_fires: dict[tuple[str, str], list[tuple[float, Point]]] = {}  # (rule, camera) -> (time, anchor)
 
@@ -264,7 +275,7 @@ class RuleEngine:
                 seen[severity] = ts
 
         for rule in self.rules:
-            if not rule.applies_to(camera) or rule.type.startswith("camera_"):
+            if not rule.applies_to(camera) or rule.type.startswith("camera_") or rule.type in ("action", "vandalism"):
                 continue
             active = self._active(rule, now)
             if rule.type in ("zone_intrusion", "loitering"):
@@ -311,6 +322,7 @@ class RuleEngine:
                                                                 still_since=ts, still_at=anchors[t.track_id])
             else:
                 mem.last_anchor, mem.last_seen, mem.known = anchors[t.track_id], ts, t.known
+        self.last_frame_ts[camera] = ts
         # Forget tracks gone for 10 minutes (tracker ids are never reused), except parked objects.
         for key, mem in list(self.tracks.items()):
             if key[0] == camera and ts - mem.last_seen > FORGET_S and mem.parked_at is None:
@@ -343,8 +355,9 @@ class RuleEngine:
         last_trusted = self.last_known_seen.get(camera, {}).get(rule.severity, -np.inf)
         known_recently = ts - last_trusted <= rule.known_person_window_s
         # People near the bike who are NOT trusted at this rule's severity count as strangers.
-        people = [anchors[t.track_id] for t in tracks
-                  if t.class_name == "person" and not t.trusted(rule.severity, self.fresh_face_s)]
+        strangers = [t for t in tracks if t.class_name == "person" and not t.trusted(rule.severity, self.fresh_face_s)]
+        people = [anchors[t.track_id] for t in strangers]
+        dt = ts - self.last_frame_ts.get(camera, ts)
         seen = set()
         for t in tracks:
             if t.class_name not in rule.classes:
@@ -360,13 +373,19 @@ class RuleEngine:
                 mem.parked_at = mem.still_at
             if mem.parked_at is not None and any(_dist(q, mem.parked_at) < 0.15 for q in people):
                 self.last_unknown_near[(camera, t.track_id)] = ts
+            # Interaction: a stranger's box overlapping the parked object's box, summed over time.
+            key = (camera, t.track_id)
+            if mem.parked_at is not None and any(_overlap(s_.box, t.box) for s_ in strangers):
+                self.interaction_s[key] = self.interaction_s.get(key, 0.0) + dt
+            touched = self.interaction_s.get(key, 0.0) >= rule.min_interaction_s
             moved = mem.parked_at is not None and _dist(p, mem.parked_at) > rule.min_move
-            if moved and not known_recently:
+            if moved and touched and not known_recently:
                 if self._trigger(rule, camera, t.track_id).update(True, ts) == Edge.FIRED:
                     events.append(self._event(rule, camera, now, Edge.FIRED, t.track_id,
                                               f"parked {t.class_name} #{t.track_id} moved, no known person"))
             if moved:
                 mem.parked_at = None  # it is travelling now; a new parking spot is learnt later
+                self.interaction_s.pop(key, None)
         # Parked objects that disappeared.
         for (cam, tid), mem in list(self.tracks.items()):
             if cam != camera or tid in seen or mem.class_name not in rule.classes or mem.parked_at is None:
@@ -374,11 +393,59 @@ class RuleEngine:
             if ts - mem.last_seen < rule.gone_s:
                 continue
             near = ts - self.last_unknown_near.get((camera, tid), -np.inf) <= rule.known_person_window_s
-            if near and not known_recently:
+            touched = self.interaction_s.get((camera, tid), 0.0) >= rule.min_interaction_s
+            if near and touched and not known_recently:
                 if self._trigger(rule, camera, tid).update(True, ts) == Edge.FIRED:
                     events.append(self._event(rule, camera, now, Edge.FIRED, tid,
                                               f"parked {mem.class_name} #{tid} gone after an unknown person was near"))
             mem.parked_at = None  # judged once; do not repeat for a vanished track
+        return events
+
+    # -- actions (pose) --
+
+    def on_actions(self, camera: str, now: datetime, width: int, height: int, actions,
+                   tracks: list[TrackObs]) -> list[Event]:
+        """Action observations (vision/actions.py ActionObs) -> events for `action` and `vandalism` rules.
+        An action involving only people trusted at the rule's severity is ignored (with ignore_known)."""
+        ts = now.timestamp()
+        by_id = {t.track_id: t for t in tracks}
+        geo = self.geometry.get(camera, CameraGeometry())
+        events: list[Event] = []
+        for rule in self.rules:
+            if not rule.applies_to(camera) or rule.type not in ("action", "vandalism") or not self._active(rule, now):
+                continue
+            present = set()
+            for a in actions:
+                people = [by_id[i] for i in a.track_ids if i in by_id]
+                if rule.ignore_known and people and all(p.trusted(rule.severity, self.fresh_face_s) for p in people):
+                    continue
+                if rule.type == "action":
+                    if a.kind != rule.action or a.score < rule.min_score:
+                        continue
+                    if rule.zone:
+                        polygon = geo.zones.get(rule.zone)
+                        if polygon is None or not any(point_in_polygon((x / width, y / height), polygon) for x, y in a.points):
+                            continue
+                    what = f"{rule.action} ({', '.join('#' + str(i) for i in a.track_ids)}, score {a.score:.2f})"
+                else:  # vandalism: fast limb movement ON protected property (a zone or a parked vehicle)
+                    if a.kind != "fast_limb" or a.score < rule.min_score:
+                        continue
+                    on_zone = rule.zone and geo.zones.get(rule.zone) and any(
+                        point_in_polygon((x / width, y / height), geo.zones[rule.zone]) for x, y in a.points)
+                    vehicle = next((t for t in tracks if t.class_name in rule.protected_classes and
+                                    any(t.box[0] <= x <= t.box[2] and t.box[1] <= y <= t.box[3] for x, y in a.points)),
+                                   None)
+                    if not on_zone and vehicle is None:
+                        continue
+                    target = f"{vehicle.class_name} #{vehicle.track_id}" if vehicle else rule.zone
+                    what = f"fast hand movement by #{a.track_ids[0]} on {target}"
+                key = a.track_ids
+                present.add(key)
+                if self._trigger(rule, camera, key).update(True, ts) == Edge.FIRED:
+                    events.append(self._event(rule, camera, now, Edge.FIRED, a.track_ids[0], what))
+            for (rid, cam, key), trig in list(self.triggers.items()):
+                if rid == rule.id and cam == camera and key not in present:
+                    trig.update(False, ts)
         return events
 
     # -- camera health --
@@ -410,6 +477,11 @@ class RuleEngine:
                 events.append(self._event(rule, camera, now, edge, None,
                                           message if edge == Edge.FIRED else "back to normal"))
         return events
+
+
+def _overlap(a, b) -> bool:
+    """Do two xyxy boxes overlap at all?"""
+    return a[0] < b[2] and b[0] < a[2] and a[1] < b[3] and b[1] < a[3]
 
 
 def _dist(p: Point, q: Point) -> float:

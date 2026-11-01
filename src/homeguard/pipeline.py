@@ -43,6 +43,10 @@ class PipelineConfig:
     event_dir: Path = field(default_factory=default_event_dir)
     snapshots: bool = True
     daily_summary_at: str | None = "21:00"
+    actions: bool | str = "auto"
+    pose_model: str = "yolo26s-pose.pt"
+    fight_model: str = "actions/fight_gru_hardneg.pt"
+    fight_threshold: float = 0.7
 
 
 def load_pipeline_config(path: Path | None = None, **overrides: object) -> PipelineConfig:
@@ -61,6 +65,7 @@ def load_pipeline_config(path: Path | None = None, **overrides: object) -> Pipel
 @dataclass
 class FrameTiming:
     """Milliseconds per stage for one frame (for the live summary and the benchmark)."""
+    pose: float = 0.0
     detect: float = 0.0
     track: float = 0.0
     face: float = 0.0
@@ -103,7 +108,8 @@ def identity_label(ident: Identity) -> str:
 class Pipeline:
     def __init__(self, cfg: PipelineConfig, detector: Detector | None = None, engine: RuleEngine | None = None,
                  with_face: bool | None = None, with_reid: bool | None = None,
-                 detector_overrides: dict | None = None, zones_path: Path | None = None) -> None:
+                 detector_overrides: dict | None = None, zones_path: Path | None = None,
+                 with_actions: bool | None = None) -> None:
         """with_face / with_reid default to cfg.recognition (opt-in). detector_overrides come from
         the hardware profile (model, imgsz, backend, ...)."""
         self.cfg = cfg
@@ -135,6 +141,18 @@ class Pipeline:
             self.gallery = FaceGallery.load(face_cfg.enrol.gallery_path)
             self.face_threshold = face_cfg.match_threshold
             log.info("face recognition on %s; %d people enrolled", cfg.face_cameras, len(self.gallery))
+        # Suspicious activity from pose: a second, small YOLO model (keypoints) + ActionMonitor.
+        self.pose = self.actions = None
+        if with_actions if with_actions is not None else cfg.actions is True:
+            from ultralytics import YOLO
+
+            from homeguard.vision.actions import ActionMonitor
+            weights = self.detector.cfg.weights_dir
+            self.pose = YOLO(str(weights / cfg.pose_model))
+            self.pose_device = self.detector.cfg.device
+            self.actions = ActionMonitor(weights / cfg.fight_model, cfg.fight_threshold)
+            log.info("actions on: %s, fight model %s", cfg.pose_model,
+                     "GRU" if self.actions.model is not None else "rule (no trained weights found)")
         # Without recognition nobody is "known": every person is simply a person (no names, no guest
         # buttons), and the identity step is skipped.
         self.recognition = bool(with_face or with_reid)
@@ -215,6 +233,10 @@ class Pipeline:
         self.last_crossings = self.counter.update(camera_id, now, w, h,
                                                   [(o.track_id, o.class_name, o.box) for o in observations])
         events: list[Event] = self.engine.on_tracks(camera_id, now, w, h, observations)
+        if self.pose is not None:
+            t_pose = time.perf_counter()
+            events += self.engine.on_actions(camera_id, now, w, h, self._actions(camera_id, frame, tracked, names), observations)
+            timing.pose = (time.perf_counter() - t_pose) * 1000
         check_tamper = mono - cam.last_tamper >= self.cfg.tamper_every_s
         if check_tamper:
             cam.last_tamper = mono
@@ -232,6 +254,22 @@ class Pipeline:
             records.append(self.sink.write(ev, frame if ev.edge == Edge.FIRED else None, box, label, latency))
         timing.total = (time.perf_counter() - t_start) * 1000
         return records, timing, tracked
+
+    def _actions(self, camera_id: str, frame: np.ndarray, tracked: sv.Detections, names: np.ndarray):
+        """Pose on the whole frame, each skeleton given to the person track it overlaps most (IoU >= 0.5)."""
+        from homeguard.vision.actions import Person
+
+        r = self.pose.predict(frame, imgsz=640, conf=0.25, device=self.pose_device, verbose=False)[0]
+        people = []
+        if r.keypoints is not None and len(r.boxes):
+            pose_boxes = r.boxes.xyxy.cpu().numpy()
+            kps = r.keypoints.data.cpu().numpy()
+            for i in np.nonzero(names == "person")[0]:
+                ious = sv.box_iou_batch(tracked.xyxy[i:i + 1], pose_boxes)[0]
+                j = int(np.argmax(ious)) if len(ious) else -1
+                if j >= 0 and ious[j] >= 0.5:
+                    people.append(Person(int(tracked.tracker_id[i]), tracked.xyxy[i], kps[j]))
+        return self.actions.update(camera_id, time.monotonic(), people)
 
     def health_only(self, camera_id: str, now: datetime, frame_age_s: float | None) -> list[EventRecord]:
         """No new frame from this camera: still run the offline check."""

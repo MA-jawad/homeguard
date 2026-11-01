@@ -158,24 +158,36 @@ def test_loitering_survives_short_occlusion_but_not_leaving():
 # ---- bike moved ----------------------------------------------------------------------------------------
 
 BIKE = Rule("bike_moved", "object_moved", "cam", classes=("bicycle", "motorcycle"), min_move=0.08, settle_s=10,
-            gone_s=5, known_person_window_s=30, cooldown_s=300)
+            gone_s=5, known_person_window_s=30, cooldown_s=300, min_interaction_s=2.0)
 
 
 def parked_bike(seconds: int = 12) -> list[list[TrackObs]]:
     return [[at(0.2, 0.5, tid=9, cls="bicycle")]] * seconds
 
 
-def test_parked_bike_moved_by_stranger_alerts():
-    frames = parked_bike() + [[at(0.2 + 0.05 * i, 0.5, tid=9, cls="bicycle"), at(0.25 + 0.05 * i, 0.55, tid=4)]
-                              for i in range(1, 5)]
-    events = run(engine(BIKE), DAY_T, frames)
+def handled(seconds: int = 3, known: bool = False) -> list[list[TrackObs]]:
+    """A person standing ON the parked bike (boxes overlap) for a few seconds."""
+    return [[at(0.2, 0.5, tid=9, cls="bicycle"), at(0.21, 0.52, tid=4, known=known)]] * seconds
+
+
+def ride_away(known: bool = False) -> list[list[TrackObs]]:
+    return [[at(0.2 + 0.05 * i, 0.5, tid=9, cls="bicycle"), at(0.21 + 0.05 * i, 0.52, tid=4, known=known)]
+            for i in range(1, 5)]
+
+
+def test_parked_bike_handled_then_moved_by_stranger_alerts():
+    events = run(engine(BIKE), DAY_T, parked_bike() + handled() + ride_away())
     assert [(e.rule_id, e.track_id) for e in events] == [("bike_moved", 9)]
 
 
-def test_bike_moved_with_known_person_is_quiet():
-    frames = parked_bike() + [[at(0.2 + 0.05 * i, 0.5, tid=9, cls="bicycle"), at(0.25 + 0.05 * i, 0.55, tid=4, known=True)]
-                              for i in range(1, 5)]
+def test_bike_moved_after_a_brief_brush_past_is_quiet():
+    # Under 2 s of contact: e.g. someone squeezing past, then the wind / a car bumps the bike.
+    frames = parked_bike() + handled(seconds=1) + [[at(0.2 + 0.05 * i, 0.5, tid=9, cls="bicycle")] for i in range(1, 5)]
     assert run(engine(BIKE), DAY_T, frames) == []
+
+
+def test_bike_moved_with_known_person_is_quiet():
+    assert run(engine(BIKE), DAY_T, parked_bike() + handled(known=True) + ride_away(known=True)) == []
 
 
 def test_bike_not_parked_yet_is_quiet():
@@ -183,8 +195,8 @@ def test_bike_not_parked_yet_is_quiet():
     assert run(engine(BIKE), DAY_T, frames) == []
 
 
-def test_parked_bike_gone_after_stranger_was_near():
-    frames = parked_bike() + [[at(0.2, 0.5, tid=9, cls="bicycle"), at(0.25, 0.52, tid=4)]] * 2 + [[at(0.6, 0.9, tid=4)]] * 8
+def test_parked_bike_gone_after_stranger_handled_it():
+    frames = parked_bike() + handled() + [[at(0.6, 0.9, tid=4)]] * 8
     events = run(engine(BIKE), DAY_T, frames)
     assert len(events) == 1 and "gone" in events[0].message
 
@@ -318,10 +330,10 @@ def test_body_reid_silences_a_low_alert():
 
 def test_bike_rule_high_ignores_body_only_owner():
     bike_high = Rule("bike_moved", "object_moved", "cam", classes=("bicycle",), severity="high", min_move=0.08,
-                     settle_s=10, gone_s=5, known_person_window_s=30, cooldown_s=300)
+                     settle_s=10, gone_s=5, known_person_window_s=30, cooldown_s=300, min_interaction_s=0.5)
     moving = lambda kb, age: parked_bike() + [[at(0.2 + 0.05 * i, 0.5, tid=9, cls="bicycle"),
-                                               person(0.25 + 0.05 * i, 0.55, tid=4, known_by=kb, face_age_s=age)]
-                                              for i in range(1, 5)]
+                                               person(0.21 + 0.05 * i, 0.52, tid=4, known_by=kb, face_age_s=age)]
+                                              for i in range(0, 5)]
     assert len(run(engine(bike_high), DAY_T, moving("body", None))) == 1
     assert run(engine(bike_high), DAY_T, moving("face", 5)) == []
 
