@@ -51,3 +51,29 @@ def anchor(box: Sequence[float], width: int, height: int) -> Point:
     Zones are drawn on the ground, so the feet decide whether someone is in the driveway."""
     x1, _, x2, y2 = box
     return ((x1 + x2) / 2 / width, y2 / height)
+
+
+class LineSideTracker:
+    """Detect crossings of one line with hysteresis, for many tracks.
+
+    A track's position only counts when its anchor is more than `margin` (normalised) from the
+    line; a crossing is a change between two such clear positions whose path passes between the
+    line's end points. So a box jittering on the line never counts, and a person who steps onto
+    the line and back is not a crossing. Used by both alert rules and line counters.
+    """
+
+    def __init__(self, a: Point, b: Point, margin: float = 0.02) -> None:
+        self.a, self.b, self.margin = a, b, margin
+        self.length = float(((b[0] - a[0]) ** 2 + (b[1] - a[1]) ** 2) ** 0.5)
+        self.last_clear: dict[object, Point] = {}
+
+    def update(self, key: object, p: Point) -> int:
+        """+1: crossed to the LEFT of a->b (as seen on screen), -1: to the right, 0: no crossing."""
+        if abs(side(self.a, self.b, p)) / self.length <= self.margin:
+            return 0  # inside the band around the line: wait until it is clearly on one side
+        previous = self.last_clear.get(key)
+        self.last_clear[key] = p
+        return 0 if previous is None else crossing(self.a, self.b, previous, p)
+
+    def forget(self, key: object) -> None:
+        self.last_clear.pop(key, None)

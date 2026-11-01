@@ -1,2 +1,1 @@
-def main() -> None:
-    print("Hello from homeguard!")
+"""HomeGuard: open-source AI home CCTV. Entry point: `homeguard` (homeguard.cli)."""

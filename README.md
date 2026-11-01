@@ -1,0 +1,66 @@
+# HomeGuard
+
+Open-source, self-hosted AI for home CCTV cameras. It watches your RTSP cameras and tells you on Telegram when something worth knowing happens:
+- **people and vehicles** where they shouldn't be (zones, night hours, lines crossed into the property);
+- **suspicious activity:** loitering, a parked bike or motorbike moved or taken, a camera covered, turned or offline. Fighting, climbing, falls, crouching at a lock and vandalism are in progress (see `docs/ROADMAP.md`);
+- **counts:** people (or cars) IN and OUT per line, with a daily summary;
+- **optional, off by default:** recognise family members and approved guests by face at the door, so they don't trigger low-risk alerts.
+
+It runs on the hardware you have. A hardware probe picks a profile: NVIDIA GPU (TensorRT or CUDA), CPU only (OpenVINO or ONNX Runtime), or Apple Silicon (experimental). Everything stays on your machine; only the alerts you choose go to Telegram.
+
+> Status: under active development (a final-year project growing into a product). Measured numbers are in `docs/metrics.md`, design choices in `docs/decisions.md`, the plan in `docs/ROADMAP.md`.
+
+## Quick start
+
+Requirements: Python 3.12 and [uv](https://docs.astral.sh/uv/). Linux is tested; Windows and Docker are on the roadmap.
+
+```bash
+git clone <this repo> homeguard && cd homeguard
+uv sync                                  # CPU or NVIDIA via PyTorch
+uv sync --extra openvino                 # optional: faster on Intel/AMD CPUs
+uv sync --extra tensorrt                 # optional: fastest on NVIDIA GPUs (proprietary NVIDIA licence)
+
+uv run homeguard doctor --no-cameras     # what hardware you have and which profile it picked, and why
+uv run homeguard init                    # cameras, door camera, Telegram, opt-in recognition -> configs/ and .env
+uv run homeguard doctor                  # now also checks every camera
+uv run homeguard run                     # start (Ctrl-C stops cleanly)
+uv run homeguard run --bot-dry-run       # try it without Telegram: alerts are written to the log
+```
+
+Models are downloaded on first run into `~/hg-data` (or `HG_DATA_DIR`), never into the repository. TensorRT/OpenVINO versions are built on your machine on first use; building a TensorRT engine can take a few minutes.
+
+Draw zones and lines in `configs/zones.yaml` (normalised 0–1 coordinates; a dashboard for drawing is on the roadmap), and choose the alerts and their severity in `configs/rules.yaml`.
+
+## Hardware profiles
+
+`homeguard doctor` shows the chosen profile. Profiles are tried top to bottom (`configs/profiles.yaml`):
+
+| Profile | When | Detector | Notes |
+|---|---|---|---|
+| `nvidia_tensorrt` | NVIDIA GPU ≥ 4 GB + TensorRT | YOLO26m, 640, FP16, TensorRT | fastest |
+| `nvidia_cuda` | NVIDIA GPU ≥ 4 GB | YOLO26m, 640, FP16, PyTorch | no extra install |
+| `nvidia_small` | NVIDIA GPU ≥ 1.5 GB | YOLO26s, 640, FP16 | recognition off by default |
+| `apple_mps` | Apple Silicon | YOLO26s, PyTorch MPS | untested (no Mac available) |
+| `cpu_openvino` | CPU with ≥ 4 cores + OpenVINO | YOLO26 INT8, OpenVINO | see the benchmark |
+| `cpu_onnx` | anything else | YOLO26n, ONNX Runtime | fallback |
+
+Speed and accuracy for every profile on the development PC are measured in `docs/metrics.md` ("Runtime profiles").
+
+## Privacy
+
+- Recognition of known people is **opt-in and off by default**. When on, face/body embeddings are stored **encrypted** (key in `.env`), guests expire, and an unknown person's samples are deleted after 2 days unless you approve them. See the consent note in `docs/decisions.md`.
+- Snapshots and clips are deleted after 14 days (or above 20 GB), configurable in `configs/storage.yaml`.
+- Point cameras at your own property; avoid recording neighbours and the street.
+
+## Licences
+
+This project uses Ultralytics YOLO (AGPL-3.0). Several pretrained models and datasets used during development are for non-commercial research only. Read `docs/licenses.md` before any commercial use.
+
+## Development
+
+```bash
+uv sync --all-extras
+uv run pytest            # CPU-only tests also run on GitHub Actions
+```
+
+Layout: `src/homeguard/` (runtime, ingest, vision, events, storage, bot, pipeline, cli), `configs/`, `scripts/` (benchmarks and evaluations), `training/` (dataset preparation), `docs/` (decisions, metrics, concepts per phase).

@@ -29,7 +29,8 @@ FACE = "mot09"
 def command(cameras: list[str], seconds: float, stats: Path) -> list[str]:
     face = [FACE] if FACE in cameras else []
     return [sys.executable, str(REPO_ROOT / "scripts" / "vram_watch.py"), "--",
-            sys.executable, "-m", "homeguard.main", "--cameras", *cameras, "--face-cameras", *face,
+            sys.executable, "-m", "homeguard.main", "--cameras", *cameras, "--face-cameras", *face, "--recognition",
+            "--profile", "nvidia_cuda",
             "--seconds", str(seconds), "--stats-json", str(stats), "--no-snapshots", "--no-storage",
             "--rules", str(REPO_ROOT / "configs/eval/mot17_rules.yaml"),
             "--zones", str(REPO_ROOT / "configs/eval/mot17_zones.yaml")]

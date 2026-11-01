@@ -98,6 +98,17 @@ class Visit(Base):
     end: Mapped[datetime] = mapped_column(DateTime)
 
 
+class LineCount(Base):
+    """Daily IN/OUT totals per counting line and object class."""
+    __tablename__ = "line_counts"
+    day: Mapped[str] = mapped_column(String(10), primary_key=True)       # YYYY-MM-DD (local)
+    camera_id: Mapped[str] = mapped_column(String(64), primary_key=True)
+    line: Mapped[str] = mapped_column(String(64), primary_key=True)
+    class_name: Mapped[str] = mapped_column(String(32), primary_key=True)
+    direction: Mapped[str] = mapped_column(String(3), primary_key=True)  # in | out
+    count: Mapped[int] = mapped_column(Integer, default=0)
+
+
 class Database:
     def __init__(self, path: Path | str, cipher: EmbeddingCipher | None = None) -> None:
         url = "sqlite://" if str(path) == ":memory:" else f"sqlite:///{Path(path).expanduser()}"
@@ -233,6 +244,34 @@ class Database:
                 visit.end = max(visit.end, seen)
             else:
                 s.add(Visit(person_id=person_id, camera_id=camera_id, track_id=track_id, start=seen, end=seen))
+
+    def add_crossings(self, crossings) -> None:
+        """Add counting-line crossings (events/counting.py) to the daily totals."""
+        if not crossings:
+            return
+        with self.session.begin() as s:
+            for c in crossings:
+                key = (c.time.strftime("%Y-%m-%d"), c.camera, c.line, c.class_name, c.direction)
+                row = s.get(LineCount, key)
+                if row is None:
+                    s.add(LineCount(day=key[0], camera_id=key[1], line=key[2], class_name=key[3], direction=key[4],
+                                    count=1))
+                else:
+                    row.count += 1
+
+    def event_counts(self, day_start: datetime, day_end: datetime) -> dict[str, int]:
+        """New alerts per severity in a time range (for the daily summary)."""
+        from sqlalchemy import func
+        with self.session() as s:
+            rows = s.execute(select(EventRow.severity, func.count()).where(
+                EventRow.time >= day_start, EventRow.time < day_end, EventRow.edge == "fired")
+                .group_by(EventRow.severity)).all()
+            return {sev: n for sev, n in rows}
+
+    def line_totals(self, day: str) -> list[LineCount]:
+        with self.session() as s:
+            return list(s.scalars(select(LineCount).where(LineCount.day == day)
+                                  .order_by(LineCount.camera_id, LineCount.line, LineCount.class_name)).all())
 
     def visits_on(self, day_start: datetime, day_end: datetime) -> list[Visit]:
         with self.session() as s:

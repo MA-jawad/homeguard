@@ -35,6 +35,8 @@ from homeguard.ingest.reader import CameraReader
 from homeguard.logging_setup import setup_logging
 from homeguard.hub import EventHub
 from homeguard.pipeline import Pipeline, load_pipeline_config
+from homeguard.runtime.hardware import probe
+from homeguard.runtime.profiles import choose, load_profiles
 from homeguard.storage.clips import ClipRecorder
 from homeguard.storage.config import load_storage_config
 from homeguard.storage.crypto import EmbeddingCipher, KeyMissing
@@ -59,7 +61,7 @@ def summary(stats: dict[str, Stats], elapsed: float, cpu_percent: float, readers
     def pct(xs, q):
         return round(float(np.percentile(xs, q)), 1) if xs else None
 
-    out = {"seconds": round(elapsed, 1), "process_cpu_percent": round(cpu_percent, 1), "cameras": {}}
+    out = {"seconds": round(elapsed, 1), "process_cpu_percent": round(cpu_percent, 1), "profile": None, "cameras": {}}
     for cam_id, s in stats.items():
         out["cameras"][cam_id] = {
             "processed_fps": round(s.frames / elapsed, 2) if elapsed else 0,
@@ -110,6 +112,9 @@ def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("--cameras", nargs="+", help="override pipeline.yaml cameras")
     parser.add_argument("--face-cameras", nargs="*", help="override pipeline.yaml face_cameras")
+    parser.add_argument("--recognition", action="store_true", help="enable the opt-in face/body recognition")
+    parser.add_argument("--profile", help="hardware profile name (default: pipeline.yaml, usually auto)")
+    parser.add_argument("--frame-skip", type=int, help="override the profile's frame skip")
     parser.add_argument("--seconds", type=float, default=0, help="stop after this long (0 = until Ctrl-C)")
     parser.add_argument("--stats-json", type=Path, help="write the run summary here")
     parser.add_argument("--no-snapshots", action="store_true")
@@ -122,7 +127,8 @@ def main(argv: list[str] | None = None) -> int:
     setup_logging(log_file=data_dir() / "logs" / "homeguard_main.log")
 
     cfg = load_pipeline_config(cameras=args.cameras, face_cameras=args.face_cameras,
-                               snapshots=False if args.no_snapshots else None)
+                               snapshots=False if args.no_snapshots else None,
+                               recognition=True if args.recognition else None)
     all_cams = load_cameras()
     missing = [c for c in cfg.cameras if c not in all_cams]
     if missing:
@@ -132,14 +138,27 @@ def main(argv: list[str] | None = None) -> int:
     for sig in (signal.SIGINT, signal.SIGTERM):
         signal.signal(sig, lambda *_: stop.set())
 
-    log.info("loading models")
-    pipeline = Pipeline(cfg, engine=RuleEngine.from_config(args.rules, args.zones))
+    hw = probe()
+    choice = choose(hw, load_profiles(), args.profile or cfg.profile)
+    log.info("hardware: %s, %d cores, %.0f GB RAM, GPUs %s", hw.cpu_name, hw.cpu_cores, hw.ram_gb,
+             [f"{g.name} {g.vram_gb} GB" for g in hw.gpus] or "none")
+    for reason in choice.reasons:
+        log.info("profile check: %s", reason)
+    profile = choice.profile
+    if len(cfg.cameras) > profile.max_cameras:
+        log.warning("%d cameras but profile %s is sized for %d: expect a low frame rate per camera",
+                    len(cfg.cameras), profile.name, profile.max_cameras)
+    skip = args.frame_skip or profile.frame_skip
+    log.info("loading models (profile %s, frame skip %d, recognition %s)", profile.name, skip,
+             "on" if cfg.recognition else "off")
+    pipeline = Pipeline(cfg, engine=RuleEngine.from_config(args.rules, args.zones), detector_overrides=profile.detector,
+                        zones_path=args.zones)
     hub, transport = (None, None) if args.no_storage else build_hub(pipeline, args.bot_dry_run)
     stats = {c: Stats() for c in cfg.cameras}
     with ExitStack() as stack:
         readers = {c: stack.enter_context(CameraReader(all_cams[c])) for c in cfg.cameras}
         for c in cfg.cameras:
-            pipeline.camera(c, fps=all_cams[c].expected_fps)
+            pipeline.camera(c, fps=all_cams[c].expected_fps / skip)  # the tracker sees 1 in `skip` frames
             if not readers[c].wait_first_frame(all_cams[c].open_timeout_s + 5):
                 log.warning("%s: no frame yet; continuing (the offline rule will report it)", c)
         # Warm-up on a real frame so the first timed frame is not slowed by CUDA start-up.
@@ -157,7 +176,8 @@ def main(argv: list[str] | None = None) -> int:
         while not stop.is_set() and (not args.seconds or time.monotonic() - start < args.seconds):
             did_work = False
             for c in cfg.cameras:
-                item = readers[c].read_latest(newer_than=last_id[c])
+                # Wait until `skip` new frames have arrived, then take the newest (frame skip from the profile).
+                item = readers[c].read_latest(newer_than=last_id[c] + skip - 1 if last_id[c] >= 0 else -1)
                 now = datetime.now()
                 if item is None:
                     records = pipeline.health_only(c, now, readers[c].frame_age())
@@ -169,6 +189,7 @@ def main(argv: list[str] | None = None) -> int:
                 if hub is not None:
                     hub.on_frame(c, frame, grab_ts, now)
                     hub.on_records(c, records, now, grab_ts)
+                    hub.on_crossings(pipeline.last_crossings)
                 s = stats[c]
                 s.frames += 1
                 s.total_ms.append(timing.total)
@@ -185,6 +206,7 @@ def main(argv: list[str] | None = None) -> int:
         elapsed = time.monotonic() - start
         cpu = process.cpu_percent(None)
         result = summary(stats, elapsed, cpu, readers)
+        result["profile"] = profile.name
     if hub is not None:
         hub.clips.flush()  # finish clips of the last events before exiting
     if transport is not None and hasattr(transport, "stop"):

@@ -23,7 +23,7 @@ from pathlib import Path
 import numpy as np
 
 from homeguard.config import CONFIG_DIR, ConfigError, load_yaml
-from homeguard.events.geometry import Point, anchor, crossing, point_in_polygon, side
+from homeguard.events.geometry import LineSideTracker, Point, anchor, point_in_polygon
 from homeguard.events.tamper import TamperConfig, TamperMonitor
 from homeguard.events.trigger import Edge, Trigger
 
@@ -210,7 +210,7 @@ class RuleEngine:
         self.last_known_seen: dict[str, dict[str, float]] = {}
         self.last_unknown_near: dict[tuple[str, int], float] = {}  # (camera, parked object id) -> time
         self.tamper: dict[str, TamperMonitor] = {}
-        self.line_anchor: dict[tuple[str, str, int], Point] = {}  # (camera, rule, track) -> last clear-side anchor
+        self.line_trackers: dict[tuple[str, str], LineSideTracker] = {}  # (camera, rule) -> crossing detector
         self.recent_fires: dict[tuple[str, str], list[tuple[float, Point]]] = {}  # (rule, camera) -> (time, anchor)
 
     @classmethod
@@ -283,20 +283,12 @@ class RuleEngine:
                 line = geo.lines.get(rule.line)
                 if line is None:
                     continue
-                length = float(np.hypot(line.b[0] - line.a[0], line.b[1] - line.a[1]))
+                tracker = self.line_trackers.setdefault(
+                    (camera, rule.id), LineSideTracker(line.a, line.b, rule.line_margin))  # per rule: two rules may share a line
                 for t in tracks:
                     p = anchors[t.track_id]
-                    if abs(side(line.a, line.b, p)) / length <= rule.line_margin:
-                        continue  # inside the band around the line: wait until it is clearly on one side
-                    key = (camera, rule.id, t.track_id)  # per rule: two rules may share a line
-                    previous = self.line_anchor.get(key)
-                    self.line_anchor[key] = p
-                    if previous is None or not active or not self._relevant(rule, t):
-                        continue
-                    # Hysteresis: compare two positions that are both clearly off the line, so a box
-                    # jittering on the line does not cross it back and forth.
-                    direction = crossing(line.a, line.b, previous, p)
-                    if direction == 0:
+                    direction = tracker.update(t.track_id, p)
+                    if direction == 0 or not active or not self._relevant(rule, t):
                         continue
                     went_in = (direction > 0) == (line.in_side == "left")  # +1 = moved to the left side
                     if rule.direction == "any" or (rule.direction == "in") == went_in:
@@ -323,8 +315,9 @@ class RuleEngine:
         for key, mem in list(self.tracks.items()):
             if key[0] == camera and ts - mem.last_seen > FORGET_S and mem.parked_at is None:
                 del self.tracks[key]
-                for line_key in [k for k in self.line_anchor if k[0] == camera and k[2] == key[1]]:
-                    del self.line_anchor[line_key]
+                for (cam, _), tracker in self.line_trackers.items():
+                    if cam == camera:
+                        tracker.forget(key[1])
         return events
 
     def _expire_missing(self, rule: Rule, camera: str, present: set[int], ts: float) -> None:

@@ -1,0 +1,25 @@
+# CPU-only tests on every push and pull request. Tests that need a GPU, model weights or a
+# dataset skip themselves; nothing here downloads datasets or models.
+name: tests
+
+on:
+  push:
+  pull_request:
+
+jobs:
+  pytest:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      HG_DATA_DIR: ${{ runner.temp }}/hg-data   # never the repo
+      YOLO_AUTOINSTALL: "false"
+      CUDA_VISIBLE_DEVICES: ""
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v6
+        with:
+          enable-cache: true
+      - name: Install (locked, no optional GPU/OpenVINO extras)
+        run: uv sync --frozen
+      - name: Tests
+        run: uv run pytest -q

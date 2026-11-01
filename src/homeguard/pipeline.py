@@ -19,6 +19,7 @@ import numpy as np
 import supervision as sv
 
 from homeguard.config import CONFIG_DIR, ConfigError, load_yaml
+from homeguard.events.counting import Crossing, LineCounter, load_count_lines
 from homeguard.events.rules import Event, RuleEngine, TrackObs
 from homeguard.events.sink import EventRecord, EventSink, default_event_dir
 from homeguard.events.trigger import Edge
@@ -32,6 +33,8 @@ log = logging.getLogger(__name__)
 @dataclass(frozen=True)
 class PipelineConfig:
     cameras: tuple[str, ...] = ("replay",)
+    profile: str = "auto"
+    recognition: bool = False      # opt-in: faces + body ReID
     face_cameras: tuple[str, ...] = ()
     reid_every_n: int = 5
     min_reid_height_px: int = 64
@@ -39,6 +42,7 @@ class PipelineConfig:
     forget_track_s: float = 30.0
     event_dir: Path = field(default_factory=default_event_dir)
     snapshots: bool = True
+    daily_summary_at: str | None = "21:00"
 
 
 def load_pipeline_config(path: Path | None = None, **overrides: object) -> PipelineConfig:
@@ -98,15 +102,24 @@ def identity_label(ident: Identity) -> str:
 
 class Pipeline:
     def __init__(self, cfg: PipelineConfig, detector: Detector | None = None, engine: RuleEngine | None = None,
-                 with_face: bool = True, with_reid: bool = True) -> None:
+                 with_face: bool | None = None, with_reid: bool | None = None,
+                 detector_overrides: dict | None = None, zones_path: Path | None = None) -> None:
+        """with_face / with_reid default to cfg.recognition (opt-in). detector_overrides come from
+        the hardware profile (model, imgsz, backend, ...)."""
         self.cfg = cfg
+        with_face = cfg.recognition if with_face is None else with_face
+        with_reid = cfg.recognition if with_reid is None else with_reid
         track_cfg = load_tracker_config()
         self.track_cfg = track_cfg
         # The tracker's second stage needs low-score boxes, so the detector runs at its low threshold.
-        self.detector = detector or Detector(load_detector_config(conf=track_cfg.low_conf_det_threshold))
+        self.detector = detector or Detector(load_detector_config(conf=track_cfg.low_conf_det_threshold,
+                                                                  **(detector_overrides or {})))
         self.engine = engine or RuleEngine.from_config()
         self.identity = IdentityResolver(load_identity_config())
         self.sink = EventSink(cfg.event_dir, cfg.snapshots)
+        # Counting lines come from the same zones file as the rules' geometry.
+        self.counter = LineCounter(load_count_lines(zones_path))
+        self.last_crossings: list[Crossing] = []
         self.cameras: dict[str, CameraState] = {}
         # (camera, track) -> last good face embeddings: if the person is unknown, these become the
         # "pending" samples the owner may later approve as a guest (Phase 7). Kept in memory only.
@@ -122,6 +135,9 @@ class Pipeline:
             self.gallery = FaceGallery.load(face_cfg.enrol.gallery_path)
             self.face_threshold = face_cfg.match_threshold
             log.info("face recognition on %s; %d people enrolled", cfg.face_cameras, len(self.gallery))
+        # Without recognition nobody is "known": every person is simply a person (no names, no guest
+        # buttons), and the identity step is skipped.
+        self.recognition = bool(with_face or with_reid)
         self.reid = None
         if with_reid:
             from homeguard.vision.reid import ReidEncoder, load_reid_config
@@ -187,7 +203,7 @@ class Pipeline:
         for i in range(len(tracked)):
             tid = int(tracked.tracker_id[i])
             known, known_by, face_age, label = False, None, None, None
-            if is_person[i]:
+            if is_person[i] and self.recognition:
                 ident = self.identity.resolve(camera_id, tid, now)
                 known, known_by = ident.is_known_person, ident.source if ident.is_known_person else None
                 face_age = (now - ident.face_time).total_seconds() if ident.face_time else None
@@ -196,6 +212,8 @@ class Pipeline:
             observations.append(TrackObs(tid, str(names[i]), tuple(tracked.xyxy[i]), known,
                                          None, known_by, face_age))
         h, w = frame.shape[:2]
+        self.last_crossings = self.counter.update(camera_id, now, w, h,
+                                                  [(o.track_id, o.class_name, o.box) for o in observations])
         events: list[Event] = self.engine.on_tracks(camera_id, now, w, h, observations)
         check_tamper = mono - cam.last_tamper >= self.cfg.tamper_every_s
         if check_tamper:

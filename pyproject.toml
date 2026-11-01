@@ -29,7 +29,7 @@ dependencies = [
 ]
 
 [project.scripts]
-homeguard = "homeguard:main"
+homeguard = "homeguard.cli:main"
 
 [project.optional-dependencies]
 tensorrt = [

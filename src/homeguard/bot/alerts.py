@@ -80,6 +80,16 @@ class AlertBot:
         self.db.update_event(record.id, telegram_message_id=message_id)
         return message_id
 
+    def daily_summary(self, day: str, totals: list, events_by_severity: dict[str, int]) -> int:
+        """Once a day: people/vehicles IN/OUT per line, and how many alerts there were."""
+        lines = [f"HomeGuard summary for {day}"]
+        for row in totals:
+            lines.append(f"{row.camera_id} / {row.line} / {row.class_name}: {row.direction.upper()} {row.count}")
+        if len(lines) == 1:
+            lines.append("No counting-line crossings.")
+        lines.append("Alerts: " + (", ".join(f"{n} {sev}" for sev, n in sorted(events_by_severity.items())) or "none"))
+        return self.transport.send(self.chat_id, "\n".join(lines))
+
     def send_clip(self, event_id: str, clip: Path) -> None:
         """Clips finish a few seconds after the alert (they include time AFTER the event)."""
         if Path(clip).is_file():

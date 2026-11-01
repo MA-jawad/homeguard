@@ -10,8 +10,12 @@ _Last update: 2026-11-01 (Phase 7 done)_
   - [x] .claude/settings.json denies Claude reading .env.
   - [x] Hardware probe (`runtime/hardware.py`), profiles (`configs/profiles.yaml`, chosen top-down with logged reasons), backends by export (TensorRT / ONNX / OpenVINO, cached per machine). This PC: nvidia_tensorrt; with HG_FORCE_CPU=1: cpu_openvino. TensorRT 11 needs NVIDIA ModelOpt in Ultralytics' export, so pinned TensorRT 10.16 instead.
   - [ ] Profile benchmarks (running), CPU-only end-to-end run.
-  - [ ] Line counting, action recognition, theft/vandalism rules.
-  - [ ] CLI, README, CI. Licences + secret scan.
+  - [x] Line counting: `events/counting.py` (shared hysteresis via geometry.LineSideTracker), daily totals in DB table line_counts, daily Telegram summary at 21:00. 5 tests. MOT17 accuracy: pending (GPU busy with the profile benchmark).
+  - [x] Recognition is now opt-in (`pipeline.yaml recognition: false`); profiles applied in `homeguard run` (detector settings, frame skip, max cameras warning).
+  - [ ] Action recognition, theft/vandalism rules.
+  - [x] `homeguard` CLI: doctor (hardware, profile + reasons, backends, ffmpeg, disk, .env keys set/missing without values, cameras), init (wizard; camera passwords moved to .env), run. README quick start + hardware table. GitHub Actions CPU tests (not yet seen running on GitHub). 16 new tests.
+  - [x] Secret scan of the git history: clean (only fake test credentials).
+  - [ ] Licences doc.
 
 ## Done
 - **Phase 0:** uv + Python 3.12, torch on the RTX 2000 Ada (lab PC).

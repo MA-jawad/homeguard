@@ -7,12 +7,12 @@ cameras:
     zones:
       bike_area: [[0.62, 0.52], [0.92, 0.52], [0.92, 0.78], [0.62, 0.78]]   # parked bikes; a staff member waits there
     lines:
-      street: {a: [0.0, 0.55], b: [1.0, 0.55], in_side: left}             # "in" = walking up the image
+      street: {a: [0.0, 0.55], b: [1.0, 0.55], in_side: left, count: [person]}           # "in" = walking up the image
   mot09:                       # MOT17-09: shop fronts at eye level, 525 frames (17.5 s)
     zones:
       shopfront: [[0.0, 0.62], [0.58, 0.62], [0.58, 1.0], [0.0, 1.0]]       # floor in front of the phone shop
     lines:
-      walkway: {a: [0.5, 0.55], b: [0.5, 1.0], in_side: left}             # "in" = walking to the right
+      walkway: {a: [0.5, 0.55], b: [0.5, 1.0], in_side: left, count: [person]}           # "in" = walking to the right
   # HELD-OUT check: drawn on 2026-11-01 BEFORE the line hysteresis / dedupe fixes were written,
   # after looking only at the first frame. Not used to choose any setting.
   mot02:                       # MOT17-02: town square, eye level, 600 frames (20 s)
@@ -20,4 +20,4 @@ cameras:
       plaza: [[0.10, 0.60], [0.90, 0.60], [0.90, 0.95], [0.10, 0.95]]        # foreground paving
       bench: [[0.45, 0.45], [0.62, 0.45], [0.62, 0.58], [0.45, 0.58]]        # people sit/stand by the tree
     lines:
-      middle: {a: [0.5, 0.50], b: [0.5, 0.95], in_side: left}             # "in" = walking to the right
+      middle: {a: [0.5, 0.50], b: [0.5, 0.95], in_side: left, count: [person]}           # "in" = walking to the right

@@ -39,6 +39,21 @@ class EventHub:
         self.bot = bot
         self.last_housekeeping: datetime | None = None
         self.last_visit_write: dict[tuple[str, int], datetime] = {}
+        self.summary_sent_for: str | None = None
+
+    def on_crossings(self, crossings) -> None:
+        self.db.add_crossings(crossings)
+
+    def maybe_send_summary(self, now: datetime) -> bool:
+        """Send today's summary once, at the configured time (pipeline.yaml daily_summary_at)."""
+        at = getattr(self.pipeline.cfg, "daily_summary_at", None)
+        today = now.strftime("%Y-%m-%d")
+        if self.bot is None or not at or self.summary_sent_for == today or now.strftime("%H:%M") < at:
+            return False
+        start = datetime(now.year, now.month, now.day)
+        self.bot.daily_summary(today, self.db.line_totals(today), self.db.event_counts(start, start + timedelta(days=1)))
+        self.summary_sent_for = today
+        return True
 
     def on_frame(self, camera: str, frame: np.ndarray, t: float, now: datetime | None = None) -> None:
         self.clips.push(camera, frame, t)
@@ -117,6 +132,7 @@ class EventHub:
         return len(people)
 
     def housekeeping(self, now: datetime, every: timedelta = timedelta(hours=1)) -> None:
+        self.maybe_send_summary(now)
         if self.last_housekeeping is not None and now - self.last_housekeeping < every:
             return
         self.last_housekeeping = now

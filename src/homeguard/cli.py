@@ -1,0 +1,223 @@
+"""The `homeguard` command: doctor (check this machine), init (write the configs), run (start).
+
+    uv run homeguard doctor              # hardware, chosen profile and why, backends, ffmpeg, cameras
+    uv run homeguard doctor --no-cameras
+    uv run homeguard init                # questions -> configs/cameras.yaml, configs/pipeline.yaml, .env
+    uv run homeguard run [main options]  # same as python -m homeguard.main
+"""
+
+from __future__ import annotations
+
+import argparse
+import os
+import re
+import shutil
+import sys
+import time
+from datetime import datetime
+from pathlib import Path
+from urllib.parse import urlsplit, urlunsplit
+
+import yaml
+
+from homeguard.config import CONFIG_DIR, REPO_ROOT, data_dir
+
+OK, WARN, FAIL = "ok  ", "WARN", "FAIL"
+
+
+def line(status: str, what: str, detail: str = "") -> None:
+    print(f"[{status}] {what}" + (f": {detail}" if detail else ""))
+
+
+# ---- doctor ----------------------------------------------------------------------------------
+
+def env_keys(path: Path) -> set[str]:
+    """Names of the keys that have a value in .env. Values are never printed or returned."""
+    if not path.is_file():
+        return set()
+    keys = set()
+    for raw in path.read_text(encoding="utf-8").splitlines():
+        name, sep, value = raw.partition("=")
+        if sep and not raw.lstrip().startswith("#") and value.strip():
+            keys.add(name.strip())
+    return keys
+
+
+def doctor(check_cameras: bool, camera_seconds: float) -> int:
+    from homeguard.runtime.hardware import probe
+    from homeguard.runtime.profiles import choose, load_profiles
+
+    problems = 0
+    print(f"HomeGuard doctor - {datetime.now():%Y-%m-%d %H:%M}\n")
+    line(OK if sys.version_info >= (3, 12) else FAIL, "Python", sys.version.split()[0])
+    hw = probe()
+    line(OK, "Machine", f"{hw.os}, {hw.cpu_name}, {hw.cpu_cores} cores / {hw.cpu_threads} threads, {hw.ram_gb} GB RAM")
+    if hw.gpus:
+        for g in hw.gpus:
+            line(OK, "GPU", f"{g.name} ({g.vendor}{f', {g.vram_gb} GB' if g.vram_gb else ''})")
+    else:
+        line(WARN, "GPU", "none found (or hidden): the CPU profile will be used, with fewer cameras")
+    line(OK if hw.tensorrt else WARN, "TensorRT", "installed" if hw.tensorrt else "not installed (optional: uv sync --extra tensorrt)")
+    line(OK if hw.openvino else WARN, "OpenVINO", "installed" if hw.openvino else "not installed (optional: uv sync --extra openvino)")
+    line(OK, "ONNX Runtime providers", ", ".join(hw.onnxruntime_providers) or "none")
+
+    choice = choose(hw, load_profiles())
+    p = choice.profile
+    det = p.detector
+    line(OK, "Profile", f"{p.name} - {p.description}")
+    print(f"       detector {det.get('model')} @ {det.get('imgsz')} via {det.get('backend')} "
+          f"({'INT8' if det.get('int8') else 'FP16' if det.get('half') else 'FP32'}), frame skip {p.frame_skip}, "
+          f"up to {p.max_cameras} cameras")
+    for reason in choice.reasons:
+        print(f"       - {reason}")
+
+    try:
+        import imageio_ffmpeg
+        line(OK, "ffmpeg", imageio_ffmpeg.get_ffmpeg_exe())
+    except Exception as e:  # noqa: BLE001 - report anything that stops ffmpeg from loading
+        line(FAIL, "ffmpeg", str(e))
+        problems += 1
+
+    folder = data_dir()
+    folder.mkdir(parents=True, exist_ok=True)
+    free_gb = shutil.disk_usage(folder).free / 1024**3
+    line(OK if free_gb > 20 else WARN, "Data folder", f"{folder} ({free_gb:.0f} GB free; clips need ~20 GB)")
+    weights = folder / "weights" / det.get("model", "")
+    line(OK if weights.exists() else WARN, "Model", f"{weights.name} " + ("present" if weights.exists() else
+                                                                            "will be downloaded on first run"))
+
+    keys = env_keys(REPO_ROOT / ".env")
+    for key, why in (("TELEGRAM_BOT_TOKEN", "alerts"), ("TELEGRAM_CHAT_ID", "alerts"),
+                     ("HG_EMBEDDING_KEY", "only needed for the optional recognition")):
+        line(OK if key in keys else WARN, f".env {key}", "set" if key in keys else f"missing ({why})")
+
+    if check_cameras:
+        problems += check_all_cameras(camera_seconds)
+    print(f"\n{'All good.' if problems == 0 else f'{problems} problem(s) found.'}")
+    return 1 if problems else 0
+
+
+def check_all_cameras(seconds: float) -> int:
+    from homeguard.config import load_cameras
+    from homeguard.ingest.reader import CameraReader
+
+    problems = 0
+    try:
+        cameras = load_cameras()
+    except Exception as e:  # noqa: BLE001
+        line(FAIL, "cameras.yaml", str(e))
+        return 1
+    for cam in cameras.values():
+        with CameraReader(cam) as reader:
+            if not reader.wait_first_frame(cam.open_timeout_s):
+                line(FAIL, f"Camera {cam.id}", f"no frame from {cam.safe_url}")
+                problems += 1
+                continue
+            time.sleep(seconds)
+            st = reader.stats()
+            line(OK, f"Camera {cam.id}", f"{st.width}x{st.height} at {st.fps:.1f} fps ({cam.safe_url})")
+    return problems
+
+
+# ---- init --------------------------------------------------------------------------------------
+
+def split_credentials(url: str, cam_id: str) -> tuple[str, dict[str, str]]:
+    """rtsp://user:pass@host/... -> rtsp://${CAM_<ID>_USER}:${CAM_<ID>_PASSWORD}@host/... plus the
+    values for .env, so passwords never land in configs/ (which is committed)."""
+    parts = urlsplit(url)
+    if parts.username is None:
+        return url, {}
+    prefix = "CAM_" + re.sub(r"[^A-Z0-9]", "_", cam_id.upper())
+    host = parts.hostname + (f":{parts.port}" if parts.port else "")
+    netloc = f"${{{prefix}_USER}}:${{{prefix}_PASSWORD}}@{host}"
+    secrets = {f"{prefix}_USER": parts.username, f"{prefix}_PASSWORD": parts.password or ""}
+    return urlunsplit((parts.scheme, netloc, parts.path, parts.query, parts.fragment)), secrets
+
+
+def ask(prompt: str, default: str = "") -> str:
+    answer = input(f"{prompt}{f' [{default}]' if default else ''}: ").strip()
+    return answer or default
+
+
+def init(config_dir: Path, env_path: Path) -> int:
+    print("HomeGuard setup. Press Enter to accept [defaults]. Existing files are backed up first.\n")
+    cameras, secrets = [], {}
+    while True:
+        cam_id = ask(f"Camera {len(cameras) + 1} id (short name, e.g. gate; empty to finish)")
+        if not cam_id:
+            break
+        url = ask("  RTSP URL (e.g. rtsp://user:pass@192.168.1.50:554/stream1)")
+        url, found = split_credentials(url, cam_id)
+        secrets.update(found)
+        cameras.append({"id": cam_id, "name": ask("  Display name", cam_id), "url": url,
+                        "expected_fps": int(ask("  Frames per second the camera sends", "15"))})
+    if not cameras:
+        print("No cameras entered; nothing written.")
+        return 1
+    door = ask("Which camera sees faces at the door? (id, or empty for none)")
+    recognition = ask("Turn on known-person recognition (faces/body)? Only with everyone's consent. (yes/no)",
+                      "no").lower().startswith("y")
+    token = ask("Telegram bot token (from @BotFather; empty to skip)")
+    chat = ask("Telegram chat id (empty to skip)") if token else ""
+
+    config_dir.mkdir(parents=True, exist_ok=True)
+    stamp = datetime.now().strftime("%Y%m%d_%H%M%S")
+    for name in ("cameras.yaml", "pipeline.yaml"):
+        path = config_dir / name
+        if path.exists():
+            shutil.copy2(path, path.with_suffix(f".yaml.bak_{stamp}"))
+    cam_doc = {"defaults": {"expected_fps": 15, "stale_after_s": 2.0, "open_timeout_s": 5.0, "read_timeout_s": 5.0,
+                            "reconnect": {"initial_delay_s": 0.5, "max_delay_s": 30.0, "multiplier": 2.0,
+                                          "jitter": 0.2}},
+               "cameras": cameras}
+    (config_dir / "cameras.yaml").write_text(
+        "# Written by `homeguard init`. Passwords are in .env, not here.\n" + yaml.safe_dump(cam_doc, sort_keys=False))
+    pipe_doc = {"cameras": [c["id"] for c in cameras], "profile": "auto", "recognition": recognition,
+                "face_cameras": [door] if door and recognition else [], "reid_every_n": 5, "min_reid_height_px": 64,
+                "tamper_every_s": 1.0, "forget_track_s": 30, "event_dir": None, "snapshots": True,
+                "daily_summary_at": "21:00"}
+    (config_dir / "pipeline.yaml").write_text("# Written by `homeguard init`.\n" + yaml.safe_dump(pipe_doc, sort_keys=False))
+
+    if token:
+        secrets.update(TELEGRAM_BOT_TOKEN=token, TELEGRAM_CHAT_ID=chat)
+    if recognition:
+        from cryptography.fernet import Fernet
+        secrets.setdefault("HG_EMBEDDING_KEY", Fernet.generate_key().decode())
+    if secrets:
+        write_env(env_path, secrets)
+    print(f"\nWrote {config_dir / 'cameras.yaml'} and {config_dir / 'pipeline.yaml'}"
+          + (f"; {len(secrets)} secret(s) to {env_path}" if secrets else "")
+          + ".\nNext: draw zones/lines (dashboard or configs/zones.yaml), then `homeguard doctor` and `homeguard run`.")
+    return 0
+
+
+def write_env(path: Path, values: dict[str, str]) -> None:
+    """Add or replace keys in .env, keep everything else, and make the file owner-only."""
+    lines = path.read_text(encoding="utf-8").splitlines() if path.exists() else []
+    kept = [ln for ln in lines if ln.partition("=")[0].strip() not in values]
+    path.write_text("\n".join(kept + [f"{k}={v}" for k, v in values.items()]) + "\n", encoding="utf-8")
+    os.chmod(path, 0o600)
+
+
+# ---- entry point ---------------------------------------------------------------------------------
+
+def main(argv: list[str] | None = None) -> int:
+    parser = argparse.ArgumentParser(prog="homeguard", description=__doc__,
+                                     formatter_class=argparse.RawDescriptionHelpFormatter)
+    sub = parser.add_subparsers(dest="command", required=True)
+    d = sub.add_parser("doctor", help="check this machine and the cameras")
+    d.add_argument("--no-cameras", action="store_true")
+    d.add_argument("--camera-seconds", type=float, default=3.0)
+    sub.add_parser("init", help="write the configs with a few questions")
+    sub.add_parser("run", help="start HomeGuard (options as in python -m homeguard.main --help)", add_help=False)
+    args, rest = parser.parse_known_args(argv)
+    if args.command == "doctor":
+        return doctor(not args.no_cameras, args.camera_seconds)
+    if args.command == "init":
+        return init(CONFIG_DIR, REPO_ROOT / ".env")
+    from homeguard.main import main as run_main
+    return run_main(rest)
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
