@@ -27,6 +27,10 @@ Libraries: from the installed packages' metadata (`importlib.metadata`, versions
 | pyyaml, gdown | MIT | — |
 | yacs, tb-nightly | Apache-2.0 | (torchreid dependencies) |
 | MediaMTX (v1.21.2, tool, not a Python dependency) | MIT | Used only for fake test cameras. |
+| fastapi (0.150.0), pydantic (2.14.2) | MIT | Dashboard (added 2026-11-03). |
+| starlette (1.10.0), uvicorn (0.54.0) | BSD-3-Clause | Dashboard server. |
+| nncf (3.4.0) | Apache-2.0 | OpenVINO INT8 quantisation (optional `openvino` extra). |
+| huggingface_hub CLI (1.0.1, run with `uvx`, not a project dependency) | Apache-2.0 | Only to download the ExDark copy. |
 
 ## Models
 
@@ -46,6 +50,8 @@ Libraries: from the installed packages' metadata (`importlib.metadata`, versions
 | LFW | No formal licence; press photos of public figures, research use | face verification | No images; only an ROC plot (our own numbers). |
 | Market-1501 | Research use (authors' terms; no formal open licence) **verify** | body ReID evaluation | **Yes, thumbnails:** `docs/images/phase5_market_ranked.png`, `phase5_identity_demo.png`. Remove or replace before a public release unless the terms allow it. |
 | Surveillance Camera Fight (Akti et al., IPTA 2019) | Repo: MIT. The clips are from YouTube, so the uploaders' copyright applies | fight model training and evaluation | No. |
+| ExDark (Loh & Chan, CVIU 2019) | **Annotations: non-commercial academic research only** (ExDark Dataset Research Use Terms v1.0, 2026-10-01). The images keep their third-party rights. Company-sponsored projects need the author's written confirmation. | night detection fine-tune and evaluation (2026-11-03) | No. **Weights fine-tuned on it are non-commercial.** The official Google Drive files were quota-blocked; we used the Hugging Face copy `fuhao7i/ExDark` (original images and file names; its "apache-2.0" tag is not the dataset's licence) with the official split from the GitHub repo. |
+| Surveillance Camera Fight, MOT17 (hard negatives) | see above | fight GRU training | No. |
 | DukeMTMC-reID | Withdrawn by its authors over privacy | **Not used** | — |
 | RWF-2000, UCF-Crime, Hockey/Movies Fight, NTU RGB+D | See `docs/data_requests.md` | not used yet | — |
 
