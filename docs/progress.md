@@ -4,6 +4,9 @@ Short status for reading on a phone. Detailed numbers: `docs/metrics.md`; choice
 
 _Last update: 2026-11-01 (Phase 7 done)_
 
+## Batch 2026-11-03
+  - [x] 1 Security: httpx/httpcore/telegram loggers at WARNING; RedactSecrets filter on every handler (bot tokens incl. inside /bot<token>/ URLs, RTSP passwords, key=value secrets, tracebacks); test proves a token never reaches the log file (it caught a regex bug: \b fails inside "/bot123..."); scripts/scrub_logs.py scanned 65 files in ~/hg-data/logs + events: 0 contained secrets (the real bot never ran on this PC).
+
 ## Batch 2026-11-01 (new direction: general open-source product)
   - [x] Item 0: nothing left from the previous batch (it was Phase 6 + 7, both done); no "A fixes / Phase 8 / Phase 9" batch was ever received. Known gaps moved to docs/ROADMAP.md.
   - [x] CLAUDE.md rewritten for the new direction (unknown hardware, profiles, priorities, opt-in recognition); docs/ROADMAP.md with the new phases 8-12.
