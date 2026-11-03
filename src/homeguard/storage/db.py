@@ -19,7 +19,9 @@ from datetime import datetime, timedelta
 from pathlib import Path
 
 import numpy as np
-from sqlalchemy import (DateTime, Float, ForeignKey, Integer, LargeBinary, String, create_engine, delete, select)
+from sqlalchemy import (DateTime, Float, ForeignKey, Integer, LargeBinary, String, create_engine, delete, event,
+                        select)
+from sqlalchemy.pool import StaticPool
 from sqlalchemy.orm import DeclarativeBase, Mapped, Session, mapped_column, relationship, sessionmaker
 
 from homeguard.storage.crypto import EmbeddingCipher
@@ -130,10 +132,19 @@ class OutboxMessage(Base):
 
 class Database:
     def __init__(self, path: Path | str, cipher: EmbeddingCipher | None = None) -> None:
-        url = "sqlite://" if str(path) == ":memory:" else f"sqlite:///{Path(path).expanduser()}"
-        if str(path) != ":memory:":
+        memory = str(path) == ":memory:"
+        if not memory:
             Path(path).expanduser().parent.mkdir(parents=True, exist_ok=True)
-        self.engine = create_engine(url)
+        # Several threads use the database (camera loop's writer, Telegram outbox, dashboard, bot).
+        # In memory (tests): one shared connection, or each thread would see its own empty database.
+        # On disk: wait up to 30 s for a lock instead of failing with "database is locked".
+        self.engine = (create_engine("sqlite://", poolclass=StaticPool, connect_args={"check_same_thread": False})
+                       if memory else create_engine(f"sqlite:///{Path(path).expanduser()}",
+                                                    connect_args={"timeout": 30, "check_same_thread": False}))
+        if not memory:
+            @event.listens_for(self.engine, "connect")
+            def _wal(dbapi_conn, _):  # write-ahead log: readers don't block the writer
+                dbapi_conn.execute("PRAGMA journal_mode=WAL")
         Base.metadata.create_all(self.engine)
         self.session: sessionmaker[Session] = sessionmaker(self.engine, expire_on_commit=False)
         self.cipher = cipher  # None: embeddings cannot be stored or read (and we fail loudly)
@@ -291,6 +302,26 @@ class Database:
         with self.session() as s:
             return list(s.scalars(select(LineCount).where(LineCount.day == day)
                                   .order_by(LineCount.camera_id, LineCount.line, LineCount.class_name)).all())
+
+    def list_events(self, status: str | None = None, limit: int = 100) -> list[EventRow]:
+        """Newest first, optionally only one status (e.g. "review")."""
+        with self.session() as s:
+            q = select(EventRow).order_by(EventRow.time.desc()).limit(limit)
+            if status:
+                q = q.where(EventRow.status == status)
+            return list(s.scalars(q).all())
+
+    def list_people(self) -> list[dict]:
+        """Names, kind and guest passes for the dashboard. Never any embedding."""
+        with self.session() as s:
+            out = []
+            for p in s.scalars(select(Person).order_by(Person.kind, Person.name)).all():
+                passes = sorted(p.guest_passes, key=lambda g: g.expires_at)
+                out.append({"name": p.name, "kind": p.kind, "since": p.created_at.isoformat(timespec="minutes"),
+                            "relationship": passes[-1].relationship_ if passes else "",
+                            "expires": passes[-1].expires_at.isoformat(timespec="minutes") if passes else None,
+                            "samples": len(p.embeddings)})
+            return out
 
     def visits_on(self, day_start: datetime, day_end: datetime) -> list[Visit]:
         with self.session() as s:

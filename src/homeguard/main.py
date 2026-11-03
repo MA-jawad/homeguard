@@ -77,6 +77,33 @@ def summary(stats: dict[str, Stats], elapsed: float, cpu_percent: float, readers
     return out
 
 
+def start_dashboard(args, pipeline: Pipeline, readers: dict, hub):
+    """The local dashboard in a background thread (127.0.0.1 only: never reachable from the network)."""
+    import uvicorn
+
+    from homeguard.api.app import DashboardState, create_app
+    from homeguard.config import CONFIG_DIR
+    from homeguard.events.counting import LineCounter, load_count_lines
+    from homeguard.events.rules import load_rules
+
+    zones_path = args.zones or CONFIG_DIR / "zones.yaml"
+
+    def reload_zones() -> None:  # new zones/lines from the drawing page take effect at once
+        pipeline.engine.geometry = load_rules(args.rules, zones_path)[1]
+        pipeline.counter = LineCounter(load_count_lines(zones_path))
+        log.info("zones reloaded from %s", zones_path)
+
+    state = DashboardState(readers=readers, db=hub.db if hub else None, writer=hub.writer if hub else None,
+                           outbox=getattr(hub.bot, "outbox", None) if hub and hub.bot else None,
+                           media_dir=hub.storage.media_dir if hub else None, zones_path=zones_path,
+                           on_zones_changed=reload_zones)
+    server = uvicorn.Server(uvicorn.Config(create_app(state), host="127.0.0.1", port=args.dashboard_port,
+                                           log_level="warning"))
+    threading.Thread(target=server.run, daemon=True, name="dashboard").start()
+    log.info("dashboard on http://127.0.0.1:%d", args.dashboard_port)
+    return server
+
+
 def build_hub(pipeline: Pipeline, bot_dry_run: bool):
     """Database + clip recorder + (optional) Telegram bot around the pipeline."""
     load_dotenv(REPO_ROOT / ".env", override=False)
@@ -127,6 +154,7 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--profile", help="hardware profile name (default: pipeline.yaml, usually auto)")
     parser.add_argument("--frame-skip", type=int, help="override the profile's frame skip")
     parser.add_argument("--no-batch", action="store_true", help="detect camera by camera (pipeline.yaml batch_detection)")
+    parser.add_argument("--dashboard-port", type=int, default=8090, help="local dashboard port (0 = off); 127.0.0.1 only")
     parser.add_argument("--seconds", type=float, default=0, help="stop after this long (0 = until Ctrl-C)")
     parser.add_argument("--stats-json", type=Path, help="write the run summary here")
     parser.add_argument("--no-snapshots", action="store_true")
@@ -183,6 +211,7 @@ def main(argv: list[str] | None = None) -> int:
                 pipeline.detector.warmup(item[0])
                 break
 
+        server = start_dashboard(args, pipeline, readers, hub) if args.dashboard_port else None
         process = psutil.Process()
         process.cpu_percent(None)  # start the CPU measurement window
         last_id = {c: -1 for c in cfg.cameras}
@@ -243,6 +272,8 @@ def main(argv: list[str] | None = None) -> int:
         log.info("background writer: %s", hub.writer.stats())
     if transport is not None and hasattr(transport, "stop"):
         transport.stop()
+    if server is not None:
+        server.should_exit = True
     log.info("stopped; summary %s", json.dumps(result))
     if args.stats_json:
         args.stats_json.parent.mkdir(parents=True, exist_ok=True)

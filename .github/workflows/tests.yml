@@ -11,7 +11,6 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 30
     env:
-      HG_DATA_DIR: ${{ runner.temp }}/hg-data   # never the repo
       YOLO_AUTOINSTALL: "false"
       CUDA_VISIBLE_DEVICES: ""
     steps:
@@ -22,4 +21,6 @@ jobs:
       - name: Install (locked, no optional GPU/OpenVINO extras)
         run: uv sync --frozen
       - name: Tests
-        run: uv run pytest -q
+        # Data folder in the runner's temp dir, never the repo. (The `runner` context is not available
+        # in job-level env, so it is set here from the RUNNER_TEMP variable.)
+        run: HG_DATA_DIR="$RUNNER_TEMP/hg-data" uv run pytest -q

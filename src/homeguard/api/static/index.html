@@ -1,0 +1,200 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>HomeGuard</title>
+<style>
+  :root { --bg: #f6f6f4; --panel: #ffffff; --ink: #1d1d1b; --muted: #6b6b66; --line: #e2e2dc;
+          --high: #c62828; --low: #b26a00; --review: #3a5ba0; --ok: #2e7d32; }
+  @media (prefers-color-scheme: dark) {
+    :root { --bg: #161615; --panel: #1f1f1d; --ink: #ededea; --muted: #a3a39c; --line: #33332f;
+            --high: #ef6f6f; --low: #e0a040; --review: #8aa8e8; --ok: #6cc070; } }
+  * { box-sizing: border-box; }
+  body { margin: 0; font: 15px/1.4 system-ui, sans-serif; background: var(--bg); color: var(--ink); }
+  header { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; padding: 10px 16px;
+           background: var(--panel); border-bottom: 1px solid var(--line); position: sticky; top: 0; }
+  header b { margin-right: 12px; }
+  nav button { border: 1px solid var(--line); background: none; color: var(--ink); padding: 6px 10px;
+               border-radius: 6px; cursor: pointer; }
+  nav button.on { background: var(--ink); color: var(--bg); }
+  main { padding: 16px; max-width: 1200px; margin: 0 auto; }
+  section { display: none; } section.on { display: block; }
+  .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(320px, 1fr)); gap: 12px; }
+  .card { background: var(--panel); border: 1px solid var(--line); border-radius: 8px; padding: 10px; }
+  .card img { width: 100%; border-radius: 4px; display: block; }
+  table { width: 100%; border-collapse: collapse; background: var(--panel); }
+  th, td { text-align: left; padding: 6px 8px; border-bottom: 1px solid var(--line); vertical-align: top; }
+  .sev { font-weight: 600; } .high { color: var(--high); } .low { color: var(--low); } .review { color: var(--review); }
+  .muted { color: var(--muted); } .ok { color: var(--ok); }
+  #canvasWrap { position: relative; display: inline-block; max-width: 100%; }
+  #zoneCanvas { max-width: 100%; border: 1px solid var(--line); cursor: crosshair; }
+  .row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin: 8px 0; }
+  input, select { padding: 5px; background: var(--panel); color: var(--ink); border: 1px solid var(--line); border-radius: 4px; }
+  .actions button { margin-right: 4px; }
+</style>
+</head>
+<body>
+<header>
+  <b>HomeGuard</b>
+  <nav id="tabs">
+    <button data-tab="live" class="on">Live</button>
+    <button data-tab="events">Events</button>
+    <button data-tab="review">Review</button>
+    <button data-tab="counts">Counts</button>
+    <button data-tab="people">People</button>
+    <button data-tab="zones">Zones</button>
+    <button data-tab="health">Health</button>
+  </nav>
+</header>
+<main>
+  <section id="live" class="on"><div class="grid" id="liveGrid"></div></section>
+
+  <section id="events"><table><thead><tr><th>Time</th><th>Camera</th><th>Severity</th><th>What</th><th>Status</th><th>Media</th></tr></thead>
+    <tbody id="eventRows"></tbody></table></section>
+
+  <section id="review"><p class="muted">Weak detections (fights) wait here instead of waking you. Look, then mark.</p>
+    <table><thead><tr><th>Time</th><th>Camera</th><th>What</th><th>Media</th><th></th></tr></thead>
+    <tbody id="reviewRows"></tbody></table></section>
+
+  <section id="counts"><div class="row"><label>Day <input type="date" id="countDay"></label></div>
+    <table><thead><tr><th>Camera</th><th>Line</th><th>Class</th><th>IN</th><th>OUT</th></tr></thead>
+    <tbody id="countRows"></tbody></table></section>
+
+  <section id="people"><p class="muted">Known people (only when recognition is turned on). No photos or embeddings are shown.</p>
+    <table><thead><tr><th>Name</th><th>Kind</th><th>Relationship</th><th>Guest until</th><th>Samples</th></tr></thead>
+    <tbody id="peopleRows"></tbody></table></section>
+
+  <section id="zones">
+    <div class="row">
+      <label>Camera <select id="zoneCam"></select></label>
+      <button id="newZone">New zone</button><button id="newLine">New line</button>
+      <input id="shapeName" placeholder="name (e.g. driveway)">
+      <label>line inside is <select id="inSide"><option>left</option><option>right</option></select></label>
+      <button id="finishShape">Finish shape</button><button id="undoShape">Undo last point</button>
+      <button id="saveZones"><b>Save to zones.yaml</b></button>
+    </div>
+    <p class="muted" id="zoneHelp">Pick a camera. "New zone": click the corners, then "Finish shape". "New line": click two points.
+      "Inside" is the side to the left/right when walking from the first to the second point. Click a shape name below to delete it.</p>
+    <div id="canvasWrap"><canvas id="zoneCanvas"></canvas></div>
+    <div id="shapeList" class="row"></div>
+  </section>
+
+  <section id="health"><pre id="healthBox" class="card"></pre></section>
+</main>
+<script>
+const $ = (id) => document.getElementById(id);
+const esc = (s) => String(s ?? "").replace(/[&<>"]/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+const api = async (url, opts) => { const r = await fetch(url, opts); if (!r.ok) throw new Error(await r.text()); return r.json(); };
+const media = (e) => (e.snapshot ? `<a href="${e.snapshot}" target="_blank">snapshot</a>` : "") +
+                     (e.clip ? ` <a href="${e.clip}" target="_blank">clip</a>` : "");
+
+document.querySelectorAll("#tabs button").forEach(b => b.onclick = () => show(b.dataset.tab));
+function show(tab) {
+  document.querySelectorAll("#tabs button").forEach(b => b.classList.toggle("on", b.dataset.tab === tab));
+  document.querySelectorAll("section").forEach(s => s.classList.toggle("on", s.id === tab));
+  ({live: loadLive, events: loadEvents, review: loadReview, counts: loadCounts, people: loadPeople,
+    zones: loadZones, health: loadHealth})[tab]();
+}
+
+async function loadLive() {
+  const cams = await api("/api/cameras");
+  $("liveGrid").innerHTML = cams.map(c => `<div class="card"><b>${esc(c)}</b><img src="/stream/${encodeURIComponent(c)}" alt="${esc(c)} live"></div>`).join("")
+    || "<p class='muted'>No cameras.</p>";
+}
+async function loadEvents() {
+  try {
+    const rows = await api("/api/events?limit=200");
+    $("eventRows").innerHTML = rows.map(e => `<tr><td>${esc(e.time)}</td><td>${esc(e.camera)}</td>
+      <td class="sev ${esc(e.severity)}">${esc(e.severity)}</td><td>${esc(e.message)}${e.identity ? ` <span class="muted">(${esc(e.identity)})</span>` : ""}</td>
+      <td>${esc(e.status)}</td><td>${media(e)}</td></tr>`).join("") || "<tr><td colspan=6 class='muted'>No events yet.</td></tr>";
+  } catch (err) { $("eventRows").innerHTML = `<tr><td colspan=6>${esc(err.message)}</td></tr>`; }
+}
+async function loadReview() {
+  const rows = await api("/api/events?status=review&limit=200");
+  $("reviewRows").innerHTML = rows.map(e => `<tr><td>${esc(e.time)}</td><td>${esc(e.camera)}</td><td>${esc(e.message)}</td><td>${media(e)}</td>
+    <td class="actions"><button onclick="mark('${esc(e.id)}','reviewed')">OK, nothing</button><button onclick="mark('${esc(e.id)}','intruder')">Real incident</button></td></tr>`).join("")
+    || "<tr><td colspan=5 class='muted'>Nothing to review.</td></tr>";
+}
+async function mark(id, status) {
+  await api(`/api/events/${encodeURIComponent(id)}/status`, {method: "POST", headers: {"Content-Type": "application/json"}, body: JSON.stringify({status})});
+  loadReview();
+}
+async function loadCounts() {
+  if (!$("countDay").value) $("countDay").value = new Date().toISOString().slice(0, 10);
+  const rows = await api("/api/counts?day=" + $("countDay").value);
+  const t = {};
+  rows.forEach(r => { const k = [r.camera, r.line, r.class].join("|"); t[k] = t[k] || {in: 0, out: 0}; t[k][r.direction] = r.count; });
+  $("countRows").innerHTML = Object.entries(t).map(([k, v]) => { const [c, l, cl] = k.split("|");
+    return `<tr><td>${esc(c)}</td><td>${esc(l)}</td><td>${esc(cl)}</td><td>${v.in}</td><td>${v.out}</td></tr>`; }).join("")
+    || "<tr><td colspan=5 class='muted'>No crossings on this day.</td></tr>";
+}
+$("countDay").onchange = loadCounts;
+async function loadPeople() {
+  const rows = await api("/api/people");
+  $("peopleRows").innerHTML = rows.map(p => `<tr><td>${esc(p.name)}</td><td>${esc(p.kind)}</td><td>${esc(p.relationship)}</td>
+    <td>${esc(p.expires ?? "")}</td><td>${p.samples}</td></tr>`).join("") || "<tr><td colspan=5 class='muted'>Nobody enrolled (recognition is opt-in).</td></tr>";
+}
+async function loadHealth() { $("healthBox").textContent = JSON.stringify(await api("/health"), null, 2); }
+
+// ---- zone and line drawing (coordinates are saved normalised to 0..1) ----
+let geo = {}, cam = null, img = new Image(), mode = null, points = [];
+async function loadZones() {
+  geo = await api("/api/zones");
+  const cams = await api("/api/cameras");
+  $("zoneCam").innerHTML = cams.map(c => `<option>${esc(c)}</option>`).join("");
+  if (cams.length) pickCam(cams[0]);
+}
+$("zoneCam").onchange = () => pickCam($("zoneCam").value);
+function pickCam(c) {
+  cam = c; geo[cam] = geo[cam] || {zones: {}, lines: {}}; geo[cam].zones ||= {}; geo[cam].lines ||= {};
+  img = new Image(); img.onload = draw; img.src = `/snapshot/${encodeURIComponent(c)}?t=${Date.now()}`;
+}
+function draw() {
+  const cv = $("zoneCanvas"), ctx = cv.getContext("2d");
+  cv.width = img.width; cv.height = img.height; ctx.drawImage(img, 0, 0);
+  const P = ([x, y]) => [x * cv.width, y * cv.height];
+  ctx.lineWidth = 3; ctx.font = "16px system-ui";
+  for (const [n, poly] of Object.entries(geo[cam].zones)) {
+    ctx.strokeStyle = ctx.fillStyle = "#f0a020"; ctx.beginPath(); poly.forEach((p, i) => ctx[i ? "lineTo" : "moveTo"](...P(p)));
+    ctx.closePath(); ctx.stroke(); ctx.fillText(n, ...P(poly[0]));
+  }
+  for (const [n, ln] of Object.entries(geo[cam].lines)) {
+    ctx.strokeStyle = ctx.fillStyle = "#e04040"; ctx.beginPath(); ctx.moveTo(...P(ln.a)); ctx.lineTo(...P(ln.b)); ctx.stroke();
+    ctx.fillText(`${n} (in: ${ln.in_side})`, ...P(ln.b));
+  }
+  ctx.strokeStyle = "#20a0f0"; ctx.beginPath(); points.forEach((p, i) => ctx[i ? "lineTo" : "moveTo"](...P(p))); ctx.stroke();
+  points.forEach(p => { ctx.fillStyle = "#20a0f0"; ctx.fillRect(P(p)[0] - 4, P(p)[1] - 4, 8, 8); });
+  $("shapeList").innerHTML = [...Object.keys(geo[cam].zones).map(n => ["zones", n]), ...Object.keys(geo[cam].lines).map(n => ["lines", n])]
+    .map(([k, n]) => `<button onclick="removeShape('${k}','${esc(n)}')">delete ${k === "zones" ? "zone" : "line"} ${esc(n)}</button>`).join("");
+}
+$("zoneCanvas").onclick = (ev) => {
+  if (!mode) return;
+  const r = ev.target.getBoundingClientRect();
+  points.push([+((ev.clientX - r.left) / r.width).toFixed(4), +((ev.clientY - r.top) / r.height).toFixed(4)]);
+  if (mode === "line" && points.length === 2) finish(); else draw();
+};
+$("newZone").onclick = () => { mode = "zone"; points = []; };
+$("newLine").onclick = () => { mode = "line"; points = []; };
+$("undoShape").onclick = () => { points.pop(); draw(); };
+$("finishShape").onclick = finish;
+function finish() {
+  const name = $("shapeName").value.trim().replace(/[^A-Za-z0-9_]/g, "_");
+  if (!name) { alert("Give the shape a name first."); return; }
+  if (mode === "zone" && points.length >= 3) geo[cam].zones[name] = points;
+  else if (mode === "line" && points.length === 2) geo[cam].lines[name] = {a: points[0], b: points[1], in_side: $("inSide").value};
+  else { alert("A zone needs 3+ points, a line exactly 2."); return; }
+  mode = null; points = []; draw();
+}
+function removeShape(kind, name) { delete geo[cam][kind][name]; draw(); }
+$("saveZones").onclick = async () => {
+  try {
+    const res = await api(`/api/zones/${encodeURIComponent(cam)}`, {method: "PUT", headers: {"Content-Type": "application/json"},
+      body: JSON.stringify({zones: geo[cam].zones, lines: geo[cam].lines})});
+    alert(`Saved ${res.zones} zones and ${res.lines} lines for ${res.camera}. Rules now use them.`);
+  } catch (err) { alert("Not saved: " + err.message); }
+};
+loadLive();
+</script>
+</body>
+</html>
