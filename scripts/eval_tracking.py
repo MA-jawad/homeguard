@@ -57,6 +57,7 @@ class Experiment:
         """Folder name of the detection cache: one per model + input size."""
         return f"{self.det_model}_{self.det_imgsz}"
     tracker: dict = field(default_factory=dict)  # overrides for configs/tracker.yaml
+    relink: dict | None = None  # vision/relink.py TrackRelinker settings; None = off
 
 
 EXPERIMENTS = [
@@ -73,6 +74,10 @@ EXPERIMENTS = [
                det_imgsz=1280),
     Experiment("bytetrack_stride2", "ByteTrack, every 2nd frame", stride=2),
     Experiment("iou_baseline_stride2", "greedy IoU, every 2nd frame", stride=2, tracker={"tracker": "iou"}),
+    Experiment("bytetrack_relink_pos", "ByteTrack + re-link lost tracks by position/size (<= 3 s)",
+               relink={"max_gap_s": 3.0}),
+    Experiment("bytetrack_relink_reid", "ByteTrack + re-link by position/size AND OSNet appearance (cos >= 0.75)",
+               relink={"max_gap_s": 3.0, "min_similarity": 0.75}),
 ]
 
 
@@ -150,6 +155,14 @@ def run_tracker(exp: Experiment, seq: str, mot_train: Path, dets_root: Path, out
     info = read_seqinfo(mot_train / seq)
     data = np.load(dets_root / exp.det_key / f"{seq}.npz")
     tracker = Tracker(load_tracker_config(frame_rate=info["frame_rate"] / exp.stride, **exp.tracker))
+    relinker = None
+    if exp.relink is not None:
+        from homeguard.vision.relink import TrackRelinker
+        embed_fn = None
+        if exp.relink.get("min_similarity") is not None:
+            from homeguard.vision.reid import ReidEncoder, load_reid_config
+            embed_fn = ReidEncoder(load_reid_config()).embed_boxes
+        relinker = TrackRelinker(embed_fn=embed_fn, **exp.relink)
 
     rows: list[str] = []
     processed, busy = 0, 0.0
@@ -161,6 +174,12 @@ def run_tracker(exp: Experiment, seq: str, mot_train: Path, dets_root: Path, out
                                    class_id=np.zeros(int(mask.sum()), dtype=int))
         start = time.perf_counter()
         tracked = tracker.update(detections)
+        if relinker is not None:
+            image = None
+            if relinker.embed_fn is not None:
+                import cv2
+                image = cv2.imread(str(mot_train / seq / "img1" / f"{frame:06d}.jpg"))
+            tracked = relinker.update(frame / info["frame_rate"], tracked, image)
         busy += time.perf_counter() - start
         processed += 1
         out_frame = renumber(frame, exp.stride)

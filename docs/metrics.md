@@ -523,4 +523,40 @@ Same 40 s run before and after: `uv run homeguard run --cameras mot09 mot04 --fa
 - The first outbox version delivered all 60 but **out of order**, because each message backed off on its own schedule. Delivery now sends everything pending up to the newest due message, oldest first, and stops at the first failure.
 - Messages older than 24 h are marked `failed` (kept in the database, not sent).
 
+### 3. Re-linking briefly lost tracks (position + size; optional appearance)
+
+`vision/relink.py`: a new tracker id is mapped back to a track lost in the last 3 s if it is within one body height of where that track should be by now (last centre + recent velocity × time gone), of similar height (×0.6–1.67) and the same class. Optionally its OSNet appearance must also match (cosine ≥ 0.75).
+
+**ID switches (TrackEval on MOT17 train).** `uv run python scripts/eval_tracking.py --experiments bytetrack bytetrack_relink_pos bytetrack_relink_reid`, 2026-11-03 09:22. Raw: `~/hg-data/logs/eval_tracking_20261103_092216.json`.
+
+| Machine | Tracker | Group | HOTA | AssA | IDF1 | MOTA | **ID switches** | Tracker FPS |
+|---|---|---|---|---|---|---|---|---|
+| lab PC | ByteTrack (before) | static | 36.9 | 49.8 | 40.4 | 29.4 | **106** | 2188 |
+| | ByteTrack + re-link by position | static | 37.4 | 51.1 | 41.1 | 29.4 | **92** | 1928 |
+| | ByteTrack + re-link by position + OSNet | static | 37.3 | 51.0 | 41.1 | 29.4 | 93 | 80 |
+| lab PC | ByteTrack (before) | moving | 42.8 | 45.6 | 51.5 | 43.2 | **250** | 2188 |
+| | ByteTrack + re-link by position | moving | 43.2 | 46.7 | 53.2 | 43.3 | **215** | 1928 |
+| | ByteTrack + re-link by position + OSNet | moving | 43.2 | 46.5 | 52.3 | 43.3 | 217 | 80 |
+
+- **Position re-linking: −13 % ID switches on static cameras (106 → 92), −14 % on moving cameras (250 → 215).** IDF1 and AssA improve; detection metrics are unchanged, as expected.
+- **Adding OSNet appearance gives no further gain here** (93 / 217) and makes the tracking step about 24× slower (embeddings + image loading). Crowds of people in dark clothes and a cross-domain ReID model (MSMT17 → MOT17) are probably why. The default is `relink: position`.
+- **Two bugs the TrackEval check caught** while building this: the same id twice in one frame, when ByteTrack re-found an original track while an alias held its id, and when two aliases pointed at one lost track. Fixed with a rule: the original id keeps it, otherwise the older alias. Covered by `tests/test_relink.py`.
+
+**Events and counts (MOT17 replay), re-link off vs on**, same code otherwise. `uv run python scripts/eval_events_mot17.py --relink off|position` and `scripts/eval_counting_mot17.py --relink off|position`, 2026-11-03 09:25–09:27. Raw: `~/hg-data/logs/eval_events_mot17_20261103_092517.json` (off), `..._092617.json` (on); `eval_counting_mot17_20261103_092547.json` (off), `..._092647.json` (on).
+
+| Test | Sequences | Re-link | Expected | Pipeline | Correct | Missed | False / extra | Recall | Precision |
+|---|---|---|---|---|---|---|---|---|---|
+| Events | 04 + 09 | off | 34 | 42 | 26 | 8 | 16 | 76 % | 62 % |
+| | | **position** | 34 | 40 | 27 | 7 | 13 | 79 % | 68 % |
+| Events | **02 (held out)** | off | 22 | 30 | 18 | 4 | 12 | 82 % | **60 %** |
+| | | **position** | 22 | 31 | 19 | 3 | 12 | 86 % | **61 %** |
+| Line counting | all 3 | off | 38 | 35 | **27** | 11 | 8 | 71 % | 77 % |
+| | | **position** | 38 | 38 | **29** | 9 | 9 | 76 % | 76 % |
+
+- The "off" runs reproduce last batch's numbers exactly (60 % precision held out, 27/38 matched crossings).
+- **Re-linking helps a little, not a lot:**
+  - events: recall up on both groups (held out 82 → 86 %); precision up on the tuned sequences (62 → 68 %), but on held-out MOT17-02 it stays about the same (60 → 61 %, 12 false events either way);
+  - counting: 27 → 29 matched crossings, and the total now equals the truth (38 vs 38).
+- Most remaining false zone entries are people who reappear more than one body height from the predicted place, or after more than 3 s (full occlusion behind others in a crowd), which this conservative rule deliberately does not guess.
+
 ## Runtime (Phase 9)

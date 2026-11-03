@@ -53,9 +53,14 @@ def match(gt: list, pred: list) -> tuple[int, int, int]:
 
 
 def main() -> None:
+    import argparse
+    parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    parser.add_argument("--relink", default="position", choices=["off", "position", "reid"])
+    args = parser.parse_args()
     setup_logging(level="WARNING")
-    cfg = load_pipeline_config(cameras=list(SEQUENCES), snapshots=False, event_dir=str(data_dir() / "tmp" / "eval_events"))
-    result = {"date": datetime.now().isoformat(timespec="seconds"), "sequences": {}}
+    cfg = load_pipeline_config(cameras=list(SEQUENCES), snapshots=False, event_dir=str(data_dir() / "tmp" / "eval_events"),
+                               relink=args.relink)
+    result = {"date": datetime.now().isoformat(timespec="seconds"), "relink": args.relink, "sequences": {}}
     for cam, seq in SEQUENCES.items():
         folder, fps, n, w, h = seq_info(seq)
         gt = gt_tracks(folder)

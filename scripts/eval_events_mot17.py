@@ -166,14 +166,17 @@ def zones_figure(out: Path) -> None:
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("--figure", type=Path, default=REPO_ROOT / "docs" / "images" / "phase6_mot17_zones.png")
+    parser.add_argument("--relink", default="position", choices=["off", "position", "reid"],
+                        help="re-link briefly lost tracks (pipeline.yaml relink)")
     parser.add_argument("--min-visibility", type=float, default=MIN_VISIBILITY,
                         help="ground-truth people less visible than this are left out of the expected events")
     args = parser.parse_args()
     setup_logging(level="WARNING")
 
     cfg = load_pipeline_config(cameras=list(SEQUENCES), face_cameras=[], snapshots=False,
-                               event_dir=str(data_dir() / "tmp" / "eval_events"))
+                               event_dir=str(data_dir() / "tmp" / "eval_events"), relink=args.relink)
     result = {"date": datetime.now().isoformat(timespec="seconds"), "min_visibility": args.min_visibility,
+              "relink": args.relink,
               "sequences": {}}
     for cam, seq in SEQUENCES.items():
         # A fresh pipeline per sequence: trackers and rule state start empty.

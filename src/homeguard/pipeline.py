@@ -43,6 +43,7 @@ class PipelineConfig:
     event_dir: Path = field(default_factory=default_event_dir)
     snapshots: bool = True
     daily_summary_at: str | None = "21:00"
+    relink: str = "position"
     actions: bool | str = "auto"
     pose_model: str = "yolo26s-pose.pt"
     fight_model: str = "actions/fight_gru_hardneg.pt"
@@ -77,6 +78,7 @@ class FrameTiming:
 @dataclass
 class CameraState:
     tracker: Tracker
+    relinker: object | None = None
     frames: int = 0
     last_seen: dict[int, float] = field(default_factory=dict)  # track id -> monotonic time
     last_tamper: float = -np.inf
@@ -164,7 +166,13 @@ class Pipeline:
     def camera(self, camera_id: str, fps: float = 30.0) -> CameraState:
         if camera_id not in self.cameras:
             tracker_cfg = load_tracker_config(frame_rate=fps)
-            self.cameras[camera_id] = CameraState(Tracker(tracker_cfg))
+            relinker = None
+            if self.cfg.relink in ("position", "reid"):
+                from homeguard.vision.relink import TrackRelinker
+                use_reid = self.cfg.relink == "reid" and self.reid is not None
+                relinker = TrackRelinker(min_similarity=0.75 if use_reid else None,
+                                         embed_fn=self.reid.embed_boxes if use_reid else None)
+            self.cameras[camera_id] = CameraState(Tracker(tracker_cfg), relinker)
         return self.cameras[camera_id]
 
     def process(self, camera_id: str, frame: np.ndarray, now: datetime, grab_mono: float | None = None,
@@ -180,6 +188,8 @@ class Pipeline:
         detections = self.detector.detect(frame)
         t1 = time.perf_counter()
         tracked = cam.tracker.update(detections)
+        if cam.relinker is not None:
+            tracked = cam.relinker.update(now.timestamp(), tracked, frame)
         t2 = time.perf_counter()
         timing.detect, timing.track = (t1 - t_start) * 1000, (t2 - t1) * 1000
 

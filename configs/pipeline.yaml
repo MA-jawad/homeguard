@@ -17,6 +17,10 @@ pose_model: yolo26s-pose.pt
 fight_model: actions/fight_gru_hardneg.pt   # under weights_dir; if missing, the explainable rule is used
 fight_threshold: 0.7
 
+# Re-link briefly lost tracks (vision/relink.py): position = by predicted position + size (default);
+# reid = also require a matching OSNet appearance (slower, no better on MOT17); off.
+relink: position
+
 tamper_every_s: 1.0        # covered / moved check per camera
 forget_track_s: 30         # a tracker id unseen this long is ended in the identity resolver
 event_dir: null            # null = <HG_DATA_DIR or ~/hg-data>/events (snapshots + events.jsonl)
