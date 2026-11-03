@@ -15,7 +15,7 @@ defaults:
 cameras:
   - id: phone
     name: Phone (IP Webcam app)
-    url: rtsp://172.16.89.91:8080/h264_ulaw.sdp
+    url: rtsp://192.168.1.20:8080/h264_ulaw.sdp   # placeholder: your phone's address in the IP Webcam app
     expected_fps: 30
 
   # Fake camera: scripts/fake_camera.py loops ~/hg-data/videos/coco_loop.mp4 through MediaMTX.
