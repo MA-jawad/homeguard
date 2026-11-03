@@ -2,7 +2,13 @@
 
 Short status for reading on a phone. Detailed numbers: `docs/metrics.md`; choices: `docs/decisions.md`.
 
-_Last update: 2026-11-01 (Phase 7 done)_
+_Last update: 2026-11-03 (batch 2: speed, night v2, MEVA, eval kit)_
+
+## Batch 2026-11-03 (2): speed, night detector v2, long footage, eval kit
+  - [ ] 1 Speed: per-stage profile + gated/batched ReID and pose, exports (in progress).
+  - [x] 2 Night v2 plan + keep rule committed before training (34ed19b): ExDark (12 classes) + 3,000 COCO train images, lr 0.0002, 10 epochs.
+  - [ ] 3 Long normal footage: MEVA (CC BY 4.0, no agreement) downloading; VIRAT needs a signed agreement -> data_requests.md.
+  - [ ] 4 One-command eval kit for your clips.
 
 ## Batch 2026-11-03
   - [x] 1 Security: httpx/httpcore/telegram loggers at WARNING; RedactSecrets filter on every handler (bot tokens incl. inside /bot<token>/ URLs, RTSP passwords, key=value secrets, tracebacks); test proves a token never reaches the log file (it caught a regex bug: \b fails inside "/bot123..."); scripts/scrub_logs.py scanned 65 files in ~/hg-data/logs + events: 0 contained secrets (the real bot never ran on this PC).
