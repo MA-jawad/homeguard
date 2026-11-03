@@ -94,7 +94,11 @@ class AlertBot:
             lines.append(f"{row.camera_id} / {row.line} / {row.class_name}: {row.direction.upper()} {row.count}")
         if len(lines) == 1:
             lines.append("No counting-line crossings.")
-        lines.append("Alerts: " + (", ".join(f"{n} {sev}" for sev, n in sorted(events_by_severity.items())) or "none"))
+        alerts = {sev: n for sev, n in events_by_severity.items() if sev != "review"}
+        lines.append("Alerts: " + (", ".join(f"{n} {sev}" for sev, n in sorted(alerts.items())) or "none"))
+        if events_by_severity.get("review"):
+            lines.append(f"{events_by_severity['review']} detection(s) waiting for review on the dashboard "
+                         "(possible fights; not sent as alerts).")
         if self.outbox is not None:
             self.outbox.enqueue(self.chat_id, "summary", "\n".join(lines))
             self.outbox.deliver_due()

@@ -72,3 +72,12 @@ def test_database_totals_and_daily_summary():
     assert not hub.maybe_send_summary(datetime(2026, 11, 1, 22, 0))     # once a day
     text = transport.sent[-1].text
     assert "cam / gate / person: IN 2" in text and "OUT 1" in text
+
+
+
+def test_summary_mentions_the_review_list():
+    db = Database(":memory:", EmbeddingCipher(Fernet.generate_key()))
+    transport = FakeTransport()
+    AlertBot(transport, db, 5).daily_summary("2026-11-03", [], {"high": 2, "review": 3})
+    text = transport.sent[-1].text
+    assert "Alerts: 2 high" in text and "3 detection(s) waiting for review" in text
