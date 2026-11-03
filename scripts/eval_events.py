@@ -1,143 +1,167 @@
-"""Precision and recall per event type on your own labelled recordings (scripts/label_events.py).
+"""One command: precision / recall per rule on your labelled clips, false alarms per hour on look-alikes.
 
-    uv run python scripts/eval_events.py ~/hg-data/staged/                 # uses <folder>/labels.csv
-    uv run python scripts/eval_events.py ~/hg-data/staged/ --camera gate --rules configs/rules.yaml
+    uv run python scripts/eval_events.py ~/hg-data/staged/                  # uses <folder>/labels.csv
+    uv run python scripts/eval_events.py ~/hg-data/staged/ --camera gate --zones configs/zones.yaml
 
-Every clip in labels.csv goes through the real pipeline offline (detector -> tracker -> pose actions ->
-rules), at the clip's own frame rate, as camera `--camera` (its zones and rules apply). Recognition is
-off: staged actors would otherwise need enrolling.
-
-Matching, per event type: a pipeline event of type T counts as CORRECT if its time falls inside a
-labelled T interval of the same clip (with --tolerance seconds of slack at both ends); each labelled
-interval is found at most once. Unmatched labels are MISSED, unmatched events are FALSE.
-Clips labelled "normal" (look-alikes: tying shoes, hugging, walking a bike) contribute only false
-alarms, reported per hour of normal footage. Results are split by light (day / night).
+1. Label the clips first (scripts/label_events.py; recording advice in docs/recording_guide.md).
+   labels.csv columns: clip, event_type, start_s, end_s, light (day/night), notes. Event types:
+   climb, crouch, run, fall, fight, bike_theft, vandalism, and "normal" for look-alike clips.
+2. This script checks the labels (missing clips, unknown types, day+night on one clip) and stops
+   with a clear message if something is wrong.
+3. Every clip goes through the real pipeline offline (detector -> tracker -> pose actions -> rules),
+   as camera --camera (its zones and rules apply), from noon for "day" clips and 23:00 for "night"
+   clips (so night-only rules apply). Recognition is off: staged actors are not enrolled.
+4. Output, printed and written into docs/metrics.md (section "Your clips", replaced on every run,
+   with the machine, command and date):
+   - per rule and light: correct / missed / false, precision, recall (a rule is matched against
+     labels of the event type it detects; a rule that is not active in that light is marked so);
+   - false alarms per hour on the look-alike clips, per suspicious-activity rule (zone / line rules
+     are listed apart: a person in a zone may be a correct alert even on a look-alike clip);
+   - review items (fight) are counted apart from alerts.
+   Use --no-metrics to only print. Raw JSON: ~/hg-data/logs/eval_events_staged_<stamp>.json.
 """
 
 from __future__ import annotations
 
 import argparse
-import csv
 import json
+import shlex
+import sys
 from collections import defaultdict
-from dataclasses import dataclass
-from datetime import datetime, timedelta
+from datetime import datetime
 from pathlib import Path
 
-# Which rule TYPE (configs/rules.yaml) produces which labelled event type.
-RULE_TO_EVENT = {("action", "fight"): "fight", ("action", "climb"): "climb", ("action", "crouch"): "crouch",
-                 ("action", "fall"): "fall", ("action", "run"): "run", ("vandalism", None): "vandalism",
-                 ("object_moved", None): "bike_theft"}
+from homeguard.evaluation import (DAY_START, NIGHT_START, Label, Fired, check_labels, machine_line, markdown_table,
+                                  match, per_rule_table, read_labels, run_video, write_metrics_section)
+
+__all__ = ["Label", "match", "read_labels"]  # kept importable from here (tests, older notes)
 
 
-@dataclass
-class Label:
-    clip: str
-    event_type: str
-    start: float
-    end: float
-    light: str
+def rule_active(rule, light: str) -> bool:
+    return rule.when == "always" or rule.when == light
 
 
-def read_labels(path: Path) -> list[Label]:
-    with path.open(newline="", encoding="utf-8") as f:
-        return [Label(r["clip"], r["event_type"], float(r["start_s"]), float(r["end_s"]), r.get("light") or "day")
-                for r in csv.DictReader(f)]
+def evaluate(labels: list[Label], fired: list[Fired], rules, tolerance: float) -> list[dict]:
+    """Per rule (that detects a labelled type) and per light: correct / missed / false."""
+    by_clip: dict[str, list[Label]] = defaultdict(list)
+    for lab in labels:
+        by_clip[lab.clip].append(lab)
+    rows = []
+    for rule in rules:
+        kind = next((f.kind for f in fired if f.rule_id == rule.id), None) or _kind_of(rule)
+        if kind is None:
+            continue
+        for light in sorted({lab.light for lab in labels}):
+            c = {"correct": 0, "missed": 0, "false": 0}
+            for clip, clip_labels in by_clip.items():
+                if clip_labels[0].light != light:
+                    continue
+                events = [(f.clip, kind, f.t) for f in fired if f.clip == clip and f.rule_id == rule.id]
+                relevant = [lab for lab in clip_labels if lab.event_type in (kind, "normal")]
+                for k, v in match(relevant, events, tolerance).get(kind, {}).items():
+                    c[k] += v
+            if not rule_active(rule, light):
+                rows.append({"rule": rule.id, "detects": kind, "light": light, **c, "precision": "-", "recall": "-",
+                             "note": f"rule only active at {rule.when}"})
+                continue
+            if c["correct"] + c["missed"] + c["false"] == 0:
+                continue  # nothing labelled of this type in this light, nothing fired
+            p = c["correct"] / (c["correct"] + c["false"]) if c["correct"] + c["false"] else None
+            r = c["correct"] / (c["correct"] + c["missed"]) if c["correct"] + c["missed"] else None
+            rows.append({"rule": rule.id, "detects": kind, "light": light, **c,
+                         "precision": "-" if p is None else round(p, 3), "recall": "-" if r is None else round(r, 3),
+                         "note": ""})
+    return rows
 
 
-def match(labels: list[Label], events: list[tuple[str, str, float]], tolerance: float) -> dict:
-    """labels of ONE clip; events (clip, type, t). Returns per-type counts."""
-    out: dict[str, dict[str, int]] = defaultdict(lambda: {"correct": 0, "missed": 0, "false": 0})
-    used: set[int] = set()
-    for _, kind, t in sorted(events, key=lambda e: e[2]):
-        hit = next((i for i, lab in enumerate(labels) if i not in used and lab.event_type == kind
-                    and lab.start - tolerance <= t <= lab.end + tolerance), None)
-        if hit is None:
-            # An event inside an already-found interval of the same type is a repeat, not a new false alarm.
-            repeat = any(lab.event_type == kind and lab.start - tolerance <= t <= lab.end + tolerance for lab in labels)
-            if not repeat:
-                out[kind]["false"] += 1
-        else:
-            used.add(hit)
-            out[kind]["correct"] += 1
-    for i, lab in enumerate(labels):
-        if lab.event_type != "normal" and i not in used:
-            out[lab.event_type]["missed"] += 1
-    return out
+def _kind_of(rule) -> str | None:
+    from homeguard.evaluation import RULE_TO_EVENT
+    return RULE_TO_EVENT.get((rule.type, rule.action))
 
 
-def run_clip(pipe, camera: str, path: Path) -> tuple[list[tuple[str, str, float]], float]:
-    import cv2
-
-    rule_kind = {r.id: RULE_TO_EVENT.get((r.type, r.action)) for r in pipe.engine.rules}
-    cap = cv2.VideoCapture(str(path))
-    fps = cap.get(cv2.CAP_PROP_FPS) or 25.0
-    t0 = datetime(2026, 1, 1, 12, 0)
-    events, i = [], 0
-    while True:
-        ok, frame = cap.read()
-        if not ok:
-            break
-        t = i / fps
-        for r in pipe.process(camera, frame, t0 + timedelta(seconds=t))[0]:
-            kind = rule_kind.get(r.rule_id)
-            if kind and r.edge == "fired":
-                events.append((path.name, kind, t))
-        i += 1
-    cap.release()
-    return events, i / fps
-
-
-def main() -> None:
+def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("folder", type=Path)
-    parser.add_argument("--csv", type=Path)
+    parser.add_argument("--csv", type=Path, help="default: <folder>/labels.csv")
     parser.add_argument("--camera", default="replay", help="camera id whose zones/rules apply")
     parser.add_argument("--rules", type=Path)
     parser.add_argument("--zones", type=Path)
-    parser.add_argument("--tolerance", type=float, default=2.0)
-    args = parser.parse_args()
+    parser.add_argument("--tolerance", type=float, default=2.0, help="seconds of slack around each label")
+    parser.add_argument("--fps", type=float, default=0, help="process this many frames per second (0 = all)")
+    parser.add_argument("--metrics", type=Path, help="default: docs/metrics.md")
+    parser.add_argument("--no-metrics", action="store_true", help="print only, do not touch docs/metrics.md")
+    args = parser.parse_args(argv)
 
-    from homeguard.config import data_dir
+    from homeguard.config import REPO_ROOT, data_dir
     from homeguard.events.rules import RuleEngine
     from homeguard.logging_setup import setup_logging
     from homeguard.pipeline import Pipeline, load_pipeline_config
     setup_logging(level="WARNING")
 
     labels = read_labels(args.csv or args.folder / "labels.csv")
-    by_clip: dict[str, list[Label]] = defaultdict(list)
-    for lab in labels:
-        by_clip[lab.clip].append(lab)
-    totals: dict[tuple[str, str], dict[str, float]] = defaultdict(lambda: {"correct": 0, "missed": 0, "false": 0})
-    normal_seconds: dict[str, float] = defaultdict(float)
+    problems = check_labels(labels, args.folder)
+    if problems:
+        print("Fix the labels first:\n  " + "\n  ".join(problems), file=sys.stderr)
+        return 2
+    lights = {lab.clip: lab.light for lab in labels}
+    normal = {c for c in lights if all(lab.event_type == "normal" for lab in labels if lab.clip == c)}
     cfg = load_pipeline_config(cameras=[args.camera], snapshots=False, event_dir=str(data_dir() / "tmp" / "eval_events"))
-    for clip, clip_labels in sorted(by_clip.items()):
+    fired: list[Fired] = []
+    normal_seconds: dict[str, float] = defaultdict(float)
+    rules = None
+    for clip in sorted(lights):
         # A fresh pipeline per clip: no tracks or timers carried over from the previous clip.
-        pipe = Pipeline(cfg, engine=RuleEngine.from_config(args.rules, args.zones), with_face=False, with_reid=False,
-                        with_actions=True, zones_path=args.zones)
-        events, seconds = run_clip(pipe, args.camera, args.folder / clip)
-        light = clip_labels[0].light
-        if all(lab.event_type == "normal" for lab in clip_labels):
-            normal_seconds[light] += seconds
-        for kind, c in match(clip_labels, events, args.tolerance).items():
-            for k, v in c.items():
-                totals[(kind, light)][k] += v
-        print(clip, light, [f"{k}@{t:.1f}s" for _, k, t in events])
-    rows = []
-    for (kind, light), c in sorted(totals.items()):
-        p = c["correct"] / max(c["correct"] + c["false"], 1)
-        r = c["correct"] / max(c["correct"] + c["missed"], 1)
-        rows.append({"event_type": kind, "light": light, **c, "precision": round(p, 3), "recall": round(r, 3)})
-    false_normal = {light: sum(c["false"] for (k, lt), c in totals.items() if lt == light) for light in normal_seconds}
-    result = {"date": datetime.now().isoformat(timespec="seconds"), "per_type": rows,
-              "normal_footage_seconds": dict(normal_seconds),
-              "false_alarms_per_hour_on_normal": {lt: round(false_normal[lt] / s * 3600, 1)
-                                                  for lt, s in normal_seconds.items() if s}}
-    print(json.dumps(result, indent=1))
+        engine = RuleEngine.from_config(args.rules, args.zones)
+        rules = engine.rules
+        pipe = Pipeline(cfg, engine=engine, with_face=False, with_reid=False, with_actions=True, zones_path=args.zones)
+        start = NIGHT_START if lights[clip] == "night" else DAY_START
+        events, seconds = run_video(pipe, args.camera, args.folder / clip, start, args.fps)
+        fired += events
+        if clip in normal:
+            normal_seconds[lights[clip]] += seconds
+        print(f"{clip} ({lights[clip]}, {seconds:.0f} s):", [f"{f.rule_id}@{f.t:.1f}s" for f in events] or "no events")
+
+    rows = evaluate(labels, fired, rules or [], args.tolerance)
+    # On look-alike clips nothing suspicious happens, so every alert of a suspicious-activity rule is false.
+    # Zone / line rules are different: "a person in the driveway at night" may be exactly right there,
+    # so they are listed apart and NOT called false alarms.
+    def on_normal(light, kit):
+        return [f for f in fired if f.clip in normal and lights[f.clip] == light and (f.kind is not None) == kit]
+    false_alarms = {light: per_rule_table(on_normal(light, True), s) for light, s in normal_seconds.items()}
+    zone_line = {light: per_rule_table(on_normal(light, False), s) for light, s in normal_seconds.items()}
+    result = {"date": datetime.now().isoformat(timespec="seconds"), "machine": machine_line(),
+              "command": "uv run python scripts/eval_events.py " + shlex.join(argv if argv is not None else sys.argv[1:]),
+              "clips": len(lights), "labels": len(labels), "per_rule": rows,
+              "normal_footage_seconds": dict(normal_seconds), "false_alarms_on_lookalikes": false_alarms,
+              "zone_line_alerts_on_lookalikes": zone_line,
+              "fired": [f.__dict__ for f in fired]}
+    print(json.dumps({k: v for k, v in result.items() if k != "fired"}, indent=1))
     out = data_dir() / "logs" / f"eval_events_staged_{datetime.now():%Y%m%d_%H%M%S}.json"
     out.write_text(json.dumps(result, indent=1))
     print(f"results -> {out}")
 
+    if not args.no_metrics:
+        body = [f"`{result['command']}`, {result['date']}, {result['machine']}. {len(lights)} clips, "
+                f"{len(labels)} labels. Raw: `{out}`.", "",
+                "**Per rule** (matched against labels of the event type the rule detects, ± "
+                f"{args.tolerance:g} s):", "",
+                markdown_table(rows, ["rule", "detects", "light", "correct", "missed", "false", "precision",
+                                      "recall", "note"]) if rows else "_No rule fired and nothing was labelled for the kit rules._"]
+        for light, table in false_alarms.items():
+            minutes = normal_seconds[light] / 60
+            cols = ["rule", "alerts_high", "alerts_low", "review", "alerts_per_hour", "review_per_hour"]
+            body += ["", f"**False alarms on look-alike clips, {light}** ({minutes:.1f} min of footage; suspicious-"
+                         "activity rules, so every alert or review item here is false):", "",
+                     markdown_table(table, cols) if table else "_None._",
+                     "", f"Zone / line rules on the same clips ({light}; not counted as false: a person in a zone "
+                         "may be a correct alert):", "",
+                     markdown_table(zone_line[light], cols) if zone_line[light] else "_None._"]
+        metrics = args.metrics or REPO_ROOT / "docs" / "metrics.md"
+        write_metrics_section(metrics, "your_clips", "Your clips: per-rule precision / recall (scripts/eval_events.py)",
+                              "\n".join(body))
+        print(f"written to {metrics}")
+    return 0
+
 
 if __name__ == "__main__":
-    main()
+    raise SystemExit(main())

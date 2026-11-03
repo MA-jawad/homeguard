@@ -1,0 +1,28 @@
+# Zones on PUBLIC MEVA cameras (CC BY 4.0), for scripts/eval_long_footage.py. Normalised (0..1).
+# Drawn on 2026-11-03 from ONE frame per camera (frame 300 of the first clip), BEFORE the pipeline
+# was run on any MEVA clip. Home analogues: "porch" = floor in front of a visible door,
+# "driveway" = paved outdoor ground where people and cars move. Cameras without such a place get none
+# (the gym views G299 / G330 have no zones: only the camera-wide rules apply there).
+cameras:
+  G331:   # bus station waiting room, entrance doors top-left
+    zones:
+      porch: [[0.15, 0.20], [0.45, 0.20], [0.45, 0.45], [0.15, 0.45]]
+  G508:   # corridor, doorway to the stairs on the left
+    zones:
+      porch: [[0.00, 0.35], [0.30, 0.35], [0.30, 0.75], [0.00, 0.75]]
+  G436:   # outdoor footpath through a lawn, cars at the edges
+    zones:
+      driveway: [[0.30, 0.35], [0.65, 0.35], [0.80, 1.00], [0.35, 1.00]]
+  G326:   # inside an entrance door
+    zones:
+      porch: [[0.30, 0.60], [0.70, 0.60], [0.70, 1.00], [0.30, 1.00]]
+  G341:   # transit shelter and small building, asphalt in front
+    zones:
+      porch: [[0.15, 0.40], [0.80, 0.40], [0.80, 0.60], [0.15, 0.60]]
+      driveway: [[0.00, 0.60], [1.00, 0.60], [1.00, 1.00], [0.00, 1.00]]
+  G329:   # stairwell, door at the far end
+    zones:
+      porch: [[0.35, 0.40], [0.65, 0.40], [0.65, 0.70], [0.35, 0.70]]
+  G340:   # car park and access road
+    zones:
+      driveway: [[0.00, 0.30], [1.00, 0.30], [1.00, 0.50], [0.35, 0.55], [0.35, 1.00], [0.00, 1.00]]
