@@ -169,3 +169,35 @@ def test_vandalism_on_a_parked_car_only():
     frames = [([on_car, in_air, slow], [person(1, 600, 700), person(2, 100, 400), person(3, 650, 700), car])] * 4
     events = run(engine(rule), frames)
     assert [e.track_id for e in events] == [1] and "car #7" in events[0].message
+
+
+
+# ---- fight review policy ------------------------------------------------------------------------------
+
+REVIEW = Rule("fight", "action", "cam", action="fight", min_score=0.7, severity="high", debounce_s=1.0, grace_s=0.5,
+              cooldown_s=300, review=True, escalate_after_s=3.0, escalate_zones=("door",))
+
+
+def test_fight_goes_to_review_first():
+    tracks = [person(1, x=800, y=900), person(2, x=880, y=900)]          # far from the door zone
+    events = run(engine(REVIEW), [([Obs("fight", (1, 2), 0.9)], tracks)] * 50)   # 5 s
+    assert [e.severity for e in events] == ["review"] and events[0].message.startswith("for review")
+
+
+def test_long_fight_at_the_door_escalates_once():
+    tracks = [person(1, x=300, y=500), person(2, x=360, y=500)]          # (0.3, 0.5): inside "door"
+    events = run(engine(REVIEW), [([Obs("fight", (1, 2), 0.9)], tracks)] * 50)
+    assert [e.severity for e in events] == ["review", "high"]
+    short = run(engine(REVIEW), [([Obs("fight", (1, 2), 0.9)], tracks)] * 20 + [([], tracks)] * 30)  # 2 s only
+    assert [e.severity for e in short] == ["review"]
+
+
+def test_review_only_for_action_rules(tmp_path):
+    import pytest
+
+    from homeguard.config import ConfigError
+    from homeguard.events.rules import load_rules
+    (tmp_path / "z.yaml").write_text("cameras: {}\n")
+    (tmp_path / "r.yaml").write_text("rules:\n  - {id: a, type: zone_intrusion, camera: cam, review: true}\n")
+    with pytest.raises(ConfigError):
+        load_rules(tmp_path / "r.yaml", tmp_path / "z.yaml")

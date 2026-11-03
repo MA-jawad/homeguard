@@ -249,7 +249,7 @@ class Pipeline:
         events: list[Event] = self.engine.on_tracks(camera_id, now, w, h, observations)
         if self.pose is not None:
             t_pose = time.perf_counter()
-            events += self.engine.on_actions(camera_id, now, w, h, self._actions(camera_id, frame, tracked, names), observations)
+            events += self.engine.on_actions(camera_id, now, w, h, self._actions(camera_id, frame, tracked, names, now), observations)
             timing.pose = (time.perf_counter() - t_pose) * 1000
         check_tamper = mono - cam.last_tamper >= self.cfg.tamper_every_s
         if check_tamper:
@@ -269,7 +269,7 @@ class Pipeline:
         timing.total = (time.perf_counter() - t_start) * 1000
         return records, timing, tracked
 
-    def _actions(self, camera_id: str, frame: np.ndarray, tracked: sv.Detections, names: np.ndarray):
+    def _actions(self, camera_id: str, frame: np.ndarray, tracked: sv.Detections, names: np.ndarray, now: datetime):
         """Pose on the whole frame, each skeleton given to the person track it overlaps most (IoU >= 0.5)."""
         from homeguard.vision.actions import Person
 
@@ -282,8 +282,11 @@ class Pipeline:
                 ious = sv.box_iou_batch(tracked.xyxy[i:i + 1], pose_boxes)[0]
                 j = int(np.argmax(ious)) if len(ious) else -1
                 if j >= 0 and ious[j] >= 0.5:
-                    people.append(Person(int(tracked.tracker_id[i]), tracked.xyxy[i], kps[j]))
-        return self.actions.update(camera_id, time.monotonic(), people)
+                    # The POSE box, not the detector box: the fight model was trained on pose boxes, and
+                    # skeletons are scaled by box height, so a different box means different features.
+                    people.append(Person(int(tracked.tracker_id[i]), pose_boxes[j], kps[j]))
+        # The frame's own time, not the wall clock: replayed footage then runs at video speed.
+        return self.actions.update(camera_id, now.timestamp(), people)
 
     def health_only(self, camera_id: str, now: datetime, frame_age_s: float | None) -> list[EventRecord]:
         """No new frame from this camera: still run the offline check."""

@@ -96,6 +96,10 @@ class EventHub:
 
     def _store_and_alert(self, r: EventRecord, job, pending, now: datetime) -> None:
         self.db.add_event(r, clip=str(job.path) if job else None)
+        if r.severity == "review":
+            # Weak detections (fights) wait in the review list (dashboard + daily summary), no instant alert.
+            self.db.update_event(r.id, status="review")
+            return
         if pending is not None:
             self._store_pending(r, pending, now)
         if self.bot is not None and r.edge == "fired":

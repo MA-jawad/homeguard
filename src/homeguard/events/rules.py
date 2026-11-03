@@ -112,6 +112,9 @@ class Rule:
     action: str | None = None         # action rules: fight | crouch | climb | fall | run
     min_score: float = 0.0            # action rules: minimum score (fight probability, run speed, ...)
     min_interaction_s: float = 2.0    # object_moved: a stranger must have touched the object this long
+    review: bool = False              # action rules: first emit a "review" event (stored, listed, no instant alert)
+    escalate_after_s: float = 5.0     # ... and a HIGH alert only if it lasts this long
+    escalate_zones: tuple[str, ...] = ()  # ... with one of the people in one of these zones
     protected_classes: tuple[str, ...] = ("car", "motorcycle", "bicycle")  # vandalism: parked vehicles
     # Against flicker (chosen after the MOT17 replay test, docs/metrics.md):
     line_margin: float = 0.02    # a track's side of a line counts only when it is this far from the line
@@ -156,6 +159,8 @@ def load_rules(rules_path: Path | None = None, zones_path: Path | None = None
     for raw in rules_cfg.get("rules") or []:
         raw = dict(raw)
         raw["classes"] = tuple(raw.get("classes") or ())
+        if "escalate_zones" in raw:
+            raw["escalate_zones"] = tuple(raw["escalate_zones"] or ())
         if "protected_classes" in raw:
             raw["protected_classes"] = tuple(raw["protected_classes"] or ())
         try:
@@ -168,6 +173,8 @@ def load_rules(rules_path: Path | None = None, zones_path: Path | None = None
             raise ConfigError(f"rule {rule.id}: when must be always, night or day")
         if rule.severity not in ("low", "high"):
             raise ConfigError(f"rule {rule.id}: severity must be low or high")
+        if rule.review and rule.type != "action":
+            raise ConfigError(f"rule {rule.id}: review is only for action rules")
         if rule.type == "action" and rule.action not in ACTIONS:
             raise ConfigError(f"rule {rule.id}: action must be one of {sorted(ACTIONS)}")
         if rule.type.startswith("camera_") and rule.severity != "high":
@@ -442,9 +449,24 @@ class RuleEngine:
                 key = a.track_ids
                 present.add(key)
                 if self._trigger(rule, camera, key).update(True, ts) == Edge.FIRED:
-                    events.append(self._event(rule, camera, now, Edge.FIRED, a.track_ids[0], what))
+                    ev = self._event(rule, camera, now, Edge.FIRED, a.track_ids[0], what)
+                    if rule.review:  # weak detector: list it for the owner to look at, don't wake them
+                        ev = Event(ev.rule_id, ev.type, ev.camera, ev.time, ev.edge, ev.track_id,
+                                   "for review: " + what, "review")
+                    events.append(ev)
+                if rule.review and rule.escalate_zones:
+                    # Escalate once: it has lasted escalate_after_s AND someone involved is in a home zone.
+                    in_zone = any(point_in_polygon(anchor(by_id[i].box, width, height), geo.zones[z])
+                                  for i in a.track_ids if i in by_id for z in rule.escalate_zones if z in geo.zones)
+                    esc = self._trigger(rule, camera, ("escalate",) + key)
+                    esc.debounce_s, esc.cooldown_s = rule.escalate_after_s, rule.cooldown_s
+                    if esc.update(in_zone, ts) == Edge.FIRED:
+                        events.append(self._event(rule, camera, now, Edge.FIRED, a.track_ids[0],
+                                                  f"{what}, lasting {rule.escalate_after_s:.0f} s near "
+                                                  f"{'/'.join(rule.escalate_zones)}"))
+            escalating = {("escalate",) + k for k in present}
             for (rid, cam, key), trig in list(self.triggers.items()):
-                if rid == rule.id and cam == camera and key not in present:
+                if rid == rule.id and cam == camera and key not in present and key not in escalating:
                     trig.update(False, ts)
         return events
 

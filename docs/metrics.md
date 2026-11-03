@@ -576,4 +576,22 @@ Same 40 s run before and after: `uv run homeguard run --cameras mot09 mot04 --fa
 - **Where the time goes instead:** the per-camera models (pose, ReID). Batching *those* across cameras, or running each camera's post-detection work in parallel, is the next thing to try.
 - Compared with Phase 6 (≈ 14 fps per camera), the frame rate is lower now because pose actions and re-linking were added. Phase 6 had no pose.
 
+### 5. Fight review policy: false alarms on normal footage
+
+**Policy** (`configs/rules.yaml`, rule `fight`): a fight score ≥ 0.7 for the **same pair of people for 2 s** creates a **review** event. It is stored with status `review`, listed in the daily summary and the dashboard, and **not** sent as an instant alert. It becomes a **HIGH** alert only if it lasts 5 s with one of the two people inside a home zone (`escalate_zones`).
+
+`uv run python scripts/eval_fight_policy.py`, 2026-11-03 09:39. The real pipeline offline at each source's frame rate: YOLO26m → ByteTrack → re-link → YOLO26s-pose → ActionMonitor with `fight_gru_hardneg.pt` → only the fight rule. The escalation zones are the eval zones on MOT17-02/04/09 plus driveway/porch on the COCO loop. Raw: `~/hg-data/logs/eval_fight_policy_20261103_093938.json`.
+
+| Machine | Footage (nobody fights) | Seconds | Review events | HIGH alerts | Review / hour | HIGH / hour |
+|---|---|---|---|---|---|---|
+| lab PC | MOT17-02, 04, 05, 09 (used as hard negatives in training) | 132.2 | 0 | 0 | 0 | 0 |
+| lab PC | MOT17-10, 11, 13 (never seen in training) | 81.8 | 0 | 0 | 0 | 0 |
+| lab PC | COCO loop (60 still photos, often people close together) | 60.0 | 0 | 0 | 0 | 0 |
+
+**Read this carefully:**
+- **The raw model still fires on normal footage.** Measured inside the pipeline on MOT17-10 (people walking close in single file, moving camera), 98 of 204 sampled windows scored ≥ 0.7. MOT17-04 scored at most 0.31. What removes these is the **policy**: the same pair must keep a high score for 2 s. Plumbing check on MOT17-10 with the same rule: debounce 0 s gives 17 review events in 21.8 s, 1 s gives 2, 2 s gives 0. The high scores move between pairs, so they never last 2 s on one pair.
+- **Recall under the policy is unmeasured.** The public fight clips are about 2 s long, the same as the debounce, so they can't show whether a real 2+ s fight would pass. That needs longer clips: RWF-2000 (request pending) or your staged recordings (`docs/recording_guide.md`).
+- **"0 per hour" comes from only 274 s of footage.** It means "none seen in 4.6 minutes", not "never".
+- **Bug found and fixed while measuring:** the pipeline gave the fight model the detector's boxes, while it was trained on the pose model's boxes. The skeletons are scaled by box height, so the features differed. With pose boxes, MOT17-04's maximum score fell from 0.96 to 0.31; MOT17-10's high-score share stayed about the same (294/612 → 98/204, about 48 %). The pipeline now also gives the ActionMonitor the frame's own time instead of the wall clock, so offline replay samples at the right rate.
+
 ## Runtime (Phase 9)

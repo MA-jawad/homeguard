@@ -110,3 +110,13 @@ def test_housekeeping_expires_guests_and_purges_old_pending(tmp_path):
     hub.housekeeping(NOW)
     assert db.active_people(NOW) == {} and "bob" not in pipeline.gallery.templates
     assert db.delete_pending(event_id="old") == 0
+
+
+
+def test_review_events_are_stored_but_not_sent(tmp_path):
+    hub, pipeline, db, transport = make_hub(tmp_path)
+    r = EventRecord("rv1", NOW.isoformat(), "garden", "fight", "action", "review", "fired", 3, None,
+                    "for review: fight", None, 30.0)
+    n = len(transport.sent)
+    hub.on_records("garden", [r], NOW, 100.0)
+    assert db.get_event("rv1").status == "review" and len(transport.sent) == n
