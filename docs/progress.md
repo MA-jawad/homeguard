@@ -10,6 +10,7 @@ _Last update: 2026-11-01 (Phase 7 done)_
   - [x] 2a Background writer (bounded queue 512, one thread, FIFO): busy camera p95 253.7 -> 116.4 ms, fps 8.0 -> 10.6 (same run, GPU idle); 0 jobs dropped. 4 tests.
   - [x] 2b Telegram outbox (SQLite table, backoff 5 s..15 min with jitter, in-order, survives restarts, gives up after 24 h): simulated 5-min outage + restart: before 30 of 60 alerts lost, after 0 lost, all in order, max delay 300 s. 5 tests.
   - [x] 2c Track re-linking (position+size, optional OSNet): MOT17 ID switches static 106 -> 92, moving 250 -> 215; OSNet adds nothing and is 24x slower, so default = position. Events held-out precision 60 -> 61 % (recall 82 -> 86 %), tuned 62 -> 68 %; line counting 27 -> 29 of 38 matched, total 38 vs 38. 5 tests.
+  - [x] 2d Batched detection across cameras: FAILED to help (4 cams: 8.54 -> 8.05 fps each, +240 MB VRAM): detection is ~6 of ~115 ms per camera round; pose/ReID dominate. Kept as option, off by default.
   - [x] 7 LICENSE (AGPL-3.0-or-later, official gnu.org text) + pyproject licence field; lab phone IP in cameras.yaml replaced with a placeholder.
 
 ## Batch 2026-11-01 (new direction: general open-source product)

@@ -44,6 +44,7 @@ class PipelineConfig:
     snapshots: bool = True
     daily_summary_at: str | None = "21:00"
     relink: str = "position"
+    batch_detection: bool = False
     actions: bool | str = "auto"
     pose_model: str = "yolo26s-pose.pt"
     fight_model: str = "actions/fight_gru_hardneg.pt"
@@ -176,7 +177,8 @@ class Pipeline:
         return self.cameras[camera_id]
 
     def process(self, camera_id: str, frame: np.ndarray, now: datetime, grab_mono: float | None = None,
-                frame_age_s: float | None = 0.0) -> tuple[list[EventRecord], FrameTiming, sv.Detections]:
+                frame_age_s: float | None = 0.0, detections: sv.Detections | None = None,
+                detect_ms: float | None = None) -> tuple[list[EventRecord], FrameTiming, sv.Detections]:
         """Run one frame. `now` is the wall-clock time used by the rules (night hours);
         `grab_mono` is time.monotonic() when the frame was grabbed (for latency)."""
         t_start = time.perf_counter()
@@ -185,13 +187,15 @@ class Pipeline:
         cam.frames += 1
         mono = time.monotonic()
 
-        detections = self.detector.detect(frame)
+        if detections is None:  # not already detected in a batch with the other cameras
+            detections = self.detector.detect(frame)
         t1 = time.perf_counter()
         tracked = cam.tracker.update(detections)
         if cam.relinker is not None:
             tracked = cam.relinker.update(now.timestamp(), tracked, frame)
         t2 = time.perf_counter()
-        timing.detect, timing.track = (t1 - t_start) * 1000, (t2 - t1) * 1000
+        timing.detect = detect_ms if detect_ms is not None else (t1 - t_start) * 1000
+        timing.track = (t2 - t1) * 1000
 
         names = tracked.data.get("class_name", np.array([""] * len(tracked)))
         is_person = names == "person"

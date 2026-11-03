@@ -126,6 +126,7 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--recognition", action="store_true", help="enable the opt-in face/body recognition")
     parser.add_argument("--profile", help="hardware profile name (default: pipeline.yaml, usually auto)")
     parser.add_argument("--frame-skip", type=int, help="override the profile's frame skip")
+    parser.add_argument("--no-batch", action="store_true", help="detect camera by camera (pipeline.yaml batch_detection)")
     parser.add_argument("--seconds", type=float, default=0, help="stop after this long (0 = until Ctrl-C)")
     parser.add_argument("--stats-json", type=Path, help="write the run summary here")
     parser.add_argument("--no-snapshots", action="store_true")
@@ -160,6 +161,7 @@ def main(argv: list[str] | None = None) -> int:
         log.warning("%d cameras but profile %s is sized for %d: expect a low frame rate per camera",
                     len(cfg.cameras), profile.name, profile.max_cameras)
     skip = args.frame_skip or profile.frame_skip
+    batch_detect = cfg.batch_detection and not args.no_batch and len(cfg.cameras) > 1
     log.info("loading models (profile %s, frame skip %d, recognition %s)", profile.name, skip,
              "on" if cfg.recognition else "off")
     actions = profile.pose_ok if cfg.actions == "auto" else bool(cfg.actions)
@@ -188,6 +190,8 @@ def main(argv: list[str] | None = None) -> int:
         log.info("running %s (face on %s)", list(cfg.cameras), list(cfg.face_cameras))
         while not stop.is_set() and (not args.seconds or time.monotonic() - start < args.seconds):
             did_work = False
+            # 1. Collect the newest unprocessed frame of every camera.
+            batch = []  # (camera, frame, grab_ts, now)
             for c in cfg.cameras:
                 # Wait until `skip` new frames have arrived, then take the newest (frame skip from the profile).
                 item = readers[c].read_latest(newer_than=last_id[c] + skip - 1 if last_id[c] >= 0 else -1)
@@ -198,7 +202,16 @@ def main(argv: list[str] | None = None) -> int:
                         hub.on_records(c, records, now, time.monotonic())
                     continue
                 frame, grab_ts, last_id[c] = item
-                records, timing, _ = pipeline.process(c, frame, now, grab_ts, readers[c].frame_age())
+                batch.append((c, frame, grab_ts, now))
+            # 2. Detect on all of them at once (or one by one), then run the rest per camera.
+            dets: list = [None] * len(batch)
+            per_frame_ms = None
+            if batch and batch_detect:
+                dets, total_ms = pipeline.detector.detect_batch([b[1] for b in batch])
+                per_frame_ms = total_ms / len(batch)
+            for (c, frame, grab_ts, now), det in zip(batch, dets):
+                records, timing, _ = pipeline.process(c, frame, now, grab_ts, readers[c].frame_age(),
+                                                      detections=det, detect_ms=per_frame_ms)
                 if hub is not None:
                     hub.on_frame(c, frame, grab_ts, now)
                     hub.on_records(c, records, now, grab_ts)
@@ -220,6 +233,7 @@ def main(argv: list[str] | None = None) -> int:
         cpu = process.cpu_percent(None)
         result = summary(stats, elapsed, cpu, readers)
         result["profile"] = profile.name
+        result["batch_detection"] = batch_detect
     if hub is not None:
         hub.clips.flush()  # finish clips of the last events before exiting
         hub.writer.close()  # write everything still queued

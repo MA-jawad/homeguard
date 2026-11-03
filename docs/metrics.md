@@ -559,4 +559,21 @@ Same 40 s run before and after: `uv run homeguard run --cameras mot09 mot04 --fa
   - counting: 27 → 29 matched crossings, and the total now equals the truth (38 vs 38).
 - Most remaining false zone entries are people who reappear more than one body height from the predicted place, or after more than 3 s (full occlusion behind others in a crowd), which this conservative rule deliberately does not guess.
 
+### 4. Batched detection across cameras (negative result)
+
+`uv run python scripts/bench_multicam.py --seconds 90 --shared-only`, 2026-11-03 09:28–09:31. 4 public fake cameras (MOT17-02/04/09 1080p + COCO loop 720p), one process, profile `nvidia_cuda` (yolo26m PyTorch FP16), recognition on (faces on mot09), pose actions on, no storage. GPU idle before (nvidia-smi 0 %, no other compute process). Raw: `~/hg-data/logs/bench_multicam_20261103_093138.json`.
+
+| Machine | Detection | Processed fps per camera | Grab → done p50 (mot02 … replay) ms | Detect ms per frame (p50) | VRAM | CPU |
+|---|---|---|---|---|---|---|
+| lab PC | camera by camera (before) | **8.54** | 43.7 / 73.3 / 115.8 / 132.7 | **6.2** | **890 MB** | 318 % |
+| lab PC | batched, one call for all 4 frames | 8.05 | 69.5 / 91.7 / 129.5 / 139.3 | 7.5 | 1130 MB | 309 % |
+
+- **Batching was slower**, so it is off by default (`batch_detection: false`).
+  - **Detection is a small share** of each camera's ~115 ms round: pose ~10 ms, body ReID ~8 ms, faces 15 ms on the door camera, plus rules and tracking.
+  - **A batch of four mixed-size frames** (1080p and 720p, letterboxed together) took longer per frame than four single calls (7.5 vs 6.2 ms).
+  - **Every camera waits** for the whole batch before its own processing starts, so latency rises.
+  - **The batch needs more VRAM** (+240 MB).
+- **Where the time goes instead:** the per-camera models (pose, ReID). Batching *those* across cameras, or running each camera's post-detection work in parallel, is the next thing to try.
+- Compared with Phase 6 (≈ 14 fps per camera), the frame rate is lower now because pose actions and re-linking were added. Phase 6 had no pose.
+
 ## Runtime (Phase 9)

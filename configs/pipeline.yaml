@@ -21,6 +21,11 @@ fight_threshold: 0.7
 # reid = also require a matching OSNet appearance (slower, no better on MOT17); off.
 relink: position
 
+# Detect on all cameras' newest frames in ONE model call (PyTorch backend; exported engines have batch 1).
+# Off: measured slower on 4 cameras (8.05 vs 8.54 fps each, more VRAM; docs/metrics.md) because detection
+# is a small part of each frame's work; kept as an option for machines where it may help.
+batch_detection: false
+
 tamper_every_s: 1.0        # covered / moved check per camera
 forget_track_s: 30         # a tracker id unseen this long is ended in the identity resolver
 event_dir: null            # null = <HG_DATA_DIR or ~/hg-data>/events (snapshots + events.jsonl)

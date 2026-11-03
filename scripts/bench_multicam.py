@@ -26,14 +26,14 @@ CAMERAS = ["mot02", "mot04", "mot09", "replay"]
 FACE = "mot09"
 
 
-def command(cameras: list[str], seconds: float, stats: Path) -> list[str]:
+def command(cameras: list[str], seconds: float, stats: Path, batch: bool = True) -> list[str]:
     face = [FACE] if FACE in cameras else []
     return [sys.executable, str(REPO_ROOT / "scripts" / "vram_watch.py"), "--",
             sys.executable, "-m", "homeguard.main", "--cameras", *cameras, "--face-cameras", *face, "--recognition",
             "--profile", "nvidia_cuda",
             "--seconds", str(seconds), "--stats-json", str(stats), "--no-snapshots", "--no-storage",
             "--rules", str(REPO_ROOT / "configs/eval/mot17_rules.yaml"),
-            "--zones", str(REPO_ROOT / "configs/eval/mot17_zones.yaml")]
+            "--zones", str(REPO_ROOT / "configs/eval/mot17_zones.yaml")] + ([] if batch else ["--no-batch"])
 
 
 def vram_of(output: str) -> float | None:
@@ -52,17 +52,24 @@ def gpu_busy() -> str:
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("--seconds", type=float, default=120)
+    parser.add_argument("--shared-only", action="store_true", help="only the one-process run, batched and not")
     args = parser.parse_args()
     tmp = data_dir() / "tmp" / "bench_multicam"
     tmp.mkdir(parents=True, exist_ok=True)
     result = {"date": datetime.now().isoformat(timespec="seconds"), "seconds": args.seconds,
               "gpu_before": gpu_busy()}
 
-    # A) one process, all cameras, shared models
-    stats = tmp / "shared.json"
-    out = subprocess.run(command(CAMERAS, args.seconds, stats), capture_output=True, text=True).stdout
-    result["shared"] = {"vram_mb": vram_of(out), **json.loads(stats.read_text())}
-    print("shared:", json.dumps(result["shared"], indent=1))
+    # A) one process, all cameras, shared models: camera by camera, then batched detection
+    for key, batch in (("shared_sequential", False), ("shared_batched", True)):
+        stats = tmp / f"{key}.json"
+        out = subprocess.run(command(CAMERAS, args.seconds, stats, batch), capture_output=True, text=True).stdout
+        result[key] = {"vram_mb": vram_of(out), **json.loads(stats.read_text())}
+        print(key, json.dumps(result[key], indent=1))
+    if args.shared_only:
+        out_path = data_dir() / "logs" / f"bench_multicam_{datetime.now():%Y%m%d_%H%M%S}.json"
+        out_path.write_text(json.dumps(result, indent=1))
+        print(f"results -> {out_path}")
+        return
 
     # B) one process per camera, all at the same time
     result["gpu_between"] = gpu_busy()

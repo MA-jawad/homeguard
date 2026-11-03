@@ -111,6 +111,23 @@ class Detector:
     def detect(self, frame: np.ndarray) -> sv.Detections:
         return self.detect_timed(frame)[0]
 
+    def detect_batch(self, frames: list[np.ndarray]) -> tuple[list[sv.Detections], float]:
+        """Several frames (one per camera) in ONE model call; returns detections and total ms.
+
+        One call keeps the GPU busy with one bigger job instead of several small ones, each with its own
+        launch and synchronisation overhead. Exported engines here have a fixed batch of 1, so they
+        fall back to one call per frame."""
+        start = time.perf_counter()
+        if self.cfg.backend != "torch" or len(frames) == 1:
+            out = [self.detect(f) for f in frames]
+        else:
+            results = self.model.predict(frames, imgsz=self.cfg.imgsz, conf=self.cfg.conf,
+                                         classes=self.cfg.class_ids or None, max_det=self.cfg.max_det,
+                                         device=self.cfg.device, verbose=False,
+                                         quantize=16 if self.half else 32)
+            out = [sv.Detections.from_ultralytics(r) for r in results]
+        return out, (time.perf_counter() - start) * 1000
+
     def detect_timed(self, frame: np.ndarray) -> tuple[sv.Detections, StageTimes]:
         """Detect on one BGR frame (as OpenCV gives it). Boxes are in the frame's own pixels."""
         start = time.perf_counter()
