@@ -7,6 +7,7 @@ _Last update: 2026-11-01 (Phase 7 done)_
 ## Batch 2026-11-03
   - [x] 1 Security: httpx/httpcore/telegram loggers at WARNING; RedactSecrets filter on every handler (bot tokens incl. inside /bot<token>/ URLs, RTSP passwords, key=value secrets, tracebacks); test proves a token never reaches the log file (it caught a regex bug: \b fails inside "/bot123..."); scripts/scrub_logs.py scanned 65 files in ~/hg-data/logs + events: 0 contained secrets (the real bot never ran on this PC).
 
+  - [x] 2a Background writer (bounded queue 512, one thread, FIFO): busy camera p95 253.7 -> 116.4 ms, fps 8.0 -> 10.6 (same run, GPU idle); 0 jobs dropped. 4 tests.
   - [x] 7 LICENSE (AGPL-3.0-or-later, official gnu.org text) + pyproject licence field; lab phone IP in cameras.yaml replaced with a placeholder.
 
 ## Batch 2026-11-01 (new direction: general open-source product)

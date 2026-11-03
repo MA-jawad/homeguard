@@ -41,9 +41,10 @@ class EventRecord:
 
 
 class EventSink:
-    def __init__(self, folder: Path, snapshots: bool = True) -> None:
+    def __init__(self, folder: Path, snapshots: bool = True, writer=None) -> None:
         self.folder = folder
         self.snapshots = snapshots
+        self.writer = writer  # storage.writer.BackgroundWriter: JPEG + log line written off the camera loop
         self.folder.mkdir(parents=True, exist_ok=True)
         self.log_path = folder / "events.jsonl"
         self._lock = threading.Lock()
@@ -54,23 +55,36 @@ class EventSink:
         event_id = uuid.uuid4().hex[:10]
         snapshot = None
         if self.snapshots and frame is not None:
-            snapshot = self._snapshot(event, event_id, frame, box)
+            snapshot = self._snapshot_path(event, event_id)
+            if self.writer is not None:
+                # Copy now: the reader thread reuses its frame buffer. Encoding happens on the writer.
+                self.writer.submit("snapshot", self._draw_and_save, event, frame.copy(), box, snapshot)
+            else:
+                self._draw_and_save(event, frame, box, snapshot)
         record = EventRecord(event_id, event.time.isoformat(timespec="milliseconds"), event.camera, event.rule_id,
                              event.type, event.severity, event.edge.value, event.track_id, identity,
                              event.message, str(snapshot) if snapshot else None, latency_ms)
         with self._lock:
-            with self.log_path.open("a", encoding="utf-8") as f:
-                f.write(json.dumps(asdict(record)) + "\n")
             self.records.append(record)
+        if self.writer is not None:
+            self.writer.submit("event_log", self._append_log, record)
+        else:
+            self._append_log(record)
         log.info("EVENT [%s] %s on %s: %s (%s)", event.severity, event.rule_id, event.camera, event.message,
                  identity or "-")
         return record
 
-    def _snapshot(self, event: Event, event_id: str, frame: np.ndarray, box: tuple | None) -> Path:
-        day = self.folder / event.time.strftime("%Y-%m-%d")
-        day.mkdir(exist_ok=True)
-        path = day / f"{event.time:%H%M%S}_{event.camera}_{event.rule_id}_{event_id}.jpg"
-        view = frame.copy()  # never draw on the reader's shared frame
+    def _append_log(self, record: EventRecord) -> None:
+        with self._lock:
+            with self.log_path.open("a", encoding="utf-8") as f:
+                f.write(json.dumps(asdict(record)) + "\n")
+
+    def _snapshot_path(self, event: Event, event_id: str) -> Path:
+        return self.folder / event.time.strftime("%Y-%m-%d") / f"{event.time:%H%M%S}_{event.camera}_{event.rule_id}_{event_id}.jpg"
+
+    def _draw_and_save(self, event: Event, frame: np.ndarray, box: tuple | None, path: Path) -> None:
+        path.parent.mkdir(parents=True, exist_ok=True)
+        view = frame.copy() if self.writer is None else frame  # never draw on the reader's shared frame
         colour = SEVERITY_COLOUR.get(event.severity, (255, 255, 255))
         if box is not None:
             x1, y1, x2, y2 = (int(v) for v in box)
@@ -79,7 +93,6 @@ class EventSink:
         cv2.putText(view, f"{event.time:%Y-%m-%d %H:%M:%S}  {event.camera}  {event.severity.upper()}  {event.message}",
                     (8, 25), cv2.FONT_HERSHEY_SIMPLEX, 0.7, colour, 2, cv2.LINE_AA)
         cv2.imwrite(str(path), view, [cv2.IMWRITE_JPEG_QUALITY, 85])
-        return path
 
 
 def default_event_dir() -> Path:

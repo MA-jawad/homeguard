@@ -31,7 +31,8 @@ MAX_PENDING_BODY = 10  # newest body samples kept from an unknown person's track
 
 class EventHub:
     def __init__(self, pipeline, db: Database, clips: ClipRecorder, storage: StorageConfig,
-                 bot: AlertBot | None = None) -> None:
+                 bot: AlertBot | None = None, writer=None) -> None:
+        self.writer = writer  # storage.writer.BackgroundWriter; None = do the work right here (tests)
         self.pipeline = pipeline
         self.db = db
         self.clips = clips
@@ -41,8 +42,16 @@ class EventHub:
         self.last_visit_write: dict[tuple[str, int], datetime] = {}
         self.summary_sent_for: str | None = None
 
+    def _run(self, kind: str, fn, *args) -> None:
+        """Database, disk and network work: on the background writer if there is one."""
+        if self.writer is not None:
+            self.writer.submit(kind, fn, *args)
+        else:
+            fn(*args)
+
     def on_crossings(self, crossings) -> None:
-        self.db.add_crossings(crossings)
+        if crossings:
+            self._run("crossings", self.db.add_crossings, list(crossings))
 
     def maybe_send_summary(self, now: datetime) -> bool:
         """Send today's summary once, at the configured time (pipeline.yaml daily_summary_at)."""
@@ -73,7 +82,7 @@ class EventHub:
                 people = {name: pid for pid, name in self.db.active_people(now).items()}
             person_id = people.get(track.identity.name)
             if person_id is not None:
-                self.db.record_visit(person_id, camera, tid, now)
+                self._run("visit", self.db.record_visit, person_id, camera, tid, now)
                 self.last_visit_write[(cam, tid)] = now
 
     def on_records(self, camera: str, records: list[EventRecord], now: datetime, t: float) -> None:
@@ -81,17 +90,22 @@ class EventHub:
             job = None
             if r.edge == "fired":
                 job = self.clips.start(camera, r.id, t, now.strftime("%Y-%m-%d"))
-            self.db.add_event(r, clip=str(job.path) if job else None)
-            if is_unknown_person(r) and r.track_id is not None:
-                self._store_pending(camera, r, now)
-            if self.bot is not None and r.edge == "fired":
-                try:
-                    self.bot.alert(r)
-                except Exception:
-                    log.exception("telegram alert failed for %s (event is still in the database)", r.id)
-                if job is not None:
-                    threading.Thread(target=self._send_clip_when_done, args=(r.id, job), daemon=True,
-                                     name="clip-send").start()
+            # Copy what the background job needs NOW (tracks keep changing in the main loop).
+            pending = self._pending_samples(camera, r) if is_unknown_person(r) and r.track_id is not None else None
+            self._run("event", self._store_and_alert, r, job, pending, now)
+
+    def _store_and_alert(self, r: EventRecord, job, pending, now: datetime) -> None:
+        self.db.add_event(r, clip=str(job.path) if job else None)
+        if pending is not None:
+            self._store_pending(r, pending, now)
+        if self.bot is not None and r.edge == "fired":
+            try:
+                self.bot.alert(r)
+            except Exception:
+                log.exception("telegram alert failed for %s (event is still in the database)", r.id)
+            if job is not None:
+                threading.Thread(target=self._send_clip_when_done, args=(r.id, job), daemon=True,
+                                 name="clip-send").start()
 
     def _send_clip_when_done(self, event_id: str, job) -> None:
         if job.done.wait(self.storage.clips.post_s + 60):
@@ -100,12 +114,16 @@ class EventHub:
             except Exception:
                 log.exception("sending clip %s failed", job.path)
 
-    def _store_pending(self, camera: str, r: EventRecord, now: datetime) -> None:
+    def _pending_samples(self, camera: str, r: EventRecord) -> tuple[list, list]:
+        track = self.pipeline.identity.tracks.get((camera, r.track_id))
+        bodies = list(track.bodies[-MAX_PENDING_BODY:]) if track is not None else []
+        faces = list(self.pipeline.face_samples.get((camera, r.track_id), []))
+        return bodies, faces
+
+    def _store_pending(self, r: EventRecord, pending: tuple[list, list], now: datetime) -> None:
         if self.db.cipher is None:
             return  # no key: never store biometric vectors
-        track = self.pipeline.identity.tracks.get((camera, r.track_id))
-        bodies = track.bodies[-MAX_PENDING_BODY:] if track is not None else []
-        faces = self.pipeline.face_samples.get((camera, r.track_id), [])
+        bodies, faces = pending
         if bodies:
             self.db.add_embeddings(bodies, "body", now, event_id=r.id)
         if faces:

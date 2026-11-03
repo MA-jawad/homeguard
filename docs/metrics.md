@@ -487,4 +487,23 @@ Threshold sweep, GRU + hard negatives (CV on the fight clips; alarms on the held
 - **Next steps:** RWF-2000 (2000 real CCTV clips, needs your signed request, see `docs/data_requests.md`), longer windows, and an RGB motion stream.
 - **Climb, fall, run and crouch** are explainable rules in `vision/actions.py` with unit tests on synthetic skeletons, but **not evaluated on real footage**: no public dataset without a request (see `docs/data_requests.md`).
 
+## Fixes from the Phase 6/7 tests (2026-11-03)
+
+All on the lab PC (RTX 2000 Ada, Xeon w5-2565X), GPU idle before each run (nvidia-smi 0–4 %, no other compute process).
+
+### 1. Background writer (snapshots, event log, database rows, alerts off the camera loop)
+
+Same 40 s run before and after: `uv run homeguard run --cameras mot09 mot04 --face-cameras mot09 --recognition --profile nvidia_cuda --seconds 40 --bot-dry-run --rules configs/eval/mot17_rules.yaml --zones configs/eval/mot17_zones.yaml` with a throwaway `HG_EMBEDDING_KEY`. Two public fake cameras; faces on mot09, body ReID, pose actions, database, snapshots, clips and dry-run alerts all on. Raw: `~/hg-data/logs/e2e_before_writer.json`, `e2e_after_writer.json` (09:14 and 09:16).
+
+| Machine | Camera | Version | Processed fps | Grab → done p50 / **p95** ms | Events |
+|---|---|---|---|---|---|
+| lab PC | mot09 (busy shop front, faces) | before (writes in the loop) | 7.98 | 71.8 / **253.7** | 39 |
+| | | **after (background writer)** | **10.61** | 71.9 / **116.4** | 45 |
+| | mot04 | before | 8.01 | 55.1 / **166.3** | 17 |
+| | | **after** | **10.66** | 53.4 / **94.2** | 17 |
+
+- **p95 latency is cut by about half** (254 → 116 ms on the busy camera), and throughput rises by a third (8.0 → 10.6 fps), because JPEG encoding, SQLite commits and alert sending no longer stop the loop. p50 is unchanged: most frames have no event.
+- Writer stats for the after-run: 219 jobs done, 0 failed, **0 dropped**, peak queue 16 of 512.
+- The earlier "231 ms" (Phase 7) was on a shared GPU and without pose; this "before" was re-measured under today's conditions so the comparison is fair.
+
 ## Runtime (Phase 9)

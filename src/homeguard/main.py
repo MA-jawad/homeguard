@@ -41,6 +41,7 @@ from homeguard.storage.clips import ClipRecorder
 from homeguard.storage.config import load_storage_config
 from homeguard.storage.crypto import EmbeddingCipher, KeyMissing
 from homeguard.storage.db import Database
+from homeguard.storage.writer import BackgroundWriter
 
 log = logging.getLogger("homeguard.main")
 
@@ -88,7 +89,9 @@ def build_hub(pipeline: Pipeline, bot_dry_run: bool):
     for cam_id in pipeline.cfg.cameras:
         db.upsert_camera(cam_id, role="door" if cam_id in pipeline.cfg.face_cameras else "")
     clips = ClipRecorder(storage.clips, storage.media_dir)
-    hub = EventHub(pipeline, db, clips, storage)
+    writer = BackgroundWriter()
+    pipeline.sink.writer = writer  # snapshots + event log off the camera loop too
+    hub = EventHub(pipeline, db, clips, storage, writer=writer)
     token, chat = os.environ.get("TELEGRAM_BOT_TOKEN"), os.environ.get("TELEGRAM_CHAT_ID")
     transport = None
     if bot_dry_run:
@@ -211,6 +214,9 @@ def main(argv: list[str] | None = None) -> int:
         result["profile"] = profile.name
     if hub is not None:
         hub.clips.flush()  # finish clips of the last events before exiting
+        hub.writer.close()  # write everything still queued
+        result["writer"] = hub.writer.stats()
+        log.info("background writer: %s", hub.writer.stats())
     if transport is not None and hasattr(transport, "stop"):
         transport.stop()
     log.info("stopped; summary %s", json.dumps(result))
