@@ -278,3 +278,12 @@ One entry per choice: what we picked, the alternatives, and why.
 - **Outbox in SQLite:** backoff 5 s → 15 min with jitter, in-order delivery, give up after 24 h. 0 of 60 alerts lost in a simulated 5-minute outage with a restart, vs 30 lost before.
 - **Re-linking by predicted position and size:** ID switches −13 % (static) / −14 % (moving). OSNet appearance added nothing at 24× the cost, so position is the default.
 - **Batched detection across cameras: off.** It was measured slower: 8.05 vs 8.54 fps per camera, and +240 MB VRAM.
+
+### 2026-11-03: Night detector, second try: plan and keep rule (fixed before training)
+
+- **Plan:** fine-tune YOLO26m on a **day + night mix** (`training/prepare_night_mix.py`, `training/finetune_night_mix.py`):
+  - ExDark train (3,000) with **all 12 ExDark classes** labelled under their COCO ids (the first try dropped 8 of them, so buses, dogs and chairs in the dark were taught as background);
+  - 3,000 random **COCO train2017** images containing a person / bicycle / car / motorcycle, with all 80 classes labelled (seed 0), so daylight stays in training. Downloaded one by one (~0.5 GB) instead of the 18 GB zip;
+  - backbone frozen (10 layers), AdamW **lr 0.0002** (was 0.001), **10 epochs** (was 30);
+  - checkpoint chosen on **day + night validation** (ExDark val + 500 other COCO *train* images), never on a test set.
+- **Keep rule (unchanged):** replace the default only if ExDark **test** mAP50-95 (4 classes) improves **and** COCO **val2017** mAP50-95 (4 classes, 5,000 images) drops by ≤ 0.01.
