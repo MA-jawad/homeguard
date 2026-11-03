@@ -82,7 +82,8 @@ nvidia-smi                           # GPU and VRAM check
 - From 2026-11-01: new direction, a general open-source product on unknown hardware (`docs/ROADMAP.md`).
 - Phase 8 done: hardware probe + profiles (TensorRT 10.16 / PyTorch CUDA / OpenVINO / ONNX Runtime), benchmarked on the lab PC; CPU-only end to end works (OpenVINO yolo26s).
 - Phase 9 mostly done: line counting (-8 % vs MOT17 truth), pose-based fight GRU (~0.69 F1, still too many false alarms; needs RWF-2000), explainable climb/crouch/fall/run/vandalism rules (unit-tested, not yet evaluated on real footage), bike-theft interaction; all HIGH severity.
-- Phase 10 partly done: `homeguard` CLI (doctor/init/run), README, CPU CI, `.claude/settings.json`. Dashboard (zone drawing) not started.
+- Phase 10 mostly done: `homeguard` CLI (doctor/init/run), README, CPU CI (reproduced locally; GitHub result not visible: private repo), `.claude/settings.json`, local dashboard (FastAPI, 127.0.0.1:8090: live, events, review list, counts, people, zone drawing, /health).
+- 2026-11-03 fixes: log redaction of tokens, background writer (busy p95 254 -> 116 ms), Telegram outbox (0 of 60 lost in a simulated outage), track re-linking (ID switches -13 %), fight -> review list unless long and near a home zone, AGPL-3.0-or-later LICENSE.
 - Phase 11 done: `docs/licenses.md` (recommend AGPL-3.0-or-later; LICENSE file is the owner's call), secret scan clean.
 
 Data, weights and recordings live outside the repo in `~/hg-data/` (override with `HG_DATA_DIR`).

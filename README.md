@@ -27,9 +27,11 @@ uv run homeguard run                     # start (Ctrl-C stops cleanly)
 uv run homeguard run --bot-dry-run       # try it without Telegram: alerts are written to the log
 ```
 
+While it runs, the **dashboard** is at http://127.0.0.1:8090 (this machine only): live view, events with snapshot and clip, the review list (possible fights wait there instead of waking you), IN/OUT counts per line, known people and guests, zone/line drawing (saved to `configs/zones.yaml`), and `/health`. `--dashboard-port 0` turns it off.
+
 Models are downloaded on first run into `~/hg-data` (or `HG_DATA_DIR`), never into the repository. TensorRT/OpenVINO versions are built on your machine on first use; building a TensorRT engine can take a few minutes.
 
-Draw zones and lines in `configs/zones.yaml` (normalised 0–1 coordinates; a dashboard for drawing is on the roadmap), and choose the alerts and their severity in `configs/rules.yaml`.
+Draw zones and lines in the dashboard (or `configs/zones.yaml`, normalised 0–1 coordinates), and choose the alerts and their severity in `configs/rules.yaml`.
 
 ## Hardware profiles
 
