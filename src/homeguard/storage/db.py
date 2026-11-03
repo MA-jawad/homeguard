@@ -109,6 +109,25 @@ class LineCount(Base):
     count: Mapped[int] = mapped_column(Integer, default=0)
 
 
+class OutboxMessage(Base):
+    """A Telegram message waiting to be delivered (or delivered / given up). Survives restarts."""
+    __tablename__ = "outbox"
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime)
+    chat_id: Mapped[int] = mapped_column(Integer)
+    kind: Mapped[str] = mapped_column(String(16))           # alert | clip | summary
+    event_id: Mapped[str | None] = mapped_column(String(32), nullable=True)
+    text: Mapped[str] = mapped_column(String(4000), default="")
+    photo: Mapped[str | None] = mapped_column(String(500), nullable=True)
+    video: Mapped[str | None] = mapped_column(String(500), nullable=True)
+    buttons: Mapped[str | None] = mapped_column(String(1000), nullable=True)  # JSON [[["text","data"], ...]]
+    status: Mapped[str] = mapped_column(String(8), default="pending", index=True)  # pending | sent | failed
+    attempts: Mapped[int] = mapped_column(Integer, default=0)
+    next_attempt_at: Mapped[datetime] = mapped_column(DateTime)
+    sent_at: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
+    last_error: Mapped[str | None] = mapped_column(String(300), nullable=True)
+
+
 class Database:
     def __init__(self, path: Path | str, cipher: EmbeddingCipher | None = None) -> None:
         url = "sqlite://" if str(path) == ":memory:" else f"sqlite:///{Path(path).expanduser()}"

@@ -506,4 +506,21 @@ Same 40 s run before and after: `uv run homeguard run --cameras mot09 mot04 --fa
 - Writer stats for the after-run: 219 jobs done, 0 failed, **0 dropped**, peak queue 16 of 512.
 - The earlier "231 ms" (Phase 7) was on a shared GPU and without pose; this "before" was re-measured under today's conditions so the comparison is fair.
 
+### 2. Telegram outbox with retry and backoff
+
+`uv run python scripts/sim_telegram_outage.py`, 2026-11-03 (simulated clock and transport, no network; output saved to `~/hg-data/logs/sim_telegram_outage_20261103.json`):
+- 60 high alerts, one every 10 s for 10 minutes;
+- the network is **down from minute 2 to minute 7**;
+- the process **restarts at minute 5**: a new bot over the same SQLite file;
+- the retry loop runs every 2 s.
+
+| Version | Alerts | Delivered | Lost | Longest delay | In order |
+|---|---|---|---|---|---|
+| before (direct send, Phase 7) | 60 | 30 | **30** | 0 s | yes |
+| **after (outbox in SQLite, backoff 5 s → 15 min, ±20 % jitter)** | 60 | **60** | **0** | 300 s | yes |
+
+- The longest delay is exactly the outage: the first alert sent into the outage waits until the network is back.
+- The first outbox version delivered all 60 but **out of order**, because each message backed off on its own schedule. Delivery now sends everything pending up to the newest due message, oldest first, and stops at the first failure.
+- Messages older than 24 h are marked `failed` (kept in the database, not sent).
+
 ## Runtime (Phase 9)

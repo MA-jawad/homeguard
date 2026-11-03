@@ -28,6 +28,7 @@ import psutil
 from dotenv import load_dotenv
 
 from homeguard.bot.alerts import AlertBot
+from homeguard.bot.outbox import Outbox
 from homeguard.bot.transport import FakeTransport, TelegramTransport
 from homeguard.config import REPO_ROOT, data_dir, load_cameras
 from homeguard.events.rules import RuleEngine
@@ -104,7 +105,14 @@ def build_hub(pipeline: Pipeline, bot_dry_run: bool):
     else:
         log.warning("no TELEGRAM_BOT_TOKEN/TELEGRAM_CHAT_ID: events go to the database only")
     if transport is not None:
-        hub.bot = AlertBot(transport, db, int(chat), on_guest_added=hub.refresh_galleries)
+        outbox = Outbox(db, transport)
+        hub.bot = AlertBot(transport, db, int(chat), on_guest_added=hub.refresh_galleries, outbox=outbox)
+        # Retry loop for messages that failed (network down) or were left from the last run.
+        hub.outbox_stop = threading.Event()
+        threading.Thread(target=outbox.run_forever, args=(hub.outbox_stop,), daemon=True, name="outbox").start()
+        left = outbox.pending_count()
+        if left:
+            log.info("outbox: %d message(s) from earlier still to deliver", left)
     n = hub.load_face_gallery(datetime.now())
     log.info("storage: %s; %d people with faces in the gallery; bot: %s", storage.db_path, n,
              type(transport).__name__ if transport else "off")
@@ -215,6 +223,8 @@ def main(argv: list[str] | None = None) -> int:
     if hub is not None:
         hub.clips.flush()  # finish clips of the last events before exiting
         hub.writer.close()  # write everything still queued
+        if getattr(hub, "outbox_stop", None) is not None:
+            hub.outbox_stop.set()
         result["writer"] = hub.writer.stats()
         log.info("background writer: %s", hub.writer.stats())
     if transport is not None and hasattr(transport, "stop"):

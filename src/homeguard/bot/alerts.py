@@ -59,7 +59,8 @@ def is_unknown_person(record: EventRecord) -> bool:
 class AlertBot:
     def __init__(self, transport: Transport, db: Database, chat_id: int,
                  on_guest_added: Callable[[str, datetime], None] | None = None,
-                 clock: Callable[[], datetime] = datetime.now) -> None:
+                 clock: Callable[[], datetime] = datetime.now, outbox=None) -> None:
+        self.outbox = outbox  # bot/outbox.py: alerts, clips and summaries survive network drops and restarts
         self.transport = transport
         self.db = db
         self.chat_id = chat_id
@@ -74,6 +75,12 @@ class AlertBot:
         if is_unknown_person(record):
             buttons = [[Button("❌ Intruder", f"intruder:{record.id}"),
                         Button("✅ Allow as guest", f"guest:{record.id}")]]
+        if self.outbox is not None:
+            self.outbox.enqueue(self.chat_id, "alert", caption(record), event_id=record.id,
+                                photo=Path(record.snapshot) if record.snapshot else None, video=clip, buttons=buttons)
+            self.outbox.deliver_due()
+            row = self.db.get_event(record.id)
+            return row.telegram_message_id if row else None
         photo = Path(record.snapshot) if record.snapshot and Path(record.snapshot).is_file() else None
         message_id = self.transport.send(self.chat_id, caption(record), photo=photo,
                                          video=clip if clip and Path(clip).is_file() else None, buttons=buttons)
@@ -88,12 +95,20 @@ class AlertBot:
         if len(lines) == 1:
             lines.append("No counting-line crossings.")
         lines.append("Alerts: " + (", ".join(f"{n} {sev}" for sev, n in sorted(events_by_severity.items())) or "none"))
+        if self.outbox is not None:
+            self.outbox.enqueue(self.chat_id, "summary", "\n".join(lines))
+            self.outbox.deliver_due()
+            return 0
         return self.transport.send(self.chat_id, "\n".join(lines))
 
     def send_clip(self, event_id: str, clip: Path) -> None:
         """Clips finish a few seconds after the alert (they include time AFTER the event)."""
         if Path(clip).is_file():
-            self.transport.send(self.chat_id, f"Clip for event {event_id}", video=Path(clip))
+            if self.outbox is not None:
+                self.outbox.enqueue(self.chat_id, "clip", f"Clip for event {event_id}", event_id=event_id, video=Path(clip))
+                self.outbox.deliver_due()
+            else:
+                self.transport.send(self.chat_id, f"Clip for event {event_id}", video=Path(clip))
 
     # -- in --
 
