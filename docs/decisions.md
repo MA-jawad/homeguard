@@ -260,3 +260,21 @@ One entry per choice: what we picked, the alternatives, and why.
 - **TensorRT 10.16, not 11:** Ultralytics' TensorRT 11 export path needs NVIDIA ModelOpt, which pins its own onnxruntime-gpu and could clash with ours. TensorRT 10 still has the FP16/INT8 builder flags.
 - **Caveat:** the benchmark CPU has AMX, so OpenVINO runs "FP32" in bf16 and INT8 brought no speed-up. On CPUs without AMX, INT8 may be worth enabling (`int8: true`); a user can switch it in the profile.
 - **Revisit if:** benchmarks on real home machines (laptop, mini PC, Raspberry Pi-class hardware) disagree. Add profiles for them rather than changing these.
+
+### 2026-11-03: Keep the default detector; ExDark-only fine-tune rejected
+
+- **Choice:** YOLO26m (COCO) stays the default for day and night.
+- **Why:** under the rule fixed before training (night must improve and day may drop ≤ 0.01 mAP50-95), the ExDark fine-tune failed. Night went 0.432 → 0.494, but day (COCO val, 4 classes) fell 0.527 → 0.223. It forgot daytime scenes.
+- **Next:** mix day and night data (COCO train2017 as replay, about 19 GB), fewer epochs, and select the checkpoint on day + night together. Weights trained on ExDark are non-commercial (docs/licenses.md).
+
+### 2026-11-03: Fight detections go to a review list
+
+- **Choice:** the fight rule creates a `review` event (stored, shown in the dashboard and the daily summary, no push alert). It escalates to a HIGH alert only if the same pair keeps a high score for 5 s with one of them in a home zone.
+- **Why:** the fight model is weak (CV F1 0.687) and fires on people walking close together (48 % of windows on MOT17-10). Under the policy, normal footage gave 0 reviews and 0 alerts in 274 s. Recall on real fights under the 2 s / 5 s persistence is not measured yet (public clips are about 2 s long). Staged recordings (`docs/recording_guide.md`) or RWF-2000 are needed.
+
+### 2026-11-03: Reliability: background writer, Telegram outbox, re-linking; batching off
+
+- **Background writer:** one thread, a bounded FIFO queue (512), drops counted rather than blocking. Busy-camera p95 254 → 116 ms.
+- **Outbox in SQLite:** backoff 5 s → 15 min with jitter, in-order delivery, give up after 24 h. 0 of 60 alerts lost in a simulated 5-minute outage with a restart, vs 30 lost before.
+- **Re-linking by predicted position and size:** ID switches −13 % (static) / −14 % (moving). OSNet appearance added nothing at 24× the cost, so position is the default.
+- **Batched detection across cameras: off.** It was measured slower: 8.05 vs 8.54 fps per camera, and +240 MB VRAM.

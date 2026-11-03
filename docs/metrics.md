@@ -594,4 +594,27 @@ Same 40 s run before and after: `uv run homeguard run --cameras mot09 mot04 --fa
 - **"0 per hour" comes from only 274 s of footage.** It means "none seen in 4.6 minutes", not "never".
 - **Bug found and fixed while measuring:** the pipeline gave the fight model the detector's boxes, while it was trained on the pose model's boxes. The skeletons are scaled by box height, so the features differed. With pose boxes, MOT17-04's maximum score fell from 0.96 to 0.31; MOT17-10's high-score share stayed about the same (294/612 → 98/204, about 48 %). The pipeline now also gives the ActionMonitor the frame's own time instead of the wall clock, so offline replay samples at the right rate.
 
+### 6. Night detection: fine-tuning YOLO26m on ExDark (rejected by the pre-set rule)
+
+`uv run python training/prepare_exdark.py && uv run python training/finetune_exdark.py`, 2026-11-03 10:38–11:12, lab PC (RTX 2000 Ada, GPU idle at start).
+- **Data:** ExDark with the **official split** (3,000 train / 1,800 val / 2,563 test images; 5,462 / 3,298 / 3,814 boxes of person, bicycle, car, motorbike). Images come from the Hugging Face copy `fuhao7i/ExDark` (7,363 original images, complete), because the official Google Drive files were quota-blocked.
+- **Training:** YOLO26m with its 80-class head kept, backbone frozen (10 layers), AdamW lr 0.001, 30 epochs, seed 0. Training took 31.6 min; the best checkpoint was the last epoch (val mAP50-95 0.522).
+- **Evaluation:** our 4 classes, conf 0.001, 640 px, FP16, the same images for both models.
+- **Rule** (committed in 3efa83e before training): keep only if night mAP50-95 improves **and** day mAP50-95 drops ≤ 0.01.
+- **Raw:** `~/hg-data/logs/finetune_exdark_20261103_111223.json`.
+
+| Machine | Model | Night: ExDark test mAP50-95 / mAP50 | Day: COCO val (5000) mAP50-95 / mAP50 |
+|---|---|---|---|
+| lab PC | YOLO26m (default, before) | 0.432 / 0.772 | **0.527** / 0.763 |
+| lab PC | YOLO26m fine-tuned on ExDark | **0.494** / 0.781 | 0.223 / 0.456 |
+
+Per class (mAP50-95), before → after:
+- **Night:** person 0.428 → 0.480, bicycle 0.441 → 0.551, car 0.459 → 0.556, motorcycle 0.401 → 0.389.
+- **Day:** person 0.630 → 0.309, bicycle 0.410 → 0.156, car 0.520 → 0.186, motorcycle 0.548 → 0.242.
+
+**Decision: rejected.** Night +0.062, but day −0.304, far beyond the 0.01 allowed. **The default detector is unchanged.** The fine-tuned weights stay in `~/hg-data/runs/exdark/` only, not used, and non-commercial (ExDark terms).
+- **Catastrophic forgetting.** The model was trained only on dark images, and ExDark leaves some people and vehicles unlabelled, so it learns to call them background. This also hurts in daylight.
+- **The default model is already decent at night:** 0.432 on ExDark vs 0.527 in daylight.
+- **Next:** train on a **mix** of day and night images (COCO train2017 as a replay set alongside ExDark; COCO val stays the day test set), fewer epochs, and select the checkpoint by day + night mAP together.
+
 ## Runtime (Phase 9)
