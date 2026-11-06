@@ -7,13 +7,30 @@ profile: auto              # auto = probe the hardware (configs/profiles.yaml); 
 # Turn it on only with the consent of the people who will be enrolled (docs/decisions.md).
 recognition: false
 face_cameras: []           # door cameras: SCRFD + ArcFace run only here (needs recognition: true)
-reid_every_n: 5            # embed each person track's body crop every Nth processed frame
+# Body ReID is gated (pipeline.py _reid_due): a track whose identity is still open (pending/ambiguous)
+# is embedded every reid_new_every_n frames; once decided, every reid_every_n frames. All crops of all
+# cameras go through OSNet in one call. fixed = the old rule (every reid_every_n frames, every track).
+reid_schedule: adaptive
+reid_every_n: 15
+reid_new_every_n: 2
 min_reid_height_px: 64     # person boxes shorter than this are too small for useful body ReID
 
 # Suspicious activity from body pose (fight, climb, crouch, fall, run, vandalism). auto = on when the
 # hardware profile has room for the pose model (profiles.yaml pose_ok); true / false to force.
 actions: auto
 pose_model: yolo26s-pose.pt
+pose_backend: auto         # auto = same runtime as the detector (TensorRT / PyTorch / OpenVINO / ONNX)
+# Pose runs only when the action monitor wants a sample (10 fps) and only for people a skeleton rule can
+# use (pipeline.py _pose_needs): a camera-wide action rule (the shipped fight/fall/climb/run) = everybody
+# on that camera; a rule with a zone = people in/near that zone (pose_zone_margin body heights); the
+# vandalism rule = people near a parked vehicle (still for parked_after_s, within near_vehicle heights).
+# No skeleton rule active on a camera at this hour = no pose there at all.
+pose_scope: rules          # rules | all
+pose_zone_margin: 0.5
+parked_after_s: 5.0
+near_vehicle: 1.0
+pose_mode: frame           # frame = whole frame per camera | crops = one batched call of person crops
+pose_imgsz: 320            # crops mode only (whole frames use 640, like the training data)
 fight_model: actions/fight_gru_hardneg.pt   # under weights_dir; if missing, the explainable rule is used
 fight_threshold: 0.7
 

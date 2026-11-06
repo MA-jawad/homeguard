@@ -287,3 +287,14 @@ One entry per choice: what we picked, the alternatives, and why.
   - backbone frozen (10 layers), AdamW **lr 0.0002** (was 0.001), **10 epochs** (was 30);
   - checkpoint chosen on **day + night validation** (ExDark val + 500 other COCO *train* images), never on a test set.
 - **Keep rule (unchanged):** replace the default only if ExDark **test** mAP50-95 (4 classes) improves **and** COCO **val2017** mAP50-95 (4 classes, 5,000 images) drops by ≤ 0.01.
+
+### 2026-11-03: Gating and batching ReID and pose; whole-frame pose stays
+
+- **ReID:** `reid_schedule: adaptive`. Undecided tracks (pending or ambiguous) are embedded every 2nd frame, decided ones every 15th; door tracks named by face stay fast because they build today's gallery. All cameras' crops go through OSNet in one call.
+  - Alternative: the old fixed "every 5th frame for every track", kept as `reid_schedule: fixed`. It spent ~9 ms per camera frame on tracks already decided.
+- **Pose gating follows the rules, not just the zones.** Pose runs only when the action monitor takes a 10 fps sample, and only for people some active skeleton rule can use: a camera-wide rule means everybody, a zone rule means people at that zone, vandalism means people near a parked vehicle.
+  - Rejected: "only people in any zone". It changed which pair the camera-wide fight model sees and produced a new false review on MOT17-04.
+  - Consequence: with the shipped camera-wide fight/fall/climb/run rules, gating by place saves little. Users who bind those rules to zones get the saving.
+- **Whole-frame pose, not crops.** Crops batched across cameras were measured slower whenever more than ~2 people need a skeleton (~1 ms per crop even with TensorRT vs ~5 ms per whole frame). Kept as `pose_mode: crops`.
+- **One round for all cameras when ReID or pose is on:** fps +39 % (PyTorch) / +85 % (TensorRT), worst-camera p95 lower. The cost is that the first camera's latency rises to the round time (~110 ms / ~82 ms p50). Accepted, because alerts need debounce of 0.5–5 s anyway. Without ReID/pose (CPU profiles) cameras are handled one by one.
+- **Pose and OSNet follow the detector's backend** (TensorRT / OpenVINO / ONNX). The OSNet TensorRT engine keeps its instance-norm layers in FP32: plain FP16 crashed (CUDA error 720) in TensorRT 10.16 on this GPU.

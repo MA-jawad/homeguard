@@ -35,7 +35,7 @@ from homeguard.events.rules import RuleEngine
 from homeguard.ingest.reader import CameraReader
 from homeguard.logging_setup import setup_logging
 from homeguard.hub import EventHub
-from homeguard.pipeline import Pipeline, load_pipeline_config
+from homeguard.pipeline import FrameInput, Pipeline, load_pipeline_config
 from homeguard.runtime.hardware import probe
 from homeguard.runtime.profiles import choose, load_profiles
 from homeguard.storage.clips import ClipRecorder
@@ -56,7 +56,7 @@ class Stats:
         self.total_ms: list[float] = []     # time inside Pipeline.process
         self.event_latency_ms: list[float] = []
         self.events = 0
-        self.stage_ms: dict[str, list[float]] = {k: [] for k in ("detect", "track", "face", "reid", "pose", "rules")}
+        self.stage_ms: dict[str, list[float]] = {k: [] for k in ("detect", "track", "face", "reid", "pose", "events")}
 
 
 def summary(stats: dict[str, Stats], elapsed: float, cpu_percent: float, readers: dict[str, CameraReader]) -> dict:
@@ -73,6 +73,9 @@ def summary(stats: dict[str, Stats], elapsed: float, cpu_percent: float, readers
             "pipeline_ms_p50": pct(s.total_ms, 50), "pipeline_ms_p95": pct(s.total_ms, 95),
             "events": s.events, "event_latency_ms_p50": pct(s.event_latency_ms, 50),
             "stage_ms_p50": {k: pct(v, 50) for k, v in s.stage_ms.items()},
+            "stage_ms_p95": {k: pct(v, 95) for k, v in s.stage_ms.items()},
+            # Mean is what adds up to the frame budget: a stage that runs on 1 frame in 5 has a p50 of 0.
+            "stage_ms_mean": {k: round(float(np.mean(v)), 2) if v else None for k, v in s.stage_ms.items()},
         }
     return out
 
@@ -161,14 +164,21 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--rules", type=Path, help="rules file (default configs/rules.yaml)")
     parser.add_argument("--zones", type=Path, help="zones file (default configs/zones.yaml)")
     parser.add_argument("--no-storage", action="store_true", help="no database, clips or alerts (benchmarks)")
+    parser.add_argument("--set", nargs="*", default=[], metavar="KEY=VALUE",
+                        help="override pipeline.yaml settings, e.g. --set actions=true reid_schedule=fixed")
     parser.add_argument("--bot-dry-run", action="store_true",
                         help="log the Telegram messages instead of sending them (no token needed)")
     args = parser.parse_args(argv)
     setup_logging(log_file=data_dir() / "logs" / "homeguard_main.log")
 
+    import yaml
+    overrides = {}
+    for item in args.set:
+        key, _, value = item.partition("=")
+        overrides[key] = yaml.safe_load(value)  # "true" -> True, "15" -> 15, "rules" -> "rules"
     cfg = load_pipeline_config(cameras=args.cameras, face_cameras=args.face_cameras,
                                snapshots=False if args.no_snapshots else None,
-                               recognition=True if args.recognition else None)
+                               recognition=True if args.recognition else None, **overrides)
     all_cams = load_cameras()
     missing = [c for c in cfg.cameras if c not in all_cams]
     if missing:
@@ -238,13 +248,16 @@ def main(argv: list[str] | None = None) -> int:
             if batch and batch_detect:
                 dets, total_ms = pipeline.detector.detect_batch([b[1] for b in batch])
                 per_frame_ms = total_ms / len(batch)
-            for (c, frame, grab_ts, now), det in zip(batch, dets):
-                records, timing, _ = pipeline.process(c, frame, now, grab_ts, readers[c].frame_age(),
-                                                      detections=det, detect_ms=per_frame_ms)
+            # 3. Everything after detection: per camera, except ReID and pose, which run once for the
+            #    crops of all cameras (Pipeline.process_batch).
+            inputs = [FrameInput(c, frame, now, grab_ts, readers[c].frame_age(), det, per_frame_ms)
+                      for (c, frame, grab_ts, now), det in zip(batch, dets)]
+            def finish(c, frame, grab_ts, now, records, timing) -> None:
+                """Hand one camera's results on (events, clips, counts) and record its stats."""
                 if hub is not None:
                     hub.on_frame(c, frame, grab_ts, now)
                     hub.on_records(c, records, now, grab_ts)
-                    hub.on_crossings(pipeline.last_crossings)
+                    hub.on_crossings(pipeline.crossings.get(c, []))
                 s = stats[c]
                 s.frames += 1
                 s.total_ms.append(timing.total)
@@ -253,7 +266,18 @@ def main(argv: list[str] | None = None) -> int:
                 s.latency_ms.append((time.monotonic() - grab_ts) * 1000)
                 s.events += len(records)
                 s.event_latency_ms += [r.latency_ms for r in records if r.latency_ms is not None]
-                did_work = True
+
+            if inputs and (pipeline.reid is not None or pipeline.pose is not None):
+                # ReID / pose of all cameras in one call: every camera's results are ready together.
+                for (c, frame, grab_ts, now), (records, timing, _) in zip(batch, pipeline.process_batch(inputs)):
+                    finish(c, frame, grab_ts, now, records, timing)
+            else:
+                # Nothing to batch (no ReID, no pose, e.g. the CPU profiles): each camera's results go out
+                # as soon as they are ready, not after the last camera (measured: +10 ms p50 otherwise).
+                for (c, frame, grab_ts, now), one in zip(batch, inputs):
+                    records, timing, _ = pipeline.process_batch([one])[0]
+                    finish(c, frame, grab_ts, now, records, timing)
+            did_work = did_work or bool(inputs)
             if not did_work:
                 time.sleep(0.002)  # nothing new from any camera: do not spin the CPU
             if hub is not None:

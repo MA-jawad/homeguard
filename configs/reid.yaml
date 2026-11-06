@@ -8,4 +8,5 @@ half: true                # FP16 on GPU
 height: 256               # OSNet was trained on 256x128 person crops
 width: 128
 batch_size: 32            # crops per GPU call
+backend: auto             # auto = the detector's runtime from the hardware profile | torch | tensorrt | onnx | openvino
 flip: false               # also embed the mirrored crop and average (test-time augmentation)

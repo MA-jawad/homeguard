@@ -66,16 +66,28 @@ def frames(source):
 
 
 def main() -> None:
+    import argparse
+    parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    parser.add_argument("--pose-scope", choices=["rules", "all"], help="override pipeline.yaml pose_scope")
+    parser.add_argument("--pose-fp32", action="store_true", help="run the pose model in FP32 (diagnosis)")
+    parser.add_argument("--only", nargs="*", help="only these sources, e.g. MOT17-04 coco_loop")
+    args = parser.parse_args()
     setup_logging(level="WARNING")
     with tempfile.TemporaryDirectory() as tmp:
         rules, zones = rules_and_zones(Path(tmp))
         sources = [(seq, CAM.get(seq, seq.lower()), MOT / seq) for seq in sorted(p.name for p in MOT.iterdir())]
         sources.append(("coco_loop", "replay", data_dir() / "videos" / "coco_loop.mp4"))
-        result = {"date": datetime.now().isoformat(timespec="seconds"), "sources": {}}
+        if args.only:
+            sources = [s for s in sources if s[0] in args.only]
+        result = {"date": datetime.now().isoformat(timespec="seconds"), "pose_scope": args.pose_scope or "config",
+                  "pose_fp32": args.pose_fp32, "sources": {}}
         for name, cam, source in sources:
-            cfg = load_pipeline_config(cameras=[cam], snapshots=False, event_dir=str(Path(tmp) / "events"))
+            cfg = load_pipeline_config(cameras=[cam], snapshots=False, event_dir=str(Path(tmp) / "events"),
+                                       pose_scope=args.pose_scope)
             pipe = Pipeline(cfg, engine=RuleEngine.from_config(rules, zones), with_face=False, with_reid=False,
                             with_actions=True, zones_path=zones)
+            if args.pose_fp32:
+                pipe.pose.half = False
             counts = {"review": 0, "high": 0}
             seconds = 0.0
             for t, frame in frames(source):

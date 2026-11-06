@@ -26,14 +26,16 @@ CAMERAS = ["mot02", "mot04", "mot09", "replay"]
 FACE = "mot09"
 
 
-def command(cameras: list[str], seconds: float, stats: Path, batch: bool = True) -> list[str]:
-    face = [FACE] if FACE in cameras else []
+def command(cameras: list[str], seconds: float, stats: Path, batch: bool = True, extra: list[str] | None = None,
+            profile: str = "nvidia_cuda", rules: str = "configs/eval/mot17_rules.yaml",
+            recognition: bool = True) -> list[str]:
+    face = [FACE] if FACE in cameras and recognition else []
     return [sys.executable, str(REPO_ROOT / "scripts" / "vram_watch.py"), "--",
-            sys.executable, "-m", "homeguard.main", "--cameras", *cameras, "--face-cameras", *face, "--recognition",
-            "--profile", "nvidia_cuda",
+            sys.executable, "-m", "homeguard.main", "--cameras", *cameras, "--face-cameras", *face, *(["--recognition"] if recognition else []),
+            "--profile", profile,
             "--seconds", str(seconds), "--stats-json", str(stats), "--no-snapshots", "--no-storage",
-            "--rules", str(REPO_ROOT / "configs/eval/mot17_rules.yaml"),
-            "--zones", str(REPO_ROOT / "configs/eval/mot17_zones.yaml")] + ([] if batch else ["--no-batch"])
+            "--rules", str(REPO_ROOT / rules),
+            "--zones", str(REPO_ROOT / "configs/eval/mot17_zones.yaml")] + ([] if batch else ["--no-batch"]) + (extra or [])
 
 
 def vram_of(output: str) -> float | None:
@@ -53,6 +55,15 @@ def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("--seconds", type=float, default=120)
     parser.add_argument("--shared-only", action="store_true", help="only the one-process run, batched and not")
+    parser.add_argument("--sequential-only", action="store_true",
+                        help="only the one-process run with camera-by-camera detection (the default setup)")
+    parser.add_argument("--profile", default="nvidia_cuda")
+    parser.add_argument("--label", default="", help="added to the results file name")
+    parser.add_argument("--rules", default="configs/eval/mot17_rules.yaml",
+                        help="relative to the repo; configs/eval/bench_rules*.yaml include the pose-based rules")
+    parser.add_argument("--no-recognition", action="store_true", help="faces + body ReID off (CPU profiles)")
+    parser.add_argument("--extra", nargs=argparse.REMAINDER, default=[],
+                        help="passed on to homeguard.main (e.g. --extra --pipeline-config x.yaml)")
     args = parser.parse_args()
     tmp = data_dir() / "tmp" / "bench_multicam"
     tmp.mkdir(parents=True, exist_ok=True)
@@ -60,13 +71,17 @@ def main() -> None:
               "gpu_before": gpu_busy()}
 
     # A) one process, all cameras, shared models: camera by camera, then batched detection
-    for key, batch in (("shared_sequential", False), ("shared_batched", True)):
+    result["profile"], result["extra"], result["rules"] = args.profile, args.extra, args.rules
+    runs = (("shared_sequential", False),) if args.sequential_only else (("shared_sequential", False), ("shared_batched", True))
+    for key, batch in runs:
         stats = tmp / f"{key}.json"
-        out = subprocess.run(command(CAMERAS, args.seconds, stats, batch), capture_output=True, text=True).stdout
+        out = subprocess.run(command(CAMERAS, args.seconds, stats, batch, args.extra, args.profile, args.rules,
+                                     not args.no_recognition),
+                             capture_output=True, text=True).stdout
         result[key] = {"vram_mb": vram_of(out), **json.loads(stats.read_text())}
         print(key, json.dumps(result[key], indent=1))
-    if args.shared_only:
-        out_path = data_dir() / "logs" / f"bench_multicam_{datetime.now():%Y%m%d_%H%M%S}.json"
+    if args.shared_only or args.sequential_only:
+        out_path = data_dir() / "logs" / f"bench_multicam_{datetime.now():%Y%m%d_%H%M%S}{args.label}.json"
         out_path.write_text(json.dumps(result, indent=1))
         print(f"results -> {out_path}")
         return

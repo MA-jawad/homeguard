@@ -5,7 +5,7 @@ Short status for reading on a phone. Detailed numbers: `docs/metrics.md`; choice
 _Last update: 2026-11-03 (batch 2: speed, night v2, MEVA, eval kit)_
 
 ## Batch 2026-11-03 (2): speed, night detector v2, long footage, eval kit
-  - [ ] 1 Speed: per-stage profile + gated/batched ReID and pose, exports (in progress).
+  - [x] 1 Speed (4 public fake cameras, same rules before/after): PyTorch 7.80 -> 10.88 fps per camera (+39 %), TensorRT 8.40 -> 15.5 (+85 %); worst-camera p95 172 -> 132 ms / 158 -> 108 ms, but the first camera's p95 rose 63 -> 137 / 109 ms (all cameras now finish together). CPU profile unchanged (9.9 fps, detection only). ReID gated (pending every 2nd frame, decided every 15th) + batched across cameras: ~9 -> 2.7 ms per camera frame; OSNet TensorRT 0.87 ms/crop with the same Market-1501 accuracy (needed FP32 instance norms: FP16 crashed). Pose: at 10 fps samples, only for people a rule can use; batched crops measured SLOWER than whole frames (kept as option). Event replay, counting, fight policy unchanged; one regression (zone-only pose gating -> new false fight review) caught and fixed.
   - [x] 2 Night v2 plan + keep rule committed before training (34ed19b): ExDark (12 classes) + 3,000 COCO train images, lr 0.0002, 10 epochs.
   - [ ] 3 Long normal footage: MEVA (CC BY 4.0, no agreement) downloading; VIRAT needs a signed agreement -> data_requests.md.
   - [ ] 4 One-command eval kit for your clips.

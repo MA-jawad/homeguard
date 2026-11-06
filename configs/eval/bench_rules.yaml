@@ -1,0 +1,163 @@
+# Benchmark rules (A, shipped). Generated from configs/eval/mot17_rules.yaml + the action rules of configs/rules.yaml.
+# Fight / climb / fall / run are camera-wide, as shipped: every person needs a skeleton.
+night:
+  start: '22:00'
+  end: 06:00
+fresh_face_s: 120
+rules:
+- id: street_up
+  type: line_crossing
+  camera: mot04
+  line: street
+  direction: in
+  classes:
+  - person
+  severity: low
+- id: street_down
+  type: line_crossing
+  camera: mot04
+  line: street
+  direction: out
+  classes:
+  - person
+  severity: low
+- id: bike_area_loiter
+  type: loitering
+  camera: mot04
+  zone: bike_area
+  classes:
+  - person
+  severity: low
+  debounce_s: 10
+  grace_s: 1.0
+  cooldown_s: 3600
+- id: walk_right
+  type: line_crossing
+  camera: mot09
+  line: walkway
+  direction: in
+  classes:
+  - person
+  severity: low
+- id: walk_left
+  type: line_crossing
+  camera: mot09
+  line: walkway
+  direction: out
+  classes:
+  - person
+  severity: low
+- id: shopfront_entry
+  type: zone_intrusion
+  camera: mot09
+  zone: shopfront
+  classes:
+  - person
+  severity: low
+  debounce_s: 0.5
+  grace_s: 1.0
+  cooldown_s: 3600
+- id: middle_right
+  type: line_crossing
+  camera: mot02
+  line: middle
+  direction: in
+  classes:
+  - person
+  severity: low
+- id: middle_left
+  type: line_crossing
+  camera: mot02
+  line: middle
+  direction: out
+  classes:
+  - person
+  severity: low
+- id: plaza_entry
+  type: zone_intrusion
+  camera: mot02
+  zone: plaza
+  classes:
+  - person
+  severity: low
+  debounce_s: 0.5
+  grace_s: 1.0
+  cooldown_s: 3600
+- id: bench_loiter
+  type: loitering
+  camera: mot02
+  zone: bench
+  classes:
+  - person
+  severity: low
+  debounce_s: 10
+  grace_s: 1.0
+  cooldown_s: 3600
+- id: camera_offline
+  type: camera_offline
+  camera: '*'
+  severity: high
+  max_frame_age_s: 10
+  cooldown_s: 900
+- id: camera_covered
+  type: camera_covered
+  camera: '*'
+  severity: high
+  debounce_s: 5
+  grace_s: 2
+  cooldown_s: 900
+- id: camera_moved
+  type: camera_moved
+  camera: '*'
+  severity: high
+  debounce_s: 10
+  grace_s: 2
+  cooldown_s: 900
+- id: fight
+  type: action
+  action: fight
+  camera: '*'
+  severity: high
+  min_score: 0.7
+  debounce_s: 2.0
+  grace_s: 0.5
+  cooldown_s: 300
+  review: true
+  escalate_after_s: 5.0
+  escalate_zones:
+  - driveway
+  - porch
+- id: climbing
+  type: action
+  action: climb
+  camera: '*'
+  severity: high
+  debounce_s: 0.5
+  cooldown_s: 300
+- id: fall
+  type: action
+  action: fall
+  camera: '*'
+  severity: high
+  debounce_s: 2.0
+  cooldown_s: 600
+- id: running_at_night
+  type: action
+  action: run
+  camera: '*'
+  when: night
+  severity: low
+  min_score: 2.0
+  debounce_s: 1.0
+  cooldown_s: 300
+- id: vandalism
+  type: vandalism
+  camera: '*'
+  severity: high
+  min_score: 3.0
+  protected_classes:
+  - car
+  - motorcycle
+  - bicycle
+  debounce_s: 0.5
+  cooldown_s: 300

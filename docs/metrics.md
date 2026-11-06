@@ -618,3 +618,72 @@ Per class (mAP50-95), before → after:
 - **Next:** train on a **mix** of day and night images (COCO train2017 as a replay set alongside ExDark; COCO val stays the day test set), fewer epochs, and select the checkpoint by day + night mAP together.
 
 ## Runtime (Phase 9)
+
+## Speed: per-stage profile, gated and batched ReID / pose, exports (2026-11-03)
+
+### Per-stage profile and the 4-camera benchmark, before vs after
+
+`uv run python scripts/bench_multicam.py --seconds 90 --sequential-only --rules configs/eval/bench_rules.yaml --profile <profile> [--no-recognition]`, 2026-11-03 15:05–15:25, lab PC (Xeon w5-2565X, 18 cores / 36 threads, RTX 2000 Ada 16 GB).
+- **Setup:** 4 public fake cameras (MOT17-02/04/09 at 1080p, COCO loop at 720p, 30 fps each), one process, no storage.
+  - Rules: the MOT17 eval rules plus the shipped pose rules (fight, climb, fall, run, vandalism; camera-wide as shipped).
+  - GPU runs: recognition on (faces on mot09, body ReID everywhere), pose on.
+- **Before** = commit 448b2f4 (run from a worktree); **after** = this batch's code.
+- **GPU load:** nvidia-smi showed no other compute process before any run. The desktop showed 0–18 % utilisation at the start of runs; the "before" CUDA run sampled 18 % (desktop + Firefox), so treat it as **possibly lightly shared**. An earlier "before" run with 8 % gave the same 7.88 fps.
+- **Raw:** `~/hg-data/logs/bench_multicam_2026110315*_{cuda,trt,cpu}_{before,after}_*.json`.
+
+| Machine | Profile | Code | fps per camera | Latency grab → done p50, mot02 / mot04 / mot09 / replay (ms) | Latency p95 (ms) | VRAM | CPU |
+|---|---|---|---|---|---|---|---|
+| lab PC | nvidia_cuda (all PyTorch) | before | 7.80 | 48 / 79 / 125 / 145 | 63 / 96 / 153 / **172** | 890 MB | 315 % |
+| lab PC | nvidia_cuda (all PyTorch) | **after** | **10.88** (+39 %) | 111 / 111 / 111 / 111 | 137 / 137 / 136 / **132** | 1088 MB | 315 % |
+| lab PC | nvidia_tensorrt (before: only the detector is TensorRT) | before | 8.40 | 44 / 73 / 118 / 135 | 63 / 93 / 142 / **158** | 1000 MB | 324 % |
+| lab PC | nvidia_tensorrt (after: detector + pose + OSNet TensorRT) | **after** | **15.5** (+85 %) | 82 / 82 / 82 / 82 | 109 / 108 / 109 / **108** | 1122 MB | 319 % |
+| lab PC, GPU hidden | cpu_openvino (frame skip 3, no recognition, no pose) | before | 9.93 | 17 / 19 / 27 / 15 | 28 / 42 / 45 / 28 | – | 1169 % |
+| lab PC, GPU hidden | cpu_openvino | after | 9.92 | 16 / 25 / 27 / 15 | 28 / 44 / 46 / 29 | – | 1134 % |
+| lab PC, GPU hidden | cpu_openvino + recognition + pose forced on (new: OpenVINO pose and OSNet) | after | 2.40 | 520 (all) | 567–572 | – | 3138 % |
+
+Per-stage time per camera frame, after, nvidia_cuda (p50 / p95, ms). "Before" had no p95 per stage and timed pose inside "rules".
+
+| Camera | detect | track | face | ReID | pose | events (rules, action monitor, tamper) |
+|---|---|---|---|---|---|---|
+| mot02 | 6.6 / 8.8 | 0.9 / 1.2 | – | 2.8 / 7.9 (before p50 8.8) | 7.3 / 10.0 (before ~11.2) | 3.9 / 6.5 |
+| mot04 | 6.3 / 8.5 | 1.1 / 1.5 | – | 2.7 / 7.7 (before 9.1) | 9.8 / 13.2 (before ~12.6) | 3.4 / 5.6 |
+| mot09 (door: faces) | 6.0 / 8.4 | 0.7 / 1.0 | 15.4 / 23.9 | 2.2 / 7.2 (before 8.7) | 6.0 / 8.3 (before ~12.3) | 3.0 / 5.1 |
+| replay | 6.3 / 8.4 | 0.5 / 0.7 | – | 0.0 / 4.9 | 0.8 / 4.0 (before ~8.4) | 0.7 / 2.8 |
+
+With TensorRT (after), ReID is 1.0–1.1 ms p50 and pose 0.4–4.7 ms p50 per camera; detection 5.1–5.2 ms; faces (ONNX Runtime, unchanged) 15.4 ms on the door camera, now the biggest single stage.
+
+**What changed and what each change did:**
+- **ReID gating** (`reid_schedule: adaptive`): a track is embedded every 2nd frame until its identity is decided, then every 15th. All cameras' crops go through OSNet in one call. ReID went from ~9 to ~2.7 ms p50 per camera.
+- **Pose gating**: pose runs only when the action monitor takes a sample (10 fps). At 11–15 fps per camera, that skips some frames. It also runs only for people a skeleton rule can use: a camera-wide rule means everybody, a zone rule means people at the zone, vandalism means people near a parked vehicle. With the shipped (camera-wide) rules this saves little. Zone-bound rules (`configs/eval/bench_rules_zones.yaml`) gave 10.93 vs 10.88 fps here, because the time is dominated by the busy cameras.
+- **Pose crops batched across cameras: measured and NOT used by default.** One crop costs ~1 ms even with TensorRT (cutting, resizing and Ultralytics' per-image results), while one 640-px whole frame costs ~5 ms for everybody (MOT17-04, 12 people: 12 crops 13–20 ms vs whole frame 5.2–6.7 ms). Crops are kept as `pose_mode: crops`.
+- **Fight-feature cache**: the action monitor recomputed the 16-frame window's features on every sample. Computing each frame's features once took it from 4.5 to 3.3 ms per frame (cProfile, 200 MOT17-02 frames).
+- **Exports**: OSNet via ONNX → TensorRT (FP16, instance norms kept FP32, see below), ONNX Runtime and OpenVINO; YOLO26s-pose via Ultralytics' TensorRT/OpenVINO/ONNX export. Both follow the detector's backend (`pose_backend` / reid `backend: auto`).
+- **Latency trade-off:** processing all cameras' ReID and pose together means each camera's result waits for the whole round. The **worst** camera's p95 improved (172 → 132 ms CUDA, 158 → 108 ms TensorRT), but the **first** camera's got worse (63 → 137 / 109 ms). Without ReID and pose (the CPU profile) results are handed on camera by camera. A first version handed them on after the whole round and was +10 ms p50 on CPU; fixed and re-measured above.
+- **CPU profile:** detection is the only stage (pose and recognition off by profile), so there is nothing to gate; same speed and latency as before. New: pose and OSNet can now run on CPU through OpenVINO. With everything on, 4 cameras get 2.4 fps each (pose 40–88 ms p50 per frame). That is too slow for 4 cameras, so the profile keeps them off.
+
+### OSNet (body ReID) on each backend: Market-1501 check
+
+`uv run python scripts/eval_reid_market.py --backend <b> [--device cpu]`, 2026-11-03 14:31–14:36, lab PC, GPU idle (nvidia-smi 2 %). osnet_ain_x1_0, 3,368 queries vs 15,913 gallery. Raw: `~/hg-data/logs/eval_reid_osnet_ain_x1_0_<backend>_20261103_*.json`.
+
+| Machine | Backend | Rank-1 | mAP | ms per crop (batch 8) | ms per crop (batch 32) |
+|---|---|---|---|---|---|
+| lab PC | PyTorch CUDA FP16 (before) | 70.0 % | 43.3 % | 1.24 | 1.26 |
+| lab PC | TensorRT 10.16 FP16 (norm layers FP32) | 69.9 % | 43.3 % | **0.87** | 0.95 |
+| lab PC | ONNX Runtime CPU (36 threads) | 69.9 % | 43.3 % | 11.5 | 11.3 |
+| lab PC | OpenVINO CPU (36 threads) | 69.9 % | 43.3 % | 1.78 | 1.70 |
+
+- **Accuracy is unchanged on every backend** (Rank-1 within 0.15 points).
+- **TensorRT bug found:** in plain FP16, TensorRT 10.16's fused instance-norm kernel failed on this GPU ("CUDA error 720", NaN output). Keeping the 5 normalisation layers in FP32 fixed it (cosine to ONNX Runtime 0.99994).
+- **On CPU, OpenVINO is 6.5× faster than ONNX Runtime** for OSNet.
+
+### Did the speed changes change any results?
+
+| Check | Before | After |
+|---|---|---|
+| MOT17 event replay (`eval_events_mot17.py`, all 3 sequences, per rule) | (see section 3 above) | **identical counts** (`eval_events_mot17_20261103_145946.json`) |
+| Line counting (`eval_counting_mot17.py`) | 38 counted / 29 of 38 matched | **38 / 29, identical** |
+| Fight policy on normal footage (`eval_fight_policy.py`, 274 s) | 0 review, 0 HIGH | **0 review, 0 HIGH** (`eval_fight_policy_20261103_152948.json`) |
+| Fight clips, share whose max GRU score ≥ 0.7 (`eval_fight_clips.py`, 150 + 150 clips; NOT an accuracy number, the GRU was trained on them) | fight 74.7 %, no-fight 16.0 % | fight 74.0 %, no-fight 16.7 % (one clip each way; pose now runs in FP16) |
+
+- **One regression was caught and fixed.** The first version gated pose by "any zone on the camera". On MOT17-04 the fight model then saw only the people near `bike_area`, and the closest pair there scored as a fight: **1 new false review**. Diagnosis: zone gating caused it; FP16 did not (all four combinations run).
+- **Fix:** the gate now follows the rules. A camera-wide fight rule gives everybody a skeleton. Result back to 0.

@@ -41,10 +41,19 @@ class ReidConfig:
     width: int = 128
     batch_size: int = 32
     flip: bool = False
+    backend: str = "auto"   # auto = follow the detector's backend (hardware profile) | torch | tensorrt | onnx | openvino
 
     @property
     def weights_path(self) -> Path:
         return self.weights_dir / "osnet" / f"{self.model}_msmt17.pth"
+
+    def export_path(self, backend: str) -> Path:
+        """Per-machine export (never committed), next to the weights like the YOLO exports."""
+        folder = self.weights_dir / "osnet" / "exports"
+        stem = f"{self.model}_{self.height}x{self.width}_dyn{self.batch_size}"
+        if backend == "tensorrt":
+            return folder / "tensorrt" / f"{stem}_{'fp16' if self.half else 'fp32'}.engine"
+        return folder / "onnx" / f"{stem}.onnx"  # ONNX Runtime and OpenVINO both read the ONNX file
 
 
 def load_reid_config(path: Path | None = None, **overrides: object) -> ReidConfig:
@@ -71,16 +80,42 @@ class ReidEncoder:
         # num_classes only sizes the training classifier head, which eval mode never uses.
         self.model = models.build_model(cfg.model, num_classes=1, pretrained=False)
         load_pretrained_weights(self.model, str(cfg.weights_path))  # skips the mismatched classifier
-        self.model.eval().to(self.device)
-        if self.half:
-            self.model.half()
-        log.info("reid %s on %s (%s)", cfg.model, cfg.device, "FP16" if self.half else "FP32")
+        self.backend = "torch" if cfg.backend == "auto" else cfg.backend
+        self.runner = None
+        if self.backend != "torch":
+            self.runner = self._exported_runner()
+            self.half = self.backend == "tensorrt" and cfg.half  # inputs stay FP32; TensorRT runs FP16 inside
+        else:
+            self.model.eval().to(self.device)
+            if self.half:
+                self.model.half()
+        log.info("reid %s via %s on %s (%s)", cfg.model, self.backend, cfg.device, "FP16" if self.half else "FP32")
 
-    def preprocess(self, crops: list[np.ndarray]) -> torch.Tensor:
+    def _exported_runner(self):
+        from homeguard.runtime import onnx_models as om
+
+        cfg = self.cfg
+        onnx_path = self.cfg.export_path("onnx")
+        if not onnx_path.exists():
+            om.export_onnx(self.model, onnx_path, cfg.height, cfg.width)
+        if self.backend == "onnx":
+            return om.OnnxRuntimeRunner(onnx_path)
+        if self.backend == "openvino":
+            return om.OpenVINORunner(onnx_path)
+        if self.backend == "tensorrt":
+            engine = cfg.export_path("tensorrt")
+            if not engine.exists():
+                om.build_tensorrt_engine(onnx_path, engine, cfg.height, cfg.width, cfg.batch_size, cfg.half)
+            return om.TensorRTRunner(engine, cfg.device)
+        raise ValueError(f"unknown reid backend {self.backend!r}")
+
+    def preprocess(self, crops: list[np.ndarray]) -> torch.Tensor | np.ndarray:
         """BGR crops of any size -> normalised (N, 3, H, W) tensor. Plain resize, no letterbox:
         the training crops were stretched to 256x128 the same way."""
         batch = np.stack([cv2.resize(c, (self.cfg.width, self.cfg.height)) for c in crops])
         batch = (batch[..., ::-1].astype(np.float32) / 255.0 - MEAN) / STD  # BGR -> RGB, normalise
+        if self.runner is not None:
+            return np.ascontiguousarray(batch.transpose(0, 3, 1, 2))  # exported runners take numpy
         tensor = torch.from_numpy(np.ascontiguousarray(batch.transpose(0, 3, 1, 2))).to(self.device)
         return tensor.half() if self.half else tensor
 
@@ -92,6 +127,12 @@ class ReidEncoder:
         out = []
         for start in range(0, len(crops), self.cfg.batch_size):
             x = self.preprocess(crops[start:start + self.cfg.batch_size])
+            if self.runner is not None:
+                feats = self.runner(x)
+                if self.cfg.flip:
+                    feats = feats + self.runner(np.ascontiguousarray(x[..., ::-1]))
+                out.append(feats / np.linalg.norm(feats, axis=1, keepdims=True))
+                continue
             feats = self.model(x)
             if self.cfg.flip:  # average with the mirror image: left/right should not matter
                 feats = feats + self.model(torch.flip(x, dims=[3]))

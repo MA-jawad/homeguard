@@ -32,3 +32,107 @@ def test_pipeline_config_defaults():
     cfg = load_pipeline_config()
     assert cfg.event_dir.is_relative_to(data_dir())  # snapshots never in the repo
     assert load_pipeline_config(cameras=["mot02"], face_cameras=["mot02"]).face_cameras == ("mot02",)
+
+
+# ---- gating of the expensive stages (ReID, pose): logic only, no models ------------------------
+
+from dataclasses import replace  # noqa: E402
+from datetime import datetime  # noqa: E402
+
+import supervision as sv  # noqa: E402
+
+from homeguard.events.rules import CameraGeometry  # noqa: E402
+from homeguard.pipeline import (CameraState, FrameInput, FrameTiming, Pipeline, PipelineConfig, _Work,  # noqa: E402
+                                box_near_box, box_near_polygon)
+from homeguard.vision.identity import Identity, IdentityConfig, IdentityResolver, Status  # noqa: E402
+from homeguard.vision.pose import cut_square, square_crop_box  # noqa: E402
+
+
+class _Engine:
+    """Just what the gating needs from the RuleEngine: rules, zones and 'is this rule on now'."""
+
+    def __init__(self, zones, rules=()):
+        self.geometry = {"cam": CameraGeometry(zones=zones)}
+        self.rules = list(rules)
+
+    def _active(self, rule, now):
+        return rule.when != "never"
+
+
+def _bare_pipeline(zones=None, rules=(), **cfg) -> Pipeline:
+    pipe = object.__new__(Pipeline)  # no models: only the gating methods are used
+    pipe.cfg = replace(PipelineConfig(), **cfg)
+    pipe.identity = IdentityResolver(IdentityConfig())
+    pipe.engine = _Engine(zones or {}, rules)
+    return pipe
+
+
+def _work(boxes, names, t=0.0, cam=None, frames=1, size=(1000, 1000)):
+    tracked = sv.Detections(xyxy=np.array(boxes, float), tracker_id=np.arange(1, len(boxes) + 1),
+                            data={"class_name": np.array(names)})
+    cam = cam or CameraState(tracker=None)
+    cam.frames = frames
+    frame = np.zeros((*size, 3), np.uint8)
+    return _Work(FrameInput("cam", frame, datetime.fromtimestamp(1_800_000_000 + t)), cam, tracked,
+                 tracked.data["class_name"], tracked.data["class_name"] == "person", FrameTiming(), 0.0, 0.0)
+
+
+def test_box_near_box_and_polygon():
+    person = np.array([100, 100, 150, 200])  # 100 px tall
+    assert box_near_box(person, np.array([240, 100, 300, 200]), 1.0)       # 90 px away < 1 height
+    assert not box_near_box(person, np.array([260, 100, 300, 200]), 1.0)   # 110 px away
+    square = np.array([[300, 0], [400, 0], [400, 400], [300, 400]], float)
+    assert not box_near_polygon(person, square, 0.0)
+    assert box_near_polygon(person, square, 1.5)                           # grown by 150 px: touches
+    tiny_zone = np.array([[120, 150], [130, 150], [130, 160]], float)      # zone corner inside the box
+    assert box_near_polygon(person, tiny_zone, 0.0)
+
+
+def test_pose_only_for_people_a_skeleton_rule_can_use():
+    from homeguard.events.rules import Rule
+
+    zones = {"gate": [(0.0, 0.0), (0.2, 0.0), (0.2, 0.2), (0.0, 0.2)]}  # top-left 200 x 200 px
+    climb_at_gate = Rule("climb", "action", camera="cam", zone="gate", action="climb")
+    vandalism = Rule("vandalism", "vandalism", camera="*")
+    fight_anywhere = Rule("fight", "action", camera="*", action="fight")
+    boxes = [[50, 50, 100, 150],      # 1: in the zone
+             [600, 600, 650, 700],    # 2: next to the bike
+             [400, 800, 450, 900],    # 3: nowhere special
+             [660, 600, 760, 700]]    # 4: the bike
+    names = ["person", "person", "person", "bicycle"]
+    pipe = _bare_pipeline(zones, [climb_at_gate, vandalism], pose_zone_margin=0.0, parked_after_s=5.0)
+    cam = CameraState(tracker=None)
+    assert pipe._pose_candidates(_work(boxes, names, t=0.0, cam=cam)) == [0]     # bike not parked for 5 s yet
+    assert pipe._pose_candidates(_work(boxes, names, t=6.0, cam=cam)) == [0, 1]  # now it is: its neighbour too
+    # Only the zone rule: the person at the bike no longer matters.
+    assert _bare_pipeline(zones, [climb_at_gate], pose_zone_margin=0.0)._pose_candidates(_work(boxes, names)) == [0]
+    # A camera-wide action rule (the shipped fight rule) needs everybody's skeleton.
+    assert _bare_pipeline(zones, [climb_at_gate, fight_anywhere])._pose_candidates(_work(boxes, names)) == [0, 1, 2]
+    # No skeleton rule on this camera (or none active at this hour): no pose at all.
+    off = Rule("fight", "action", camera="*", action="fight", when="never")
+    assert _bare_pipeline(zones, [off])._pose_candidates(_work(boxes, names)) == []
+    assert _bare_pipeline(zones, [], pose_scope="all")._pose_candidates(_work(boxes, names)) == [0, 1, 2]
+
+
+def test_reid_fast_while_pending_then_every_n():
+    pipe = _bare_pipeline(reid_new_every_n=2, reid_every_n=15, min_reid_height_px=64)
+    cam = CameraState(tracker=None)
+    tall, short = [0, 0, 50, 200], [0, 0, 20, 40]
+    w = _work([tall, short], ["person", "person"], cam=cam, frames=10)
+    assert pipe._reid_due(w, 0) and not pipe._reid_due(w, 1)   # new track: now; too small: never
+    cam.reid_last[1] = 10
+    assert not pipe._reid_due(_work([tall], ["person"], cam=cam, frames=11), 0)
+    assert pipe._reid_due(_work([tall], ["person"], cam=cam, frames=12), 0)   # pending: every 2nd frame
+    pipe.identity._track("cam", 1, datetime.now()).identity = Identity(Status.UNKNOWN)
+    assert not pipe._reid_due(_work([tall], ["person"], cam=cam, frames=24), 0)  # decided: wait 15
+    assert pipe._reid_due(_work([tall], ["person"], cam=cam, frames=25), 0)
+
+
+def test_square_crop_maps_back_to_the_frame():
+    x0, y0, side = square_crop_box(np.array([100, 50, 150, 250]), pad=0.1)
+    assert side == 240 and (x0, y0) == (5, 30)              # 200 px tall * 1.2, same centre
+    frame = np.zeros((100, 100, 3), np.uint8)
+    frame[:, :] = 255
+    crop = cut_square(frame, -50, -50, 200, 100)              # half of it outside the frame
+    assert crop.shape == (100, 100, 3)
+    assert crop[10, 10, 0] == 114 and crop[60, 60, 0] == 255  # outside = grey padding, inside = frame

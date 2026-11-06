@@ -23,9 +23,9 @@ BACKENDS = ("torch", "tensorrt", "onnx", "openvino")
 os.environ.setdefault("YOLO_AUTOINSTALL", "false")
 
 
-def export_path(weights: Path, backend: str, imgsz: int, half: bool, int8: bool) -> Path:
+def export_path(weights: Path, backend: str, imgsz: int, half: bool, int8: bool, dynamic_batch: int = 0) -> Path:
     precision = "int8" if int8 else ("fp16" if half else "fp32")
-    stem = f"{weights.stem}_{imgsz}_{precision}"
+    stem = f"{weights.stem}_{imgsz}_{precision}" + (f"_dyn{dynamic_batch}" if dynamic_batch else "")
     folder = weights.parent / "exports" / backend
     if backend == "tensorrt":
         return folder / f"{stem}.engine"
@@ -37,18 +37,23 @@ def export_path(weights: Path, backend: str, imgsz: int, half: bool, int8: bool)
 
 
 def prepare(weights: Path, backend: str, imgsz: int, half: bool, int8: bool = False,
-            calibration_data: Path | None = None) -> Path:
-    """Path of the model file to load for this backend, exporting it first if needed."""
+            calibration_data: Path | None = None, dynamic_batch: int = 0) -> Path:
+    """Path of the model file to load for this backend, exporting it first if needed.
+
+    dynamic_batch > 0 exports a model that takes 1..dynamic_batch images per call (pose crops of several
+    people and cameras at once); 0 = a fixed batch of 1 (the detector: one frame per call)."""
     if backend == "torch":
         return weights
-    target = export_path(weights, backend, imgsz, half, int8)
+    target = export_path(weights, backend, imgsz, half, int8, dynamic_batch)
     if target.exists():
         return target
     from ultralytics import YOLO
 
     target.parent.mkdir(parents=True, exist_ok=True)
     fmt = {"tensorrt": "engine", "onnx": "onnx", "openvino": "openvino"}[backend]
-    kwargs = dict(format=fmt, imgsz=imgsz, batch=1, verbose=False)
+    kwargs = dict(format=fmt, imgsz=imgsz, batch=dynamic_batch or 1, verbose=False)
+    if dynamic_batch:
+        kwargs["dynamic"] = True  # TensorRT: an optimisation profile for batch 1..dynamic_batch
     if backend == "tensorrt":
         kwargs.update(half=half and not int8, int8=int8, device=0)
     elif backend == "openvino":

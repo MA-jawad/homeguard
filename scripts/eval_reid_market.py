@@ -118,11 +118,14 @@ def main() -> None:
     parser.add_argument("--model", help="override reid.yaml, e.g. osnet_x0_25")
     parser.add_argument("--fp32", action="store_true")
     parser.add_argument("--flip", action="store_true", help="test-time flip averaging")
+    parser.add_argument("--backend", default="torch", choices=["torch", "tensorrt", "onnx", "openvino"])
+    parser.add_argument("--device", help="override reid.yaml device (e.g. cpu for onnx/openvino)")
     parser.add_argument("--figure", type=Path, help="save example ranked results here (PNG)")
     args = parser.parse_args()
     setup_logging()
 
-    cfg = load_reid_config(model=args.model, half=False if args.fp32 else None, flip=True if args.flip else None)
+    cfg = load_reid_config(model=args.model, half=False if args.fp32 else None, flip=True if args.flip else None,
+                           backend=args.backend, device=args.device)
     enc = ReidEncoder(cfg)
     q_paths, q_pids, q_cams = load_split("query", drop_junk=False)
     g_paths, g_pids, g_cams = load_split("bounding_box_test", drop_junk=True)
@@ -136,7 +139,7 @@ def main() -> None:
 
     crops = [cv2.imread(str(p)) for p in q_paths[:32]]
     res = {
-        "model": cfg.model, "precision": "fp16" if enc.half else "fp32", "flip": cfg.flip,
+        "model": cfg.model, "backend": enc.backend, "precision": "fp16" if enc.half else "fp32", "flip": cfg.flip,
         "query": len(q_paths), "gallery": len(g_paths),
         "rank1": float(cmc[0]), "rank5": float(cmc[4]), "rank10": float(cmc[9]), "mAP": float(m_ap),
         "embed_all_s": embed_s,
@@ -149,7 +152,7 @@ def main() -> None:
     if args.figure:
         ranked_figure(q_paths, g_paths, qf, gf, q_pids, g_pids, q_cams, g_cams, args.figure)
     print(json.dumps(res, indent=1))
-    out = data_dir() / "logs" / f"eval_reid_{cfg.model}_{datetime.now():%Y%m%d_%H%M%S}.json"
+    out = data_dir() / "logs" / f"eval_reid_{cfg.model}_{enc.backend}_{datetime.now():%Y%m%d_%H%M%S}.json"
     out.write_text(json.dumps(res, indent=1))
     log.info("results -> %s", out)
 

@@ -229,7 +229,14 @@ class ActionMonitor:
             self.model.load_state_dict(torch.load(gru_weights, map_location="cpu"))
             self.model.eval()
         self.history: dict[str, list[list[Person]]] = {}
+        # The fight features of each sample, computed once when it arrives (not 16 times, once per window).
+        self.features: dict[str, list[np.ndarray]] = {}
         self.next_due: dict[str, float] = {}
+
+    def due(self, camera: str, t: float) -> bool:
+        """Will update() use a sample at time t? If not, the pipeline skips the pose model for this
+        camera's frame: at 20 fps that is every 2nd frame, at 30 fps 2 of every 3."""
+        return t >= self.next_due.get(camera, -np.inf)
 
     def update(self, camera: str, t: float, people: list[Person]) -> list[ActionObs]:
         due = self.next_due.get(camera, -np.inf)
@@ -241,11 +248,14 @@ class ActionMonitor:
         seq = self.history.setdefault(camera, [])
         seq.append(people)
         del seq[:-WINDOW]
+        feats = self.features.setdefault(camera, [])
+        feats.append(pair_features(people) if self.model is not None else None)
+        del feats[:-WINDOW]
         out: list[ActionObs] = []
         if len(seq) >= WINDOW // 2 and sum(len(f) >= 2 for f in seq) >= WINDOW // 4:
             if self.model is not None:
                 with torch.no_grad():
-                    x = torch.from_numpy(windows(np.stack([pair_features(f) for f in seq]))[-1:])
+                    x = torch.from_numpy(windows(np.stack(feats))[-1:])
                     score = float(torch.sigmoid(self.model(x))[0])
             else:
                 score = rule_fight_score(seq)
