@@ -687,3 +687,26 @@ With TensorRT (after), ReID is 1.0–1.1 ms p50 and pose 0.4–4.7 ms p50 per ca
 
 - **One regression was caught and fixed.** The first version gated pose by "any zone on the camera". On MOT17-04 the fight model then saw only the people near `bike_area`, and the closest pair there scored as a fight: **1 new false review**. Diagnosis: zone gating caused it; FP16 did not (all four combinations run).
 - **Fix:** the gate now follows the rules. A camera-wide fight rule gives everybody a skeleton. Result back to 0.
+
+## Night detector, second try: day + night mix (rejected by the pre-set rule)
+
+`uv run python training/prepare_night_mix.py && uv run python training/finetune_night_mix.py`, 2026-11-03 15:25–15:53, lab PC (RTX 2000 Ada). The GPU was shared with the MEVA run, which affects training time only, not these accuracy numbers. Plan and rule committed before training (34ed19b). Raw: `~/hg-data/logs/finetune_night_mix_20261103_155350.json`.
+- **Data:** ExDark train (3,000, all 12 classes under COCO ids) + 3,000 COCO train2017 images (80 classes, seed 0). Checkpoint chosen on ExDark val + 500 other COCO train images; best = last epoch.
+- **Training:** YOLO26m, backbone frozen (10 layers), AdamW lr 0.0002, 10 epochs, seed 0; about 25 min.
+- **Evaluation:** our 4 classes, conf 0.001, 640 px, FP16, same images for every model.
+- **Rule:** keep only if night mAP50-95 rises **and** day mAP50-95 drops ≤ 0.01.
+
+| Machine | Model | Night: ExDark test mAP50-95 / mAP50 | Day: COCO val (5000) mAP50-95 / mAP50 |
+|---|---|---|---|
+| lab PC | YOLO26m (default) | 0.432 / 0.772 | **0.527** / 0.763 |
+| lab PC | Try 1: ExDark only | 0.494 / 0.781 | 0.223 / 0.456 |
+| lab PC | Try 2: day + night mix | **0.553** / 0.828 | 0.479 / 0.718 |
+
+Per class, default → try 2 (mAP50-95):
+- **Night:** person 0.428 → 0.539, bicycle 0.441 → 0.622, car 0.459 → 0.610, motorcycle 0.401 → 0.440.
+- **Day:** person 0.630 → 0.592, bicycle 0.410 → 0.354, car 0.520 → 0.473, motorcycle 0.548 → 0.497.
+
+**Decision: rejected.** Night +0.120, but day −0.048, nearly five times the 0.01 allowed. **The default detector is unchanged.** The weights stay in `~/hg-data/runs/night_mix/` only, unused, and non-commercial (ExDark terms).
+- **The mix worked as intended:** the day loss shrank from −0.304 to −0.048 while the night gain doubled (+0.062 → +0.120). Replay data plus labelling ExDark's other classes removed most of the forgetting.
+- **Not re-tuned:** another try chosen after seeing these test numbers would slowly fit the test sets, so this result stands as measured.
+- **Caution on the night gain:** ExDark test comes from the same collection as ExDark train, so some of the +0.120 may be learning ExDark's style and labelling rather than night in general. It is not evidence for real night CCTV or IR footage.

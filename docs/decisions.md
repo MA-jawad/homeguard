@@ -298,3 +298,9 @@ One entry per choice: what we picked, the alternatives, and why.
 - **Whole-frame pose, not crops.** Crops batched across cameras were measured slower whenever more than ~2 people need a skeleton (~1 ms per crop even with TensorRT vs ~5 ms per whole frame). Kept as `pose_mode: crops`.
 - **One round for all cameras when ReID or pose is on:** fps +39 % (PyTorch) / +85 % (TensorRT), worst-camera p95 lower. The cost is that the first camera's latency rises to the round time (~110 ms / ~82 ms p50). Accepted, because alerts need debounce of 0.5–5 s anyway. Without ReID/pose (CPU profiles) cameras are handled one by one.
 - **Pose and OSNet follow the detector's backend** (TensorRT / OpenVINO / ONNX). The OSNet TensorRT engine keeps its instance-norm layers in FP32: plain FP16 crashed (CUDA error 720) in TensorRT 10.16 on this GPU.
+
+### 2026-11-03: Keep the default detector; day + night mix also rejected
+
+- **Choice:** YOLO26m (COCO) stays the default for day and night. Under the unchanged rule, the mix fine-tune failed: night 0.432 → 0.553 (+0.120), day 0.527 → 0.479 (−0.048, limit −0.01).
+- **Why not loosen the rule or tune again:** the rule was fixed before training, and a third try picked after seeing test results would start fitting the test sets.
+- **Alternatives for later (owner's call, not done):** a separate night model loaded only during night hours avoids the day loss, but it costs a second model, inherits ExDark's non-commercial terms, and needs real night footage to judge. More replay data (full COCO train) may also close the gap.
