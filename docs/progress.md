@@ -7,6 +7,7 @@ _Last update: 2026-11-03 (batch 2: speed, night v2, MEVA, eval kit)_
 ## Batch 2026-11-06 (2): false alerts
   - [x] MEVA split fixed before any rule change (892ed56): dev = 2018-03-07; test_unseen = 2018-03-15 on cameras not in dev; test_seen_cameras = 2018-03-15 on dev cameras.
   - [x] Crouch rule rebuilt and FROZEN on dev before any test run: head drops while feet stay (vs the last upright box), seen upright first, no seat under the hips (seat map from the detector), legs bent if visible. Dev: 23 -> 0 crouch alerts; finds the 1 real crouch found by eye. Fight is review-only (no HIGH).
+  - [x] All dev tuning finished and frozen here, before any test split was replayed: crouch limits, seat map, parked-bike renumbering fix, fight pair within 2.0 body heights (1.0 lost 8 fight clips, 1.5 lost 1, 2.0 lost 0).
   - [x] Telegram policy in code (`events/policy.py`): HIGH instant, LOW daily digest, REVIEW dashboard. Clip spool + rebuild after a kill (numbers pending).
 
 ## Batch 2026-11-06: audit after the shutdown + hard-kill recovery

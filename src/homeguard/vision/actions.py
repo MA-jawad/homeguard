@@ -286,9 +286,10 @@ class ActionMonitor:
 
     def __init__(self, gru_weights: Path | None = None, fight_threshold: float = 0.7,
                  run_speed: float = 1.5, limb_speed: float = 3.0, crouch_mode: str = "posture",
-                 crouch_limits: CrouchLimits = CrouchLimits(), fight_max_pair_distance: float | None = None) -> None:
+                 crouch_limits: CrouchLimits = CrouchLimits(), fight_max_pair_distance: float | None = 2.0) -> None:
         self.crouch_mode, self.crouch_limits = crouch_mode, crouch_limits
-        self.fight_max_pair_distance = fight_max_pair_distance  # body heights; None = no proximity check
+        # Body heights; None = off. 2.0 is the tightest limit that lost no public fight clip (docs/metrics.md).
+        self.fight_max_pair_distance = fight_max_pair_distance
         self.last_upright: dict[tuple[str, int], np.ndarray] = {}  # box at each track's last upright moment
         self.seats: dict[str, list[np.ndarray]] = {}  # camera -> chair / bench / couch boxes seen so far
         self.fight_threshold = fight_threshold

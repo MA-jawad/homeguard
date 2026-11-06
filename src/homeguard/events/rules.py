@@ -399,6 +399,17 @@ class RuleEngine:
                 continue
             if ts - mem.last_seen < rule.gone_s:
                 continue
+            # The tracker sometimes gives a parked bike a new id: the old id "disappears" while the bike has
+            # not moved (a false theft alert on MEVA dev). A bike at the same spot means it is still there,
+            # and the new id inherits the parked state, so it stays protected.
+            twin = next((t for t in tracks if t.class_name in rule.classes and t.track_id != tid
+                         and _dist(anchors[t.track_id], mem.parked_at) <= rule.min_move), None)
+            if twin is not None:
+                other = self.tracks.get((camera, twin.track_id))
+                if other is not None and other.parked_at is None:
+                    other.parked_at = mem.parked_at
+                mem.parked_at = None
+                continue
             near = ts - self.last_unknown_near.get((camera, tid), -np.inf) <= rule.known_person_window_s
             touched = self.interaction_s.get((camera, tid), 0.0) >= rule.min_interaction_s
             if near and touched and not known_recently:

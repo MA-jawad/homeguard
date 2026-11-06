@@ -371,3 +371,11 @@ def test_two_people_crossing_at_the_same_spot_are_two_events():
     rule = Rule("up", "line_crossing", "cam", line="gate", direction="in", classes=("person",))
     frames = [[at(0.5, 0.9, tid=1)], [at(0.5, 0.7, tid=1), at(0.5, 0.9, tid=2)], [at(0.5, 0.7, tid=2)]]
     assert len(run(engine(rule), DAY_T, frames)) == 2
+
+
+def test_parked_bike_with_a_new_track_id_is_not_gone():
+    """The tracker renumbers a parked bike while a stranger stands at it: same spot, so no theft alert."""
+    renumbered = [[at(0.2, 0.5, tid=77, cls="bicycle"), at(0.21, 0.52, tid=4)]] * 8
+    eng = engine(BIKE)
+    assert run(eng, DAY_T, parked_bike() + handled() + renumbered) == []
+    assert eng.tracks[("cam", 77)].parked_at is not None   # still protected under its new id
