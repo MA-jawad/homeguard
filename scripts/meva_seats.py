@@ -1,0 +1,49 @@
+"""Seat map per MEVA clip: chairs, benches and couches found by the detector every 30 s, as the live pipeline does.
+
+    uv run python scripts/meva_seats.py dev_seen dev_labelled
+
+Restartable. Output: ~/hg-data/cache/meva/<clip>.seats.json, a list of [time, x1, y1, x2, y2].
+"""
+
+from __future__ import annotations
+
+import argparse
+import json
+from pathlib import Path
+
+import cv2
+
+from homeguard.config import CONFIG_DIR, data_dir, load_yaml
+from homeguard.logging_setup import setup_logging
+from homeguard.storage import atomic
+from homeguard.vision.detect import Detector, load_detector_config
+
+
+def main() -> None:
+    parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    parser.add_argument("splits", nargs="+")
+    parser.add_argument("--every-s", type=float, default=30.0)
+    args = parser.parse_args()
+    setup_logging(level="WARNING")
+    detector = Detector(load_detector_config())
+    splits = load_yaml(CONFIG_DIR / "eval" / "meva_splits.yaml")
+    for split in args.splits:
+        for c in splits[split]:
+            out = data_dir() / "cache" / "meva" / f"{c['stem']}.seats.json"
+            if out.exists():
+                continue
+            cap = cv2.VideoCapture(str(data_dir() / "datasets" / "meva" / Path(c["key"]).name))
+            fps, n = cap.get(cv2.CAP_PROP_FPS) or 30.0, int(cap.get(cv2.CAP_PROP_FRAME_COUNT))
+            seats = []
+            for frame_no in range(0, n, int(args.every_s * fps)):
+                cap.set(cv2.CAP_PROP_POS_FRAMES, frame_no)
+                ok, frame = cap.read()
+                if ok:
+                    seats += [[frame_no / fps, *map(float, b)] for b in detector.detect_seats(frame)]
+            cap.release()
+            atomic.write_text(out, json.dumps(seats))
+            print(split, c["stem"], len(seats), flush=True)
+
+
+if __name__ == "__main__":
+    main()

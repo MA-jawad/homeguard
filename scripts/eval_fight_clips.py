@@ -62,6 +62,7 @@ def main() -> None:
     parser.add_argument("--threshold", type=float, default=0.7)
     parser.add_argument("--pose-scope", choices=["rules", "all"], default="all",
                         help="the shipped fight rule is camera-wide, so 'rules' gives everybody a skeleton too")
+    parser.add_argument("--max-pair-distance", type=float, help="fight pair must be this close, in body heights")
     parser.add_argument("--label", default="")
     args = parser.parse_args()
     setup_logging()
@@ -72,6 +73,7 @@ def main() -> None:
     except Exception:  # older pipeline versions have no pose_scope setting
         cfg = load_pipeline_config(**overrides)
     pipe = Pipeline(cfg, with_face=False, with_reid=False, with_actions=True)
+    pipe.actions.fight_max_pair_distance = args.max_pair_distance
     scores: dict[str, dict[str, float]] = {"fight": {}, "noFight": {}}
     for kind in scores:
         for clip in sorted((CLIPS / kind).glob("*.mp4")):

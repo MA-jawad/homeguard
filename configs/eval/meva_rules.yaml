@@ -1,5 +1,4 @@
-# The SHIPPED rules (configs/rules.yaml, 2026-11-03) applied to every MEVA camera (camera: "*"),
-# for scripts/eval_long_footage.py. Generated, not tuned. Gate-line rules are left out: no lines drawn.
+# The SHIPPED rules (configs/rules.yaml) applied to every MEVA camera (camera: "*"). Generated, not tuned per camera. Gate-line rules left out: no lines drawn.
 night:
   start: '22:00'
   end: 06:00
@@ -70,10 +69,6 @@ rules:
   grace_s: 0.5
   cooldown_s: 300
   review: true
-  escalate_after_s: 5.0
-  escalate_zones:
-  - driveway
-  - porch
 - id: climbing
   type: action
   action: climb

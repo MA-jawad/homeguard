@@ -5,11 +5,13 @@ from __future__ import annotations
 from datetime import datetime, time, timedelta
 
 import numpy as np
+import pytest
 
 from homeguard.events.rules import CameraGeometry, Rule, RuleEngine, TrackObs
 from homeguard.events.tamper import TamperConfig
-from homeguard.vision.actions import (FPS, PAIR_FEATURES, WINDOW, ActionMonitor, Person, climbing, crouching, fell,
-                                      pair_features, rule_fight_score, speed_heights_per_s, windows)
+import synthetic_skeletons as syn
+from homeguard.vision.actions import (FPS, PAIR_FEATURES, WINDOW, ActionMonitor, CrouchLimits, Person, climbing,
+                                      closest_pair, crouching, fell, pair_features, upright, rule_fight_score, speed_heights_per_s, windows)
 
 T0 = datetime(2026, 11, 1, 14, 0)
 
@@ -36,14 +38,72 @@ def crouched(tid: int, x: float, y_feet: float) -> Person:
     k = p.kps.copy()
     k[11:13, 1] = y_feet - 60   # hips dropped close to the knees
     k[13:15, 1] = y_feet - 50
+    k[13:15, 0] += 45           # knees forward of hips and ankles: bent
     k[5:7, 1] = y_feet - 120
     return Person(tid, np.array([x - 60, y_feet - 140, x + 60, y_feet], np.float32), k)
 
 
 # ---- single-person rules ----------------------------------------------------------------------------
 
-def test_crouch_vs_standing():
-    assert crouching(crouched(1, 300, 500)) and not crouching(standing(1, 300, 500))
+def test_crouch_needs_the_head_to_come_down_with_the_feet_staying():
+    upright_box = standing(1, 300, 500, h=200).box
+    assert crouching(crouched(1, 300, 500), upright_box)
+    assert not crouching(standing(1, 300, 500, h=200), upright_box)
+    assert not crouching(crouched(1, 300, 500), None)                   # never seen upright: no claim
+    assert not crouching(crouched(1, 300, 420), upright_box)            # box bottom moved 80 px: not the same spot
+
+
+@pytest.mark.parametrize("tilt", [0, 20, 40])
+def test_synthetic_postures_from_different_camera_angles(tilt):
+    rng = np.random.default_rng(0)
+    for _ in range(20):
+        up = syn.stand(tilt_deg=tilt, rng=rng).box
+        assert upright(syn.stand(tilt_deg=tilt, rng=rng))
+        assert crouching(syn.squat(tilt_deg=tilt, rng=rng), up)
+        assert crouching(syn.squat(tilt_deg=tilt, ankle_conf=0.1, rng=rng), up)  # ankles hidden by the body
+        assert not crouching(syn.stand(tilt_deg=tilt, rng=rng), up)
+        assert not crouching(syn.waist_bend(tilt_deg=tilt, rng=rng), up)         # straight legs: not a squat
+
+
+def test_person_on_a_known_seat_is_not_crouching():
+    up = syn.stand().box
+    seated = syn.sit(tilt_deg=40)
+    hip = seated.kps[11, :2]
+    seat = np.array([hip[0] - 60, hip[1] - 30, hip[0] + 60, hip[1] + 60], np.float32)
+    assert not crouching(seated, up, seats=[seat])
+    far_seat = seat + 500
+    assert crouching(syn.squat(), up, seats=[far_seat])  # a seat elsewhere changes nothing
+
+
+def test_seat_map_keeps_one_box_per_seat():
+    monitor = ActionMonitor()
+    monitor.add_seats("cam", [[0, 0, 100, 100], [200, 0, 300, 100]])
+    monitor.add_seats("cam", [[3, 2, 102, 101]])     # the same chair found again
+    assert len(monitor.seats["cam"]) == 2
+
+
+def test_monitor_reports_a_crouch_only_after_seeing_the_person_upright():
+    monitor = ActionMonitor(crouch_limits=CrouchLimits())
+    low = syn.squat()
+    assert not [a for a in monitor.update("cam", 0.0, [low]) if a.kind == "crouch"]
+    monitor.update("cam", 1.0, [syn.stand()])
+    assert [a for a in monitor.update("cam", 2.0, [low]) if a.kind == "crouch"]
+    assert not [a for a in ActionMonitor(crouch_mode="simple").update("c", 0.0, [syn.stand()]) if a.kind == "crouch"]
+
+
+def test_fight_needs_the_pair_close_when_asked():
+    """The rule score is forced high, so only the distance decides."""
+    far = [standing(1, 100, 500), standing(2, 900, 500)]
+    near = [standing(1, 100, 500), standing(2, 160, 500)]
+    assert closest_pair(far)[2] > 1.0 > closest_pair(near)[2]
+
+    def fights(people, limit):
+        monitor = ActionMonitor(fight_max_pair_distance=limit)
+        monitor.history["cam"] = [people] * WINDOW
+        monitor.features["cam"] = [None] * WINDOW
+        monitor.fight_threshold = -1.0
+        return [a for a in monitor.update("cam", 0.0, people) if a.kind == "fight"]
+    assert fights(far, None) and not fights(far, 1.0) and fights(near, 1.0)
 
 
 def test_climbing_needs_rising_feet_and_raised_hands():

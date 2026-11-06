@@ -24,6 +24,8 @@ from homeguard.runtime.backends import BACKENDS, prepare
 
 log = logging.getLogger(__name__)
 
+SEAT_CLASSES = (13, 56, 57)  # COCO: bench, chair, couch
+
 
 @dataclass(frozen=True)
 class DetectorConfig:
@@ -127,6 +129,14 @@ class Detector:
                                          quantize=16 if self.half else 32)
             out = [sv.Detections.from_ultralytics(r) for r in results]
         return out, (time.perf_counter() - start) * 1000
+
+    def detect_seats(self, frame: np.ndarray, conf: float = 0.25) -> np.ndarray:
+        """Chairs, benches and couches, (N, 4) xyxy. Called rarely (a seat does not move), to tell someone
+        sitting from someone crouching: the model already knows these classes, so it costs one extra call."""
+        kwargs = {"quantize": 16 if self.half else 32} if self.cfg.backend == "torch" else {}
+        r = self.model.predict(frame, imgsz=self.cfg.imgsz, conf=conf, classes=list(SEAT_CLASSES), max_det=50,
+                               device=self.cfg.device, verbose=False, **kwargs)[0]
+        return r.boxes.xyxy.cpu().numpy()
 
     def detect_timed(self, frame: np.ndarray) -> tuple[sv.Detections, StageTimes]:
         """Detect on one BGR frame (as OpenCV gives it). Boxes are in the frame's own pixels."""

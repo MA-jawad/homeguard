@@ -1,0 +1,4 @@
+# Real crouches in MEVA, confirmed by eye on crops. MEVA has no crouch label; these were found among the
+# lowest person_picks_up/puts_down moments. Track ids belong to the cached run (~/hg-data/cache/meva).
+crouches:
+  - {split: dev, clip: 2018-03-07.16-55-00.17-00-00.bus.G340, track: 29, start: 90.8, end: 92.4, note: "squatting over the ground, brief"}

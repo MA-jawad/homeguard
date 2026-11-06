@@ -34,14 +34,16 @@ def clip_start(stem: str) -> datetime:
     return datetime.fromisoformat(f"{day}T{hh}:{mm}:{ss}")
 
 
-def run_split(split: str, rules: Path, zones: Path, monitor_args: dict) -> tuple[list[Fired], float, int, list[str]]:
+def run_split(split: str, rules: Path, zones: Path, monitor_args: dict, use_seats: bool = True) -> tuple[list[Fired], float, int, list[str]]:
     clips = load_yaml(CONFIG_DIR / "eval" / "meva_splits.yaml")[split]
     weights = data_dir() / "weights" / "actions" / "fight_gru_hardneg.pt"
     fired, seconds = [], 0.0
     for c in clips:
         cache = load_cache(data_dir() / "cache" / "meva" / f"{c['stem']}.pkl.gz")
         engine = RuleEngine.from_config(rules, zones)
-        fired += replay(cache, c["stem"].split(".")[-1], engine, ActionMonitor(weights, **monitor_args), clip_start(c["stem"]))
+        seat_file = data_dir() / "cache" / "meva" / f"{c['stem']}.seats.json"
+        seats = json.loads(seat_file.read_text()) if use_seats and seat_file.exists() else None
+        fired += replay(cache, c["stem"].split(".")[-1], engine, ActionMonitor(weights, **monitor_args), clip_start(c["stem"]), seats)
         seconds += cache.seconds
     return fired, seconds, len(clips), [r.id for r in engine.rules if r.when != "night"]
 

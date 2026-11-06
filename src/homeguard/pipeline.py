@@ -58,6 +58,7 @@ class PipelineConfig:
     batch_detection: bool = False
     actions: bool | str = "auto"
     pose_model: str = "yolo26s-pose.pt"
+    seat_scan_every_s: float = 30.0   # look for chairs / benches this often per camera (sitting vs crouching)
     pose_backend: str = "auto"        # auto = the detector's backend (from the profile) | torch | tensorrt | onnx | openvino
     pose_mode: str = "frame"          # frame = whole frame per camera (faster with several people) | crops
     pose_imgsz: int = 320             # crops mode: each person's square crop is resized to this
@@ -101,6 +102,7 @@ class CameraState:
     frames: int = 0
     last_seen: dict[int, float] = field(default_factory=dict)  # track id -> monotonic time
     last_tamper: float = -np.inf
+    last_seat_scan: float = -np.inf
     reid_last: dict[int, int] = field(default_factory=dict)    # track id -> frame number of its last embedding
     rest: dict[int, tuple[float, float, float]] = field(default_factory=dict)  # vehicle id -> (x, y, still since)
 
@@ -302,6 +304,9 @@ class Pipeline:
         timing.face = (time.perf_counter() - t2) * 1000
         if self.reid is not None:
             w.reid_pick = [i for i in np.nonzero(is_person)[0] if self._reid_due(w, i)]
+        if self.actions is not None and mono - cam.last_seat_scan >= self.cfg.seat_scan_every_s:
+            cam.last_seat_scan = mono
+            self.actions.add_seats(inp.camera_id, self.detector.detect_seats(inp.frame))
         if self.pose is not None and self.actions.due(inp.camera_id, inp.now.timestamp()):
             w.pose_due = True
             w.pose_pick = self._pose_candidates(w)

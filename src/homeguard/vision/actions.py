@@ -152,8 +152,9 @@ def rule_fight_score(seq: list[list[Person]], max_dist: float = 1.0, min_speed: 
     return float(np.mean(close & (speeds >= min_speed)))
 
 
-def crouching(p: Person) -> bool:
-    """Hips down near the knees and the body box short and wide: crouching (e.g. at a lock)."""
+def crouching_simple(p: Person) -> bool:
+    """The first rule (Phase 9): hips near the knees and a short, wide box. It cannot tell crouching from
+    sitting: 10 of 10 alerts on MEVA were people sitting. Kept only to compare with (crouch_mode=simple)."""
     k = p.kps
     if min(k[HIPS, 2].min(), k[KNEES, 2].min(), k[SHOULDERS, 2].min()) < 0.3:
         return False
@@ -161,6 +162,71 @@ def crouching(p: Person) -> bool:
     torso = max(hip_y - shoulder_y, 1.0)
     w, h = p.box[2] - p.box[0], p.box[3] - p.box[1]
     return (knee_y - hip_y) < 0.35 * torso and h / max(w, 1.0) < 1.6
+
+
+@dataclass(frozen=True)
+class CrouchLimits:
+    """Thresholds of `crouching`, chosen on the MEVA dev split only (docs/metrics.md)."""
+    max_height_ratio: float = 0.70    # box height / height at the last upright moment of this track
+    max_feet_drift: float = 0.25      # box bottom may move this much from there, in standing heights
+    max_hip_over_ankle: float = 1.40  # if ankles are visible: hip height over them, in shin lengths (stand ~2)
+    max_knee_angle: float = 130.0     # if ankles are visible: degrees at the knee (straight leg = 180)
+
+
+def leg_measures(p: Person) -> tuple[float, float, float] | None:
+    """(hip over ankle, hip offset, knee angle) from the skeleton, or None if the legs are not all visible.
+    Distances are in shin lengths, so they do not depend on how far away the person is."""
+    k = p.kps
+    if min(k[HIPS, 2].min(), k[KNEES, 2].min(), k[ANKLES, 2].min()) < 0.3:
+        return None
+    hip, knee, ankle = k[HIPS, :2].mean(0), k[KNEES, :2].mean(0), k[ANKLES, :2].mean(0)
+    shin = max(float(np.linalg.norm(knee - ankle)), 1.0)
+    up, down = hip - knee, ankle - knee
+    cosine = float(up @ down) / (float(np.linalg.norm(up)) * float(np.linalg.norm(down)) + 1e-6)
+    angle = float(np.degrees(np.arccos(np.clip(cosine, -1.0, 1.0))))
+    return float(ankle[1] - hip[1]) / shin, abs(float(hip[0] - ankle[0])) / shin, angle
+
+
+def upright(p: Person) -> bool:
+    """Standing: legs visible and nearly straight, box clearly taller than wide."""
+    legs = leg_measures(p)
+    return legs is not None and legs[2] > 150 and body_height(p) / max(float(p.box[2] - p.box[0]), 1.0) > 2.0
+
+
+def on_seat(p: Person, seats: list[np.ndarray], margin: float = 0.1) -> bool:
+    """Are the hips (or, if hidden, the point 60 % down the box) over a known chair, bench or couch?"""
+    k = p.kps
+    if k[HIPS, 2].min() >= 0.3:
+        x, y = k[HIPS, :2].mean(0)
+    else:
+        x, y = (p.box[0] + p.box[2]) / 2, p.box[1] + 0.6 * (p.box[3] - p.box[1])
+    for x1, y1, x2, y2 in seats:
+        mx, my = margin * (x2 - x1), margin * (y2 - y1)
+        if x1 - mx <= x <= x2 + mx and y1 - my <= y <= y2 + my:
+            return True
+    return False
+
+
+def crouching(p: Person, last_upright: np.ndarray | None, limits: CrouchLimits = CrouchLimits(),
+              seats: list[np.ndarray] | None = None) -> bool:
+    """A real squat: the head comes down while the feet stay where they were. All must hold:
+    - this track was seen upright first (how they got there): someone first seen low was usually already
+      seated when the track began. Without that box nothing says they are low, so the answer is no;
+    - the box is much shorter than at that upright moment, and its BOTTOM stayed put. Walking behind a bench
+      also shortens the box, but from below: the bottom rises and the feet disappear;
+    - no seat under the hips. From a high camera a seated person's legs look like a squat, so geometry
+      alone is not enough (dev: all 24 longest "low" runs were people sitting);
+    - if the ankles are visible, hips low over them and knees bent. In a deep squat seen from above the
+      body hides the ankles (the one real crouch on dev: ankle confidence 0.14), so hidden is not a veto."""
+    if last_upright is None or (seats and on_seat(p, seats)):
+        return False
+    height = max(float(last_upright[3] - last_upright[1]), 1.0)
+    if body_height(p) / height > limits.max_height_ratio:
+        return False
+    if abs(float(p.box[3] - last_upright[3])) / height > limits.max_feet_drift:
+        return False
+    legs = leg_measures(p)
+    return legs is None or (legs[0] <= limits.max_hip_over_ankle and legs[2] <= limits.max_knee_angle)
 
 
 def hands_above_head(p: Person) -> bool:
@@ -219,7 +285,12 @@ class ActionMonitor:
     rule score. The other actions are the explainable rules above."""
 
     def __init__(self, gru_weights: Path | None = None, fight_threshold: float = 0.7,
-                 run_speed: float = 1.5, limb_speed: float = 3.0) -> None:
+                 run_speed: float = 1.5, limb_speed: float = 3.0, crouch_mode: str = "posture",
+                 crouch_limits: CrouchLimits = CrouchLimits(), fight_max_pair_distance: float | None = None) -> None:
+        self.crouch_mode, self.crouch_limits = crouch_mode, crouch_limits
+        self.fight_max_pair_distance = fight_max_pair_distance  # body heights; None = no proximity check
+        self.last_upright: dict[tuple[str, int], np.ndarray] = {}  # box at each track's last upright moment
+        self.seats: dict[str, list[np.ndarray]] = {}  # camera -> chair / bench / couch boxes seen so far
         self.fight_threshold = fight_threshold
         self.run_speed = run_speed
         self.limb_speed = limb_speed
@@ -232,6 +303,17 @@ class ActionMonitor:
         # The fight features of each sample, computed once when it arrives (not 16 times, once per window).
         self.features: dict[str, list[np.ndarray]] = {}
         self.next_due: dict[str, float] = {}
+
+    def add_seats(self, camera: str, boxes) -> None:
+        """Remember seats: the map only grows, because a person sitting on a bench can hide it from the
+        detector later. Near-duplicates (same seat found again) are not kept twice."""
+        known = self.seats.setdefault(camera, [])
+        for box in np.asarray(boxes, np.float32).reshape(-1, 4):
+            centre_of = lambda b: ((b[0] + b[2]) / 2, (b[1] + b[3]) / 2)  # noqa: E731
+            cx, cy = centre_of(box)
+            size = max(box[2] - box[0], box[3] - box[1])
+            if len(known) < 200 and not any(np.hypot(cx - centre_of(k)[0], cy - centre_of(k)[1]) < 0.2 * size for k in known):
+                known.append(box)
 
     def due(self, camera: str, t: float) -> bool:
         """Will update() use a sample at time t? If not, the pipeline skips the pose model for this
@@ -259,8 +341,9 @@ class ActionMonitor:
                     score = float(torch.sigmoid(self.model(x))[0])
             else:
                 score = rule_fight_score(seq)
-            a, b, _ = closest_pair(people) if len(people) >= 2 else (None, None, 0)
-            if score >= self.fight_threshold and b is not None:
+            a, b, dist = closest_pair(people) if len(people) >= 2 else (None, None, 0)
+            near = self.fight_max_pair_distance is None or dist <= self.fight_max_pair_distance
+            if score >= self.fight_threshold and b is not None and near:
                 out.append(ActionObs("fight", tuple(sorted((a.track_id, b.track_id))), score))
         tracks: dict[int, list[Person]] = {}
         for frame in seq:
@@ -269,7 +352,12 @@ class ActionMonitor:
         for p in people:
             track = tracks.get(p.track_id, [p])
             foot = ((p.box[0] + p.box[2]) / 2, float(p.box[3]))
-            if crouching(p):
+            key = (camera, p.track_id)
+            if upright(p):
+                self.last_upright[key] = np.asarray(p.box, np.float32)
+            low = crouching_simple(p) if self.crouch_mode == "simple" else crouching(
+                p, self.last_upright.get(key), self.crouch_limits, self.seats.get(camera))
+            if low:
                 out.append(ActionObs("crouch", (p.track_id,), 1.0, (foot,)))
             if climbing(track):
                 out.append(ActionObs("climb", (p.track_id,), 1.0, (foot,)))

@@ -88,12 +88,17 @@ def load_cache(path: Path) -> Cache:
     return pickle.loads(gzip.decompress(path.read_bytes()))  # our own files only
 
 
-def replay(cache: Cache, camera: str, engine: RuleEngine, monitor: ActionMonitor, start: datetime) -> list[Fired]:
-    """Rules over a cached clip; the order of calls matches the pipeline's."""
+def replay(cache: Cache, camera: str, engine: RuleEngine, monitor: ActionMonitor, start: datetime,
+           seats: list | None = None) -> list[Fired]:
+    """Rules over a cached clip; the order of calls matches the pipeline's. `seats` = [time, x1, y1, x2, y2]
+    rows (scripts/meva_seats.py): each seat becomes known only at its time, as it would live."""
     kinds = rule_kinds(engine)
     fired: list[Fired] = []
+    pending = sorted(seats or [])
     for f in cache.frames:
         now = start + timedelta(seconds=f.t)
+        while pending and pending[0][0] <= f.t:
+            monitor.add_seats(camera, [pending.pop(0)[1:]])
         obs = [TrackObs(tid, name, box, False, None, None, None) for tid, name, box in f.tracks]
         events = engine.on_tracks(camera, now, cache.width, cache.height, obs)
         if f.people is not None:
