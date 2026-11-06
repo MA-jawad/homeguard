@@ -21,7 +21,7 @@ from homeguard.vision.actions import ActionMonitor, Person, closest_pair
 def observations(stem: str) -> tuple[list, float]:
     """Per action sample: (t, {pair: distance}) for pairs scoring >= 0.7."""
     cache = load_cache(data_dir() / "cache" / "meva" / f"{stem}.pkl.gz")
-    monitor = ActionMonitor(data_dir() / "weights" / "actions" / "fight_gru_hardneg.pt")
+    monitor = ActionMonitor(data_dir() / "weights" / "actions" / "fight_gru_hardneg.pt", fight_max_pair_distance=None)
     out = []
     for f in cache.frames:
         if f.people is None:
@@ -56,7 +56,7 @@ def main() -> None:
         raw = sum(len(p) for samples, _ in per_clip for _, p in samples)
         print(f"== {split}: {hours:.2f} h; raw samples scoring >= 0.7: {raw} ({raw / hours:.0f} per hour)")
         settings = [(args.only[0], args.only[1])] if args.only else [(d, m) for d in (0.0, 2.0, 3.0, 4.0, 5.0) for m in (None, 2.0, 1.5, 1.0, 0.75)]
-        settings = [(2.0, None)] + [s for s in settings if s != (2.0, None)]
+        settings = [(0.0, None), (2.0, None)] + [s for s in settings if s not in ((2.0, None), (0.0, None))]
         for debounce, dist in settings:
             n = sum(count(samples, debounce, dist) for samples, _ in per_clip)
             print(f"   persist {debounce:3.0f} s, pair within {str(dist):5s} body heights: {n:4d} reviews, {n / hours:6.2f} per hour")

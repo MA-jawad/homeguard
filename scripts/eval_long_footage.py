@@ -33,7 +33,7 @@ import time
 from datetime import datetime
 from pathlib import Path
 
-from homeguard.config import REPO_ROOT, data_dir
+from homeguard.config import CONFIG_DIR, REPO_ROOT, data_dir, load_yaml
 from homeguard.evaluation import RULE_TO_EVENT, Fired, machine_line, markdown_table, per_rule_table, run_video, write_metrics_section
 
 NAME = re.compile(r"(\d{4}-\d{2}-\d{2})\.(\d{2})-(\d{2})-(\d{2})\..*?\.(\w+)\.(G\d+)\.")
@@ -53,6 +53,7 @@ def main() -> int:
     parser.add_argument("--folder", type=Path, default=data_dir() / "datasets" / "meva")
     parser.add_argument("--rules", type=Path, default=REPO_ROOT / "configs" / "eval" / "meva_rules.yaml")
     parser.add_argument("--zones", type=Path, default=REPO_ROOT / "configs" / "eval" / "meva_zones.yaml")
+    parser.add_argument("--split", default="dev_seen", help="a split of configs/eval/meva_splits.yaml")
     parser.add_argument("--fps", type=float, default=10.0, help="frames per second processed (live: ~10)")
     parser.add_argument("--max-clips", type=int)
     parser.add_argument("--metrics", action="store_true", help="write the results into docs/metrics.md")
@@ -102,9 +103,10 @@ def rule_kinds_of(rule) -> str | None:
 
 
 def run_all(args, rules, Pipeline, RuleEngine, load_pipeline_config) -> tuple[dict, list[Fired], float, Path]:
-    clips = sorted(args.folder.glob("*.avi"))[: args.max_clips]
-    if not clips:
-        raise SystemExit(f"no .avi clips in {args.folder}; run training/download_meva.py")
+    wanted = load_yaml(CONFIG_DIR / "eval" / "meva_splits.yaml")[args.split]
+    clips = [args.folder / Path(c["key"]).name for c in wanted][: args.max_clips]
+    if not all(c.exists() for c in clips):
+        raise SystemExit(f"clips of {args.split} missing in {args.folder}; run training/download_meva.py --splits")
     fired: list[Fired] = []
     per_clip, total_s = [], 0.0
     started = time.monotonic()

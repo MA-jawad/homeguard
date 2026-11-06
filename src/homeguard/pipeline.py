@@ -304,8 +304,9 @@ class Pipeline:
         timing.face = (time.perf_counter() - t2) * 1000
         if self.reid is not None:
             w.reid_pick = [i for i in np.nonzero(is_person)[0] if self._reid_due(w, i)]
-        if self.actions is not None and mono - cam.last_seat_scan >= self.cfg.seat_scan_every_s:
-            cam.last_seat_scan = mono
+        frame_t = inp.now.timestamp()  # the frame's own time: replayed footage scans at video speed too
+        if self.actions is not None and frame_t - cam.last_seat_scan >= self.cfg.seat_scan_every_s:
+            cam.last_seat_scan = frame_t
             self.actions.add_seats(inp.camera_id, self.detector.detect_seats(inp.frame))
         if self.pose is not None and self.actions.due(inp.camera_id, inp.now.timestamp()):
             w.pose_due = True
