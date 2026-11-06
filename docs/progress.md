@@ -5,10 +5,15 @@ Short status for reading on a phone. Detailed numbers: `docs/metrics.md`; choice
 _Last update: 2026-11-03 (batch 2: speed, night v2, MEVA, eval kit)_
 
 ## Batch 2026-11-06 (2): false alerts
-  - [x] MEVA split fixed before any rule change (892ed56): dev = 2018-03-07; test_unseen = 2018-03-15 on cameras not in dev; test_seen_cameras = 2018-03-15 on dev cameras.
-  - [x] Crouch rule rebuilt and FROZEN on dev before any test run: head drops while feet stay (vs the last upright box), seen upright first, no seat under the hips (seat map from the detector), legs bent if visible. Dev: 23 -> 0 crouch alerts; finds the 1 real crouch found by eye. Fight is review-only (no HIGH).
-  - [x] All dev tuning finished and frozen here, before any test split was replayed: crouch limits, seat map, parked-bike renumbering fix, fight pair within 2.0 body heights (1.0 lost 8 fight clips, 1.5 lost 1, 2.0 lost 0).
-  - [x] Telegram policy in code (`events/policy.py`): HIGH instant, LOW daily digest, REVIEW dashboard. Clip spool + rebuild after a kill (numbers pending).
+  - [x] MEVA split fixed before any rule change (892ed56): dev = 2018-03-07; test_unseen = 2018-03-15 on cameras not in dev; test_seen_cameras = 2018-03-15 on dev cameras. Rules frozen at 0cb41b8 before test. Rule replay from a cache matches the real pipeline.
+  - [x] Budget on held-out footage (2.67 h): 55.9 notifications/h -> 1.87 instant/h (5: 3 real pan-tilt camera moves, 1 real bike ride-off, 1 false), 0.37 false/h. Goal under 1/h NOT met; 0.75/h without the pan-tilt camera.
+  - [x] 1 Crouch: head down + feet still + no seat (detector seat map). Held out: 12 alerts -> 0; sitting frames called crouching 37.9 % -> 0.4 %. Recall NOT established: no 5 s crouch found in MEVA, held-out crouch-like moments 0 of 2. Needs your staged clips.
+  - [x] 2 Policy in code (`events/policy.py`): HIGH instant, LOW daily digest, REVIEW dashboard. Loitering and driveway keep their counts but only appear in the digest.
+  - [x] 3 Fight review-only. Raw bursts -> 2 s persistence: 81-95 % removed; pair within 2.0 body heights: 0-16 % more, 0 fight clips lost (1.0 lost 8). Held-out review list 14.2/h.
+  - [x] 4 Clips after a kill: 345 of 441 -> 447 of 447 events with a playable clip; last safe frame 0.16-0.38 s before the kill. Costs: restart 8 -> 12-16 s; 2 of 449 events lost in the memory queue.
+  - [x] 5 False alarm budget section in docs/metrics.md, per rule and split.
+  - [x] Fixed on dev: parked bike renumbered by the tracker no longer reads as stolen.
+  - [x] Note: commit 9e4d875 only holds README + licence edits, despite its message (a script failed before the commit); the budget is in the commit after it.
 
 ## Batch 2026-11-06: audit after the shutdown + hard-kill recovery
   - [x] Audit: the Nov 3 shutdowns were orderly in the system log, and all jobs had ended by 15:53. Only commits and write-ups were missing; no corrupt data, no partial downloads, no orphans.

@@ -312,3 +312,27 @@ One entry per choice: what we picked, the alternatives, and why.
 - **Alert delivery stays at-least-once:** exactly-once is not possible without Telegram's help, and a repeated alert is better than a lost one.
 - **Alerts older than 24 h are not sent after a restart** (marked failed, kept in the database): a three-day-old "person at the gate" is noise.
 - **Not changed:** events still pass through the in-memory writer queue. Writing them synchronously would bring back the camera-loop latency removed on 2026-11-03 (busy p95 254 → 116 ms). The risk is losing queued events in a kill; none were lost in 441.
+
+### 2026-11-06: Notification policy: HIGH instant, LOW digest, REVIEW dashboard
+
+- **Choice:** one table in `events/policy.py`. An unknown severity counts as HIGH, so a mistake is loud rather than silent. Everything is still stored and shown on the dashboard.
+- **Why:** 53 notifications per hour on normal footage trains an owner to mute the app.
+- **Fight is review-only.** This replaces the 2026-11-03 escalation to HIGH: both escalations on dev were false. The escalation code stays in the rule engine, but no shipped rule uses it.
+- **Cost:** a daytime stranger in the driveway is no longer a ping. Night rules stay HIGH. Guest buttons come only with instant alerts.
+
+### 2026-11-06: Crouch = head down, feet still, no seat; rules tuned on dev only
+
+- **Choice:** compare with the track's last upright box, plus a seat map from the detector's chair / bench / couch classes (every 30 s; the map only grows). Leg checks apply only when the ankles are visible.
+- **Alternatives:** leg geometry alone (failed: a seated person from a high camera looks the same); requiring visible ankles (rejected the real crouch); a trained classifier (too few real crouches to train on).
+- **Rule of the batch:** split by day and camera before changing anything, freeze by commit, replay test once. Problems found on test were reported, not fixed: the false bike alert, seats the detector misses, and 0 of 2 recall. Fixing them needs fresh held-out footage.
+
+### 2026-11-06: Fight pair limit 2.0 body heights
+
+- **Choice:** the tightest limit that lost no public fight clip. 1.0 cut more false reviews but lost 8 of 111 detected fight clips.
+- **Persistence stays 2 s:** longer cuts much more on dev, but public clips are too short to show what it does to real fights.
+
+### 2026-11-06: Clip spool on disk during events only
+
+- **Choice:** while an event records, frames (including the memory ring buffer) also go to `<media>/.spool` as JPEGs; a kill's clips are rebuilt at start-up. Normal clips still encode from memory.
+- **Alternatives:** continuous segment recording per camera (constant disk writes and an ffmpeg per camera, for footage almost never used); streaming into one ffmpeg per event (dozens at once on a busy camera).
+- **Why:** a kill lost 22 % of clips; now none in the test, under 0.4 s of footage each. Cost: 4–8 s more at a restart after a kill.

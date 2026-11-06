@@ -52,3 +52,43 @@
 8. **Why is "0 alerts per hour" weak evidence?** It depends on footage length and on whether the situation occurred. 274 s showed 0 fights; 1.33 h showed 9. It also says nothing about recall.
 9. **Why write to a temporary file and rename?** Rename within a folder is atomic, so readers see the old file or the new one. fsync comes first, or a power cut could leave the new name pointing at unwritten data.
 10. **What is at-least-once delivery, and why accept it?** A crash can happen after Telegram accepts a message but before we record that. Resending risks a duplicate; not resending risks a lost alert. For security, a duplicate is the cheaper mistake.
+
+# False alerts (batch of 2026-11-06)
+
+## Held-out evaluation of rules
+
+**What it does.** Footage is split by day and camera before any change. Rules are tuned on dev, frozen by a commit, and run on test once.
+
+**Alternatives.** Tune on everything (numbers look great and mean nothing), or cross-validation (fine for models, hard to honour when you also look at frames by hand).
+
+**Why this choice.** Hand-written thresholds overfit just as models do. Problems found on test are reported, not fixed there.
+
+**Failure cases.** Rule work needs fresh footage after each look at test. Same-facility footage is not the same as a real home.
+
+## Crouch vs sit
+
+**What it does.** The rule compares a person with their own last upright box, so it looks for the head coming down while the feet stay. It also checks a seat map built from the detector's chair and bench classes.
+
+**Alternatives.** Leg angles alone, or a trained classifier.
+
+**Why this choice.** From a high camera, sitting and squatting give the same leg geometry. A seat is outside evidence. There were too few real crouches to train anything.
+
+**Failure cases.** Seats the detector misses, and low recall: held-out 0 of 2.
+
+## Notification policy
+
+**What it does.** HIGH alerts instantly, LOW goes to a daily digest, REVIEW stays on the dashboard.
+
+**Alternatives.** Tune every rule until it is quiet, or a user-set threshold per rule.
+
+**Why this choice.** Most of the noise was correct but unimportant, such as a stranger in a driveway by day. That is a routing problem, not a detection problem.
+
+**Failure cases.** A real daytime intruder only appears in the digest unless a HIGH rule fires.
+
+## More interview questions
+
+1. **Why split by camera as well as day?** The same chairs on another day still share a scene. A number from unseen cameras is the fairer test of a rule.
+2. **Your crouch false alarms went to zero. Does it work?** Not proven. Recall on held-out crouch-like moments was 0 of 2, and we found no 5-second crouch in MEVA. A rule that never fires has zero false alarms too.
+3. **Why did you run the full pipeline when the replay matched?** The replay cannot run tamper rules. The real run found 3 camera_moved alerts, which moved the headline from 0.75 to 1.87 per hour.
+4. **Why not use more persistence for fights?** It cut much more on dev, but the public clips last 2–3 s, so nothing could show what it costs on real fights.
+5. **What did the kill test teach you?** Saying "0 lost" from one run was luck: the rerun lost 2 of 449. A zero from a small test is weak evidence, not a guarantee.

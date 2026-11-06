@@ -799,3 +799,119 @@ Not active in daytime footage: person_in_driveway_at_night, running_at_night.
 - A torn last line in `events.jsonl` would have spoiled the next record.
 - Event rows could point at clips that never appeared.
 - After a long shutdown, the outbox would have sent old alerts; the 24 h limit only applied after a failed send. They are now marked failed without being sent.
+
+## False alarm budget (2026-11-06)
+
+**The number to quote: on held-out footage, 1.87 instant alerts per hour (5 in 2.67 h), of which 0.37 per hour were false. Before this work the same footage gave 56 notifications per hour.** The goal of under 1 instant alert per hour was **not met**: 3 of the 5 are one pan-tilt camera really moving. Without that rule it is 0.75 per hour.
+
+All rows: shipped rules (`configs/eval/meva_rules.yaml`), daytime footage, 10 fps, recognition off (everyone is a stranger), lab PC. Rules were tuned on dev only and frozen at commit 0cb41b8 before any test split was replayed. Instant = Telegram alert (HIGH); digest = one line per rule per day (LOW); review = dashboard only.
+
+| Dataset | Split | Hours | Date | Instant / h | Digest items / h | Review items / h | Before: notifications / h |
+|---|---|---|---|---|---|---|---|
+| MEVA 2018-03-15, cameras not in dev | **test_unseen (held out)** | 1.50 | 2026-11-06 | **3.33** | 72.0 | 17.3 | 77.3 |
+| MEVA 2018-03-15, cameras also in dev | **test_seen_cameras (held out from tuning, scenes seen)** | 1.17 | 2026-11-06 | **0** | 17.1 | 10.3 | 28.3 |
+| Both test splits | **held out** | 2.67 | 2026-11-06 | **1.87** | 48.0 | 14.2 | 55.9 |
+| MEVA 2018-03-07 | dev_seen (**tuned on**) | 1.33 | 2026-11-06 | 0 | 44.2 | 4.5 | 53.2 |
+| MEVA 2018-03-07 | dev_labelled (**tuned on**; tamper rules not run) | 1.50 | 2026-11-06 | 0 | 47.3 | 19.3 | 56.0 |
+| MOT17 train (7) + COCO loop | no split (never tuned on; 3 sequences use a moving camera) | 0.08 | 2026-11-06 | 39.4 | 92.0 | 0 | not measured |
+
+"Before" = HIGH + LOW, because every alert used to reach the phone (test_unseen includes the same 3 camera_moved). Test rows come from the real pipeline (`uv run python scripts/eval_long_footage.py --split <split>`, commit a54f376; raw `~/hg-data/logs/eval_long_footage_20261106_133948.json` and `_134929.json`), plus replays for "before". Dev rows come from the rule replay (`scripts/meva_rules_eval.py`, raw `~/hg-data/logs/meva_rules_{before,after}_20261106_1303.json`). The replay matched the real pipeline on every rule on `dev_seen` and on both test splits, except tamper rules, which it cannot run. MOT17: `uv run python scripts/eval_budget_mot17.py`.
+
+Per rule, per hour after the change (the digest and review rows are not phone notifications):
+
+| Rule | Route | test_unseen | test_seen_cameras | dev_seen | dev_labelled | MOT17 + COCO |
+|---|---|---|---|---|---|---|
+| crouching_at_door | instant | 0 | 0 | 0 | 0 | 0 |
+| climbing | instant | 0 | 0 | 0 | 0 | 0 |
+| fall | instant | 0 | 0 | 0 | 0 | 0 |
+| vandalism | instant | 0 | 0 | 0 | 0 | 0 |
+| bike_moved | instant | 1.33 | 0 | 0 | 0 | 0 |
+| camera_moved | instant | 2.00 | 0 | 0 | not run | 39.4 |
+| camera_covered, camera_offline | instant | 0 | 0 | 0 | not run | 0 |
+| person_in_driveway_day | digest | 66.6 | 9.4 | 32.2 | 8.7 | 92.0 |
+| loitering_at_porch | digest | 5.3 | 7.7 | 12.0 | 38.7 | 0 |
+| fight | review | 17.3 | 10.3 | 4.5 | 19.3 | 0 |
+
+**What the 5 held-out instant alerts were** (checked by eye and against MEVA's annotations):
+- **camera_moved x3 (G339): correct.** G339 is a pan-tilt camera; the three frames show three different scenes. A fixed home camera would not do this. MOT17's 3 are also real: all on moving-camera sequences (05, 11, 13). An earlier run gave 4 (tamper checks follow wall-clock time, so counts vary slightly).
+- **bike_moved at G638 15:15, t=117.8: correct.** Inside an annotated person_rides_bicycle (114–128 s): a parked bike was ridden away.
+- **bike_moved at G638 14:55, t=171.8: false.** The bike never moved. The detector lost it for about 5 s while a person stood beside it. Not fixed: the fix would be tuned on test footage.
+
+**Limits:** the footage is one facility with scripted actors, mostly public spaces rather than homes, and daytime only, so the HIGH night rules are not in this budget. A busy street past a home would give different digest numbers. Everyone counts as a stranger, which overstates what a home with enrolled family would see.
+
+### 1. Crouch vs sit
+
+**Data.** MEVA has **no crouch label**. From its annotations: sit = seconds after person_sits_down or before person_stands_up; bend = lowest moment of person_picks_up/puts_down_object; stand = person_opens_facility_door. Matched to our tracks by box overlap (`scripts/meva_posture_set.py`): dev 111 sit, 55 bend, 37 stand; test 44, 95, 22. Plus synthetic skeletons at camera tilts of 0, 20 and 40° (`tests/synthetic_skeletons.py`, unit tests only).
+
+**Split (fixed in 892ed56 before any rule change):** dev = 2018-03-07; test_unseen = 2018-03-15 on 7 cameras not in dev; test_seen_cameras = 2018-03-15 on 5 dev cameras. All tuning and frame-viewing used dev, with one exception: one frame per test camera to draw zones, committed before any run on them.
+
+**New rule** (`vision/actions.py crouching`): the head comes down while the feet stay where they were at the track's last upright moment (height ≤ 0.70, feet drift ≤ 0.25 heights), no seat under the hips (seat map: the detector's chair, bench and couch classes, every 30 s), knees bent if the ankles are visible. Dev findings: all 24 longest "low" runs were people sitting, so leg angles alone cannot work from high cameras. Requiring visible ankles rejected the one real crouch, because in a squat seen from above the body hides them.
+
+| Split | Hours | False crouch alerts before | After | Per hour before → after |
+|---|---|---|---|---|
+| dev_seen (tuned on) | 1.33 | 10 | 0 | 7.5 → 0 |
+| dev_labelled (tuned on) | 1.50 | 13 | 0 | 8.7 → 0 |
+| **test_unseen (held out)** | 1.50 | 1 | 0 | 0.67 → 0 |
+| **test_seen_cameras (held out)** | 1.17 | 11 | 0 | **9.4 → 0** |
+
+The "before" alerts on test were not all hand-checked; they are called false because the rule they came from fired on sitting people everywhere it was checked.
+
+Share of labelled frames called crouching, old → new rule (with each clip's seat map):
+
+| Split | Sitting | Bending | Standing |
+|---|---|---|---|
+| dev | 32.5 % → 2.1 % | 12.8 % → 1.6 % | 0 → 0 |
+| **test** | **37.9 % → 0.4 %** | 10.3 % → 0.2 % | 0 → 0 |
+
+**Recall is NOT established. Please read this before quoting the zero.**
+- MEVA contains **no true crouch lasting the rule's 5 s that we found**, so event-level recall on real footage is unmeasured.
+- Hand-confirmed crouch-like moments, frame level: dev 1 of 1 (tuned on it, so it proves little); **held out 0 of 2**. One measures as straight-legged and may be a waist bend; the other is beside a seat at 0.78 of standing height. Both last 1–2 s.
+- Synthetic squats pass at all three tilts, but that only shows the code does what it says.
+- So 0 false alerts may partly mean the rule is strict. **It needs your staged clips** (`docs/recording_guide.md`, shot 2 and look-alike 8).
+- **Sitting on unseen chairs can still look like crouching.** Outside door zones the frozen rule flagged 19 runs of at least 1 s on test, 3 of them at least 5 s, all in the G421 lobby; the 12 longest show people sitting or standing near tables. The door zone is what kept them from alerting.
+
+### 2. Loitering and daytime driveway presence
+
+Not retuned: **the counts are the same; they no longer reach the phone.** Both are LOW, so they appear as one line per rule in the evening digest (`events/policy.py`, tests in `tests/test_hub.py`). Held out they would be 48 pings per hour; the digest makes that one message a day. G339's driveway zone means little, because that camera pans. "Allow as guest" buttons now come only with instant alerts.
+
+### 3. Fight (review-only, no HIGH)
+
+The 5.2 per hour were already after the 2-second persistence rule. Full funnel (`scripts/meva_fight_funnel.py`; reviews, per hour in brackets):
+
+| Split | Raw bursts (score ≥ 0.7) | After 2 s persistence | Plus pair within 2.0 body heights (shipped) |
+|---|---|---|---|
+| dev_seen (tuned on) | 132 (98.9) | 7 (5.25) | 6 (4.5) |
+| dev_labelled (tuned on) | 327 (217.9) | 31 (20.7) | 30 (20.0) |
+| **test_unseen (held out)** | 211 (140.6) | 31 (20.7) | **26 (17.3)** |
+| **test_seen_cameras (held out)** | 62 (53.1) | 12 (10.3) | **12 (10.3)** |
+
+So persistence removes 81–95 % of bursts, and proximity removes a further 0–16 %. On held-out footage the review list is 14.2 per hour, about the same as dev overall; the 5.2 on `dev_seen` was a low sample, not the true rate.
+
+Public fight clips, share with a maximum score ≥ 0.7 (`scripts/eval_fight_clips.py`, 2026-11-06; a consistency check, not accuracy: the GRU trained on these clips):
+
+| Pair limit (body heights) | Fight clips | No-fight clips | Fight clips lost | dev reviews (of 38) |
+|---|---|---|---|---|
+| none | 74.0 % | 16.7 % | – | 38 |
+| **2.0 (shipped)** | **74.0 %** | 16.0 % | **0** | 36 |
+| 1.5 | 73.3 % | 14.7 % | 1 | 33 |
+| 1.0 | 68.7 % | 13.3 % | 8 | 29 |
+
+**Proximity helps only a little without cost.** 2.0 is the only limit that loses no fight clip. Longer persistence cuts more on dev (4 s: 38 → 9), but public clips last 2–3 s, so its effect on real fights cannot be measured, and it was not adopted. Nobody fights in MEVA's activity list, so review items here should all be false; they were not hand-checked this time.
+
+### 4. Clips after a hard kill
+
+`uv run python scripts/crash_test_live.py --rounds 5`, same seed as before, lab PC, profile nvidia_tensorrt, 4 public fake cameras, 5 SIGKILLs + 1 clean stop. Raw: `~/hg-data/logs/crash_test_live_20261106_113616.json` (before), `_131553.json` (after).
+
+| Machine | Check | Before (no spool) | After (spool + rebuild) |
+|---|---|---|---|
+| lab PC | Events stored that end with a playable clip | 345 of 441 (78 %) | **447 of 447 (100 %)** |
+| lab PC | Shortest / median clip | not measured | 5.1 s / 9.9 s |
+| lab PC | Kill to last frame safe on disk | not measured | **0.16–0.38 s** |
+| lab PC | Events logged but not stored (memory queue) | 0 of 441 | **2 of 449** |
+| lab PC | Start after a kill | 7.4–8.6 s | **12.2–16.2 s** (rebuilding clips) |
+| lab PC | Database integrity | ok, 6 of 6 | ok, 6 of 6 |
+
+- **Goal met for clips:** a kill costs under 0.4 s of footage, against a target of a second or two.
+- **The memory-queue risk flagged last time showed up:** 2 events died in the queue. They have neither row nor clip. The earlier "0 lost" was luck at this event rate.
+- **Starting is slower after a kill,** by about 4–8 s here, and this test fires events far more often than a home would.
+- **Not measured:** the spool's effect on frame rate during events (it runs on its own thread, and only during events). Spool frames are not fsynced, so a real power cut may lose more.
