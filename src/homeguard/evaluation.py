@@ -133,9 +133,12 @@ def run_video(pipe, camera: str, path: Path, start: datetime, fps: float = 0.0,
     return fired, i / video_fps
 
 
-def per_rule_table(fired: list[Fired], seconds: float) -> list[dict]:
-    """Alerts and review items per rule, absolute and per hour of footage."""
+def per_rule_table(fired: list[Fired], seconds: float, rule_ids: list[str] | None = None) -> list[dict]:
+    """Alerts and review items per rule, absolute and per hour of footage. Rules in `rule_ids` are listed
+    even if they never fired: "0 per hour" is a result, a missing row is not."""
     counts: dict[str, dict[str, int]] = defaultdict(lambda: {"alerts_high": 0, "alerts_low": 0, "review": 0})
+    for rule_id in rule_ids or []:
+        counts[rule_id]  # noqa: B018 - creates the zero row
     for f in fired:
         key = "review" if f.severity == "review" else ("alerts_high" if f.severity == "high" else "alerts_low")
         counts[f.rule_id][key] += 1

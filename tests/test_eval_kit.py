@@ -87,6 +87,12 @@ def test_per_rule_table_separates_review_from_alerts():
     assert rows["loiter"]["alerts_low"] == 1
 
 
+def test_rules_that_never_fired_are_listed_with_zero():
+    rows = {r["rule"]: r for r in per_rule_table([Fired("x", "fight", "fight", "review", 1)], 3600, ["fight", "climbing"])}
+    assert rows["climbing"]["alerts_per_hour"] == 0.0 and rows["climbing"]["review"] == 0
+    assert rows["fight"]["review"] == 1
+
+
 def test_metrics_section_is_replaced_not_duplicated(tmp_path):
     metrics = tmp_path / "metrics.md"
     metrics.write_text("# Metrics\n\nolder text\n")

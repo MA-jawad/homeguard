@@ -65,7 +65,7 @@ uv run python scripts/label_events.py ~/hg-data/staged/
 uv run python scripts/eval_events.py ~/hg-data/staged/ --camera <camera id>
 ```
 
-The output is per event type and per light (day/night): correct, missed and false events, precision and recall. It also gives false alarms per hour on the look-alike clips. Put the numbers in `docs/metrics.md` with the date and the command, as for every other result.
+The output is per rule and per light (day/night): correct, missed and false events, precision and recall. It also gives false alarms per hour on the look-alike clips for each suspicious-activity rule, with review items counted apart from alerts. Zone and line rules are listed separately, because a person in a zone can be a correct alert. The same tables are written into `docs/metrics.md` (section "Your clips", with the machine, command and date) and replaced on each run; add `--no-metrics` to only print them. Night clips are replayed from 23:00, so night-only rules apply.
 
 ## Tips
 

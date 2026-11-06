@@ -98,8 +98,13 @@ def main(argv: list[str] | None = None) -> int:
     from homeguard.pipeline import Pipeline, load_pipeline_config
     setup_logging(level="WARNING")
 
-    labels = read_labels(args.csv or args.folder / "labels.csv")
-    problems = check_labels(labels, args.folder)
+    csv_path = args.csv or args.folder / "labels.csv"
+    if not csv_path.is_file():
+        print(f"No labels at {csv_path}. Label the clips first: uv run python scripts/label_events.py {args.folder}",
+              file=sys.stderr)
+        return 2
+    labels = read_labels(csv_path)
+    problems = check_labels(labels, args.folder) or ([] if labels else [f"{csv_path} has no labels"])
     if problems:
         print("Fix the labels first:\n  " + "\n  ".join(problems), file=sys.stderr)
         return 2
@@ -127,7 +132,9 @@ def main(argv: list[str] | None = None) -> int:
     # so they are listed apart and NOT called false alarms.
     def on_normal(light, kit):
         return [f for f in fired if f.clip in normal and lights[f.clip] == light and (f.kind is not None) == kit]
-    false_alarms = {light: per_rule_table(on_normal(light, True), s) for light, s in normal_seconds.items()}
+    false_alarms = {light: per_rule_table(on_normal(light, True), s,
+                                          [r.id for r in rules or [] if _kind_of(r) and rule_active(r, light)])
+                    for light, s in normal_seconds.items()}
     zone_line = {light: per_rule_table(on_normal(light, False), s) for light, s in normal_seconds.items()}
     result = {"date": datetime.now().isoformat(timespec="seconds"), "machine": machine_line(),
               "command": "uv run python scripts/eval_events.py " + shlex.join(argv if argv is not None else sys.argv[1:]),

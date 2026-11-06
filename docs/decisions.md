@@ -296,7 +296,7 @@ One entry per choice: what we picked, the alternatives, and why.
   - Rejected: "only people in any zone". It changed which pair the camera-wide fight model sees and produced a new false review on MOT17-04.
   - Consequence: with the shipped camera-wide fight/fall/climb/run rules, gating by place saves little. Users who bind those rules to zones get the saving.
 - **Whole-frame pose, not crops.** Crops batched across cameras were measured slower whenever more than ~2 people need a skeleton (~1 ms per crop even with TensorRT vs ~5 ms per whole frame). Kept as `pose_mode: crops`.
-- **One round for all cameras when ReID or pose is on:** fps +39 % (PyTorch) / +85 % (TensorRT), worst-camera p95 lower. The cost is that the first camera's latency rises to the round time (~110 ms / ~82 ms p50). Accepted, because alerts need debounce of 0.5–5 s anyway. Without ReID/pose (CPU profiles) cameras are handled one by one.
+- **One round for all cameras when ReID or pose is on:** fps +32 % (PyTorch) / +77 % (TensorRT) on the clean re-run, slowest-camera p95 lower. The cost is that the first camera's latency rises to the round time (~110 ms / ~85 ms p50). Accepted, because alerts need debounce of 0.5–5 s anyway. Without ReID/pose (CPU profiles) cameras are handled one by one.
 - **Pose and OSNet follow the detector's backend** (TensorRT / OpenVINO / ONNX). The OSNet TensorRT engine keeps its instance-norm layers in FP32: plain FP16 crashed (CUDA error 720) in TensorRT 10.16 on this GPU.
 
 ### 2026-11-03: Keep the default detector; day + night mix also rejected

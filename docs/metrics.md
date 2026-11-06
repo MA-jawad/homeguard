@@ -641,6 +641,19 @@ Per class (mAP50-95), before → after:
 | lab PC, GPU hidden | cpu_openvino | after | 9.92 | 16 / 25 / 27 / 15 | 28 / 44 / 46 / 29 | – | 1134 % |
 | lab PC, GPU hidden | cpu_openvino + recognition + pose forced on (new: OpenVINO pose and OSNet) | after | 2.40 | 520 (all) | 567–572 | – | 3138 % |
 
+**Clean re-run on the committed code (use these for the headline).** The table above was measured on 2026-11-03, before the last edit to the main loop, and its CUDA "before" started with the GPU at 18 %. So both GPU profiles were repeated on 2026-11-06 11:22–11:31 with the same command: before = 448b2f4, after = a54e5d9, each from a pinned worktree, GPU 0–5 % with no other compute process. Raw: `~/hg-data/logs/bench_multicam_20261106_*_c2_*.json`, `*_c3_cuda_after.json`.
+
+| Machine | Profile | Code | fps per camera | Latency p50, mot02 / mot04 / mot09 / replay (ms) | Latency p95 (ms) | VRAM |
+|---|---|---|---|---|---|---|
+| lab PC | nvidia_cuda | before | 8.20 | 46 / 75 / 120 / 137 | 78 / 97 / 145 / 164 | 890 MB |
+| lab PC | nvidia_cuda | **after** | **10.84 (+32 %)** | 111 / 110 / 110 / 110 | 149 / 137 / 135 / 135 | 1010 MB |
+| lab PC | nvidia_tensorrt | before | 8.47 | 45 / 73 / 118 / 133 | 81 / 93 / 142 / 160 | 1000 MB |
+| lab PC | nvidia_tensorrt | **after** | **14.8–15.1 (+77 %)** | 85 / 84 / 83 / 83 | 116 / 111 / 110 / 110 | 1122 MB |
+
+- The clean gains (+32 %, +77 %) are **smaller than the first table's** (+39 %, +85 %): those "before" runs were a little slow. The CUDA "after" was run twice because a test suite overlapped the first attempt (10.75 fps, not used); 10.84 is the run with nothing else going.
+- Part of the pose gain comes from the model now running in FP16 (it was FP32 before), not only from gating.
+- ReID gating is **not covered by any replay check**: all event replays run with recognition off, and nobody is enrolled on this PC. Its schedule is unit-tested; its effect on naming people is unmeasured.
+
 Per-stage time per camera frame, after, nvidia_cuda (p50 / p95, ms). "Before" had no p95 per stage and timed pose inside "rules".
 
 | Camera | detect | track | face | ReID | pose | events (rules, action monitor, tamper) |
@@ -658,7 +671,7 @@ With TensorRT (after), ReID is 1.0–1.1 ms p50 and pose 0.4–4.7 ms p50 per ca
 - **Pose crops batched across cameras: measured and NOT used by default.** One crop costs ~1 ms even with TensorRT (cutting, resizing and Ultralytics' per-image results), while one 640-px whole frame costs ~5 ms for everybody (MOT17-04, 12 people: 12 crops 13–20 ms vs whole frame 5.2–6.7 ms). Crops are kept as `pose_mode: crops`.
 - **Fight-feature cache**: the action monitor recomputed the 16-frame window's features on every sample. Computing each frame's features once took it from 4.5 to 3.3 ms per frame (cProfile, 200 MOT17-02 frames).
 - **Exports**: OSNet via ONNX → TensorRT (FP16, instance norms kept FP32, see below), ONNX Runtime and OpenVINO; YOLO26s-pose via Ultralytics' TensorRT/OpenVINO/ONNX export. Both follow the detector's backend (`pose_backend` / reid `backend: auto`).
-- **Latency trade-off:** processing all cameras' ReID and pose together means each camera's result waits for the whole round. The **worst** camera's p95 improved (172 → 132 ms CUDA, 158 → 108 ms TensorRT), but the **first** camera's got worse (63 → 137 / 109 ms). Without ReID and pose (the CPU profile) results are handed on camera by camera. A first version handed them on after the whole round and was +10 ms p50 on CPU; fixed and re-measured above.
+- **Latency trade-off:** processing all cameras' ReID and pose together means each camera's result waits for the whole round. On the clean re-run below, the **slowest** camera's p95 improved (164 → 149 ms CUDA, 160 → 116 ms TensorRT), but the **first** camera's got worse (p50 46 → 111 / 45 → 85 ms, p95 78 → 149 / 81 → 116 ms). Without ReID and pose (the CPU profile) results are handed on camera by camera. A first version handed them on after the whole round and was +10 ms p50 on CPU; fixed and re-measured above.
 - **CPU profile:** detection is the only stage (pose and recognition off by profile), so there is nothing to gate; same speed and latency as before. New: pose and OSNet can now run on CPU through OpenVINO. With everything on, 4 cameras get 2.4 fps each (pose 40–88 ms p50 per frame). That is too slow for 4 cameras, so the profile keeps them off.
 
 ### OSNet (body ReID) on each backend: Market-1501 check
@@ -710,3 +723,46 @@ Per class, default → try 2 (mAP50-95):
 - **The mix worked as intended:** the day loss shrank from −0.304 to −0.048 while the night gain doubled (+0.062 → +0.120). Replay data plus labelling ExDark's other classes removed most of the forgetting.
 - **Not re-tuned:** another try chosen after seeing these test numbers would slowly fit the test sets, so this result stands as measured.
 - **Caution on the night gain:** ExDark test comes from the same collection as ExDark train, so some of the +0.120 may be learning ExDark's style and labelling rather than night in general. It is not evidence for real night CCTV or IR footage.
+
+<!-- auto:long_footage start -->
+### Long normal footage: alerts and review items per hour (MEVA)
+
+`uv run python scripts/eval_long_footage.py `, 2026-11-03T15:53:24, worker1: Intel(R) Xeon(R) w5-2565X, 18 cores, NVIDIA RTX 2000 Ada Generation 15.6 GB. 16 MEVA clips, 1.33 h of footage at 10 fps. Raw: `/home/jawad/hg-data/logs/eval_long_footage_20261103_155324.json`.
+
+**Suspicious-activity rules** (read with the hand check below):
+
+| rule | alerts_high | alerts_low | review | alerts_per_hour | review_per_hour |
+|---|---|---|---|---|---|
+| bike_moved | 0 | 0 | 0 | 0.0 | 0.0 |
+| climbing | 0 | 0 | 0 | 0.0 | 0.0 |
+| crouching_at_door | 10 | 0 | 0 | 7.5 | 0.0 |
+| fall | 0 | 0 | 0 | 0.0 | 0.0 |
+| fight | 2 | 0 | 7 | 1.5 | 5.2 |
+| vandalism | 0 | 0 | 0 | 0.0 | 0.0 |
+
+**Zone and camera-health rules** (strangers in the drawn driveway / porch are what zone rules are for, so these are not false alarms; they show how noisy such a rule is on a busy view):
+
+| rule | alerts_high | alerts_low | review | alerts_per_hour | review_per_hour |
+|---|---|---|---|---|---|
+| camera_covered | 0 | 0 | 0 | 0.0 | 0.0 |
+| camera_moved | 0 | 0 | 0 | 0.0 | 0.0 |
+| camera_offline | 0 | 0 | 0 | 0.0 | 0.0 |
+| loitering_at_porch | 0 | 16 | 0 | 12.0 | 0.0 |
+| person_in_driveway_day | 0 | 43 | 0 | 32.2 | 0.0 |
+
+Not active in daytime footage: person_in_driveway_at_night, running_at_night.
+<!-- auto:long_footage end -->
+
+**Hand check of all 19 suspicious-activity alerts** (2026-11-06, one frame 0.5 s before each alert, looked at by Claude; a single frame cannot show motion, and the track that fired was not marked):
+
+| Rule | Alerts | What the frames show | False |
+|---|---|---|---|
+| fight (7 review + 2 HIGH) | 9 | People standing, walking or sitting near each other; nobody fighting. Both HIGH ones escalated from a review 3–5 s earlier (G508, G436). | 9 of 9 |
+| crouching_at_door (HIGH) | 10 | Nobody crouching: people **sitting** on benches and chairs inside the "porch" zone (G331 waiting room 8, G508 corridor 2). | 10 of 10 |
+
+- **Hourly false alarms in this footage:** 7.5 HIGH per hour from crouching, 1.5 HIGH + 5.2 review per hour from fights. **That is too many for a phone alert.** All came from 4 of the 9 cameras; 8 of the 16 clips had no suspicious alert.
+- **The crouch rule cannot tell sitting from crouching.** Both give a short, wide box with hips near the knees. A bench on a real porch would trigger it too. It needs a fix (for example ignoring people who stay put on a seat, or a check on the shins) and a test on your look-alike clips. Not changed here: tuning on this footage would make the number meaningless.
+- **The zone was partly to blame:** the "porch" drawn in the waiting room contains seats, which a real doorstep often does not.
+- **Fight on MEVA vs the earlier "0 per hour":** the 274-second result was too short to mean much. This run shows the real rate is not zero.
+- **0 for climbing, fall, vandalism, bike_moved** means none in 1.33 h on these views; it says nothing about recall.
+- **Limits:** daytime only, so night rules are untested here; 9 cameras at one facility, mostly public indoor spaces rather than homes; scripted actors; `wall_minutes` was with the GPU shared with training, so it is not a speed figure.
