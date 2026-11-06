@@ -22,9 +22,10 @@ import argparse
 import json
 import re
 import urllib.request
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
-from homeguard.config import data_dir
+from homeguard.config import CONFIG_DIR, data_dir, load_yaml
 
 BUCKET = "https://mevadata-public-01.s3.amazonaws.com"
 FOLDERS = ["drops-123-r13/2018-03-07/11/", "drops-123-r13/2018-03-07/17/"]
@@ -48,12 +49,35 @@ def choose(per_site: int) -> list[tuple[str, int, str]]:
     return chosen
 
 
+def fetch_one(key: str, size: int, out: Path) -> None:
+    target = out / Path(key).name
+    if target.exists() and target.stat().st_size == size:
+        return
+    tmp = target.with_suffix(".part")
+    urllib.request.urlretrieve(f"{BUCKET}/{key}", tmp)
+    if tmp.stat().st_size != size:
+        raise SystemExit(f"{key}: size {tmp.stat().st_size} != {size}")
+    tmp.rename(target)
+
+
+def fetch_all(clips: list[tuple[str, int]], out: Path) -> None:
+    """Several at a time: S3 gives each connection a modest speed. Re-run to finish after an interruption."""
+    with ThreadPoolExecutor(6) as pool:
+        list(pool.map(lambda c: fetch_one(c[0], c[1], out), clips))
+    print(f"{len(clips)} clips in {out}")
+
+
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("--per-site", type=int, default=2, help="clips per site per hour folder (2 -> 16 clips)")
+    parser.add_argument("--splits", action="store_true", help="also fetch every clip of configs/eval/meva_splits.yaml")
     args = parser.parse_args()
     out = data_dir() / "datasets" / "meva"
     out.mkdir(parents=True, exist_ok=True)
+    if args.splits:
+        split_clips = [c for v in load_yaml(CONFIG_DIR / "eval" / "meva_splits.yaml").values() for c in v]
+        fetch_all([(c["key"], c["bytes"]) for c in split_clips], out)
+        return
     clips = choose(args.per_site)
     for key, size, etag in clips:
         target = out / Path(key).name
