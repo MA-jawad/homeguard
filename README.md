@@ -58,6 +58,16 @@ Speed and accuracy for every profile on the development PC are measured in `docs
 
 This project uses Ultralytics YOLO (AGPL-3.0). Several pretrained models and datasets used during development are for non-commercial research only. Read `docs/licenses.md` before any commercial use.
 
+## What reaches your phone
+
+| Severity | Examples | Telegram |
+|---|---|---|
+| HIGH | someone at the gate at night, crouching at a door, climbing, a fall, a parked bike taken, camera covered | Instant alert |
+| LOW | a person in the driveway by day, loitering | Daily digest only (one line per rule) |
+| REVIEW | possible fight (the model is weak) | Dashboard only; the digest says how many wait |
+
+Every event is stored and shown on the dashboard, whatever its route. The table lives in `src/homeguard/events/policy.py`, and each rule's severity in `configs/rules.yaml`. The "allow as guest" buttons come with instant alerts only.
+
 ## Shutdowns and long jobs
 
 A hard kill or power cut should cost a few seconds of work, not your data. `homeguard run` recovers by itself at the next start:
@@ -65,7 +75,8 @@ A hard kill or power cut should cost a few seconds of work, not your data. `home
 - **Database:** SQLite's write-ahead log repairs it when it is opened. Committed events, line counts and queued alerts survive.
 - **Alerts:** the outbox delivers what was left, oldest first. Delivery is at-least-once, so one alert may arrive twice after a kill. Alerts older than 24 h are marked failed instead of sent.
 - **Clips, snapshots, configs and engines** are written to a `.part` file and renamed when complete, so a half-written file never looks finished. Leftovers are deleted at start-up.
-- **What a kill does lose:** events still waiting in the in-memory writer queue, clips still being recorded, and rule timers (a cooldown restarts, so a repeat alert is possible).
+- **Clips being recorded:** while an event records, its frames also go to a spool on disk. The next start rebuilds the clip, which ends at the kill. Rebuilding adds a few seconds to that start.
+- **What a kill does lose:** events still waiting in the in-memory writer queue (2 of 449 in the test) and rule timers (a cooldown restarts, so a repeat alert is possible).
 
 **Long jobs should be restartable.** The lab PC can go down at any time, so write new long jobs to resume, and commit finished work before starting the next long run. Today:
 
