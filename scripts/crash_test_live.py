@@ -7,7 +7,8 @@ Each round starts `python -m homeguard.main` (4 public fake cameras, database, c
 the dry-run transport), lets it run for a random 15-35 s, then sends SIGKILL: no warning, no clean-up.
 After each kill it reads the database file and compares it with the process's log, which is written the
 moment an event fires, before the event reaches the background writer. So `lost` counts events that
-were still in the in-memory queue. Runs in a private data folder, so the real database is not touched.
+were still in the in-memory queue. At the end it counts events with a playable clip, after the restarts
+rebuilt what they could from the spool. Runs in a private data folder, so the real database is not touched.
 
 SIGKILL tests a process death, not a power cut: the operating system still writes out what the
 process had handed over. Power-loss safety rests on SQLite's journal + fsync, which this cannot show.
@@ -71,6 +72,29 @@ def check(root: Path) -> dict:
     return out
 
 
+def clips_kept(root: Path) -> dict:
+    """After the final restart: how many events ended up with a playable clip, and how long they are."""
+    c = sqlite3.connect(root / "db" / "homeguard.sqlite")
+    total = c.execute("select count(*) from events where edge='fired'").fetchone()[0]
+    paths = [r[0] for r in c.execute("select clip from events where clip is not null and edge='fired'")]
+    c.close()
+    durations = []
+    for p in paths:
+        cap = cv2.VideoCapture(p)
+        if cap.read()[0]:
+            durations.append(cap.get(cv2.CAP_PROP_FRAME_COUNT) / (cap.get(cv2.CAP_PROP_FPS) or 10))
+        cap.release()
+    return {"events": total, "with_playable_clip": len(durations),
+            "clip_seconds_min": round(min(durations), 1) if durations else None,
+            "clip_seconds_median": round(sorted(durations)[len(durations) // 2], 1) if durations else None}
+
+
+def newest_spool_gap(root: Path, killed_at: float) -> float | None:
+    """Seconds between the kill and the newest frame safe on disk (None: nothing was recording)."""
+    names = [int(p.stem) for p in (root / "events" / ".spool").glob("*/*.jpg")]
+    return round(killed_at - max(names) / 1000, 2) if names else None
+
+
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("--rounds", type=int, default=5)
@@ -101,20 +125,23 @@ def main() -> None:
             proc.send_signal(signal.SIGTERM)
         else:
             proc.kill()
+        killed_at = time.time()
         proc.wait(60)
+        gap = None if last else newest_spool_gap(root, killed_at)
         text = log.read_bytes()[offset:].decode("utf-8", "replace")
         fired = text.count(" EVENT [")
         logged += fired
         after = check(root)
         row = {"round": n, "stop": "SIGTERM" if last else "SIGKILL", "up": up, "startup_s": startup_s, "ran_s": round(run_s, 1),
                "events_logged": fired, "events_stored": after["events"] - before["events"],
-               "lost": fired - (after["events"] - before["events"]),
+               "lost": fired - (after["events"] - before["events"]), "kill_to_last_spooled_frame_s": gap,
                "recovery_note": "recovered after an unclean stop" in text, **after}
         rounds.append(row)
         before = after
         print(json.dumps(row), flush=True)
     result = {"date": datetime.now().isoformat(timespec="seconds"), "profile": args.profile, "rounds": rounds,
-              "events_logged": logged, "events_stored": before["events"]}
+              "events_logged": logged, "events_stored": before["events"], "clips": clips_kept(root)}
+    print(json.dumps(result["clips"]))
     out = data_dir() / "logs" / f"crash_test_live_{datetime.now():%Y%m%d_%H%M%S}.json"
     out.write_text(json.dumps(result, indent=1))
     print(f"results -> {out}")

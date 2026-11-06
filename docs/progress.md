@@ -4,6 +4,10 @@ Short status for reading on a phone. Detailed numbers: `docs/metrics.md`; choice
 
 _Last update: 2026-11-03 (batch 2: speed, night v2, MEVA, eval kit)_
 
+## Batch 2026-11-06 (2): false alerts
+  - [x] MEVA split fixed before any rule change (892ed56): dev = 2018-03-07; test_unseen = 2018-03-15 on cameras not in dev; test_seen_cameras = 2018-03-15 on dev cameras.
+  - [x] Telegram policy in code (`events/policy.py`): HIGH instant, LOW daily digest, REVIEW dashboard. Clip spool + rebuild after a kill (numbers pending).
+
 ## Batch 2026-11-06: audit after the shutdown + hard-kill recovery
   - [x] Audit: the Nov 3 shutdowns were orderly in the system log, and all jobs had ended by 15:53. Only commits and write-ups were missing; no corrupt data, no partial downloads, no orphans.
   - [x] Hard kill: real system, 4 cameras, 5 x SIGKILL: database ok 6 of 6, 441 of 441 events stored, 0 of 345 clips unplayable, back up in 7.4-8.6 s. Each kill loses the clips being recorded (11-23 events). Power cut NOT tested.

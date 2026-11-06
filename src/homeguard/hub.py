@@ -5,7 +5,8 @@ Pipeline (vision + rules) -> EventRecords -> EventHub:
   2. a clip: the camera's last few seconds from the ring buffer + a few seconds after;
   3. for an unknown person: their face/body embeddings from this track, stored ENCRYPTED as "pending",
      so the owner can still say "allow as guest" (deleted after 2 days otherwise);
-  4. a Telegram alert (snapshot now, clip when it is encoded);
+  4. a Telegram alert for HIGH events only (snapshot now, clip when it is encoded); LOW events wait for
+     the daily digest and REVIEW events for the dashboard (events/policy.py);
   5. housekeeping every hour: retention of media, expired guests, old pending samples.
 """
 
@@ -18,6 +19,7 @@ from datetime import datetime, timedelta
 import numpy as np
 
 from homeguard.bot.alerts import AlertBot, is_unknown_person
+from homeguard.events.policy import DASHBOARD, INSTANT, route
 from homeguard.events.sink import EventRecord
 from homeguard.storage.clips import ClipRecorder
 from homeguard.storage.config import StorageConfig
@@ -60,7 +62,9 @@ class EventHub:
         if self.bot is None or not at or self.summary_sent_for == today or now.strftime("%H:%M") < at:
             return False
         start = datetime(now.year, now.month, now.day)
-        self.bot.daily_summary(today, self.db.line_totals(today), self.db.event_counts(start, start + timedelta(days=1)))
+        end = start + timedelta(days=1)
+        self.bot.daily_summary(today, self.db.line_totals(today), self.db.event_counts(start, end),
+                               self.db.low_events_by_rule(start, end))
         self.summary_sent_for = today
         return True
 
@@ -96,13 +100,13 @@ class EventHub:
 
     def _store_and_alert(self, r: EventRecord, job, pending, now: datetime) -> None:
         self.db.add_event(r, clip=str(job.path) if job else None)
-        if r.severity == "review":
-            # Weak detections (fights) wait in the review list (dashboard + daily summary), no instant alert.
+        if route(r.severity) == DASHBOARD:
+            # Weak detections (fights) wait in the review list, no notification.
             self.db.update_event(r.id, status="review")
             return
         if pending is not None:
             self._store_pending(r, pending, now)
-        if self.bot is not None and r.edge == "fired":
+        if self.bot is not None and r.edge == "fired" and route(r.severity) == INSTANT:
             try:
                 self.bot.alert(r)
             except Exception:

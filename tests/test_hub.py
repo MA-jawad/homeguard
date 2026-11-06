@@ -120,3 +120,26 @@ def test_review_events_are_stored_but_not_sent(tmp_path):
     n = len(transport.sent)
     hub.on_records("garden", [r], NOW, 100.0)
     assert db.get_event("rv1").status == "review" and len(transport.sent) == n
+
+
+def event_of(event_id, severity):
+    return EventRecord(event_id, NOW.isoformat(), "garden", f"rule_{severity}", "zone_intrusion", severity, "fired", None,
+                       None, "something", None, 30.0)
+
+
+def test_policy_table():
+    from homeguard.events.policy import DASHBOARD, DIGEST, INSTANT, route
+    assert (route("high"), route("low"), route("review")) == (INSTANT, DIGEST, DASHBOARD)
+    assert route("something new") == INSTANT  # never silent by accident
+
+
+def test_only_high_events_notify_and_low_ones_reach_the_digest(tmp_path):
+    hub, pipeline, db, transport = make_hub(tmp_path)
+    hub.pipeline.cfg = SimpleNamespace(daily_summary_at="21:00")
+    hub.on_records("garden", [event_of("h", "high"), event_of("l1", "low"), event_of("l2", "low"), event_of("r", "review")],
+                   NOW, 100.0)
+    assert [m.text.split(" - ")[0][-4:] for m in transport.sent] == ["HIGH"]  # one notification, not four
+    assert {e: db.get_event(e) is not None for e in ("h", "l1", "l2", "r")} == {"h": True, "l1": True, "l2": True, "r": True}
+    assert hub.maybe_send_summary(NOW)
+    digest = transport.sent[-1].text
+    assert "rule_low: 2" in digest and "1 detection(s) waiting for review" in digest

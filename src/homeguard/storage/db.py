@@ -20,7 +20,7 @@ from pathlib import Path
 
 import numpy as np
 from sqlalchemy import (DateTime, Float, ForeignKey, Integer, LargeBinary, String, create_engine, delete, event,
-                        select)
+                        func, select)
 from sqlalchemy.pool import StaticPool
 from sqlalchemy.orm import DeclarativeBase, Mapped, Session, mapped_column, relationship, sessionmaker
 
@@ -252,6 +252,12 @@ class Database:
                              track_id=record.track_id, identity=record.identity, message=record.message,
                              snapshot=record.snapshot, clip=clip, latency_ms=record.latency_ms))
 
+    def events_missing_clip(self) -> list[EventRow]:
+        """Events that name a clip whose file does not exist (yet)."""
+        with self.session() as s:
+            rows = s.scalars(select(EventRow).where(EventRow.clip.is_not(None))).all()
+        return [r for r in rows if not Path(r.clip).is_file()]
+
     def clear_missing_media(self) -> int:
         """Forget snapshot / clip paths whose file does not exist: an event row is written before its clip
         is finished, so a hard kill leaves rows pointing at nothing. The event itself stays."""
@@ -314,6 +320,14 @@ class Database:
                 EventRow.time >= day_start, EventRow.time < day_end, EventRow.edge == "fired")
                 .group_by(EventRow.severity)).all()
             return {sev: n for sev, n in rows}
+
+    def low_events_by_rule(self, day_start: datetime, day_end: datetime) -> dict[str, int]:
+        """LOW events per rule between two times: the daily digest."""
+        with self.session() as s:
+            rows = s.execute(select(EventRow.rule_id, func.count()).where(
+                EventRow.time >= day_start, EventRow.time < day_end, EventRow.severity == "low",
+                EventRow.edge == "fired").group_by(EventRow.rule_id)).all()
+        return {rule: n for rule, n in rows}
 
     def line_totals(self, day: str) -> list[LineCount]:
         with self.session() as s:

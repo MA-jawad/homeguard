@@ -87,8 +87,10 @@ class AlertBot:
         self.db.update_event(record.id, telegram_message_id=message_id)
         return message_id
 
-    def daily_summary(self, day: str, totals: list, events_by_severity: dict[str, int]) -> int:
-        """Once a day: people/vehicles IN/OUT per line, and how many alerts there were."""
+    def daily_summary(self, day: str, totals: list, events_by_severity: dict[str, int],
+                      digest: dict[str, int] | None = None) -> int:
+        """Once a day: people/vehicles IN/OUT per line, how many alerts there were, and the digest: the
+        LOW events of the day per rule, which are not sent one by one (events/policy.py)."""
         lines = [f"HomeGuard summary for {day}"]
         for row in totals:
             lines.append(f"{row.camera_id} / {row.line} / {row.class_name}: {row.direction.upper()} {row.count}")
@@ -96,6 +98,9 @@ class AlertBot:
             lines.append("No counting-line crossings.")
         alerts = {sev: n for sev, n in events_by_severity.items() if sev != "review"}
         lines.append("Alerts: " + (", ".join(f"{n} {sev}" for sev, n in sorted(alerts.items())) or "none"))
+        if digest:
+            lines.append("Today's low-priority events:")
+            lines += [f"  {rule}: {n}" for rule, n in sorted(digest.items())]
         if events_by_severity.get("review"):
             lines.append(f"{events_by_severity['review']} detection(s) waiting for review on the dashboard "
                          "(possible fights; not sent as alerts).")

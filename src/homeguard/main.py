@@ -31,6 +31,7 @@ from homeguard.bot.alerts import AlertBot
 from homeguard.bot.outbox import Outbox
 from homeguard.bot.transport import FakeTransport, TelegramTransport
 from homeguard.config import REPO_ROOT, data_dir, load_cameras
+from homeguard.events.policy import INSTANT, route
 from homeguard.events.rules import RuleEngine
 from homeguard.ingest.reader import CameraReader
 from homeguard.logging_setup import setup_logging
@@ -39,7 +40,7 @@ from homeguard.pipeline import FrameInput, Pipeline, load_pipeline_config
 from homeguard.runtime.hardware import probe
 from homeguard.runtime.profiles import choose, load_profiles
 from homeguard.storage.atomic import clean_partials
-from homeguard.storage.clips import ClipRecorder
+from homeguard.storage.clips import ClipRecorder, recover_clips
 from homeguard.storage.config import load_storage_config
 from homeguard.storage.crypto import EmbeddingCipher, KeyMissing
 from homeguard.storage.db import Database
@@ -120,9 +121,12 @@ def build_hub(pipeline: Pipeline, bot_dry_run: bool):
     db = Database(storage.db_path, cipher)
     # If the last run was killed: drop half-written media and rows pointing at media that never appeared.
     # SQLite repairs itself from its write-ahead log when the file is opened.
-    partial, cleared = clean_partials(storage.media_dir), db.clear_missing_media()
-    if partial or cleared:
-        log.warning("recovered after an unclean stop: %d partial files removed, %d media paths cleared", partial, cleared)
+    partial = clean_partials(storage.media_dir)
+    rebuilt = recover_clips(db, storage.media_dir, storage.clips)  # from the frames spooled before the kill
+    cleared = db.clear_missing_media()
+    if partial or cleared or rebuilt:
+        log.warning("recovered after an unclean stop: %d partial files removed, %d clips rebuilt, %d media paths cleared",
+                    partial, len(rebuilt), cleared)
     for cam_id in pipeline.cfg.cameras:
         db.upsert_camera(cam_id, role="door" if cam_id in pipeline.cfg.face_cameras else "")
     clips = ClipRecorder(storage.clips, storage.media_dir)
@@ -149,6 +153,10 @@ def build_hub(pipeline: Pipeline, bot_dry_run: bool):
         left = outbox.pending_count()
         if left:
             log.info("outbox: %d message(s) from earlier still to deliver", left)
+    if hub.bot is not None:  # alerts of those events went out before the kill, without their clip
+        for event_id, clip in rebuilt:
+            if route(db.get_event(event_id).severity) == INSTANT:
+                hub.bot.send_clip(event_id, clip)
     n = hub.load_face_gallery(datetime.now())
     log.info("storage: %s; %d people with faces in the gallery; bot: %s", storage.db_path, n,
              type(transport).__name__ if transport else "off")

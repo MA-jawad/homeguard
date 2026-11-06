@@ -8,13 +8,22 @@ is about 280 MB per camera at most, usually less.
 When an event fires, a ClipJob takes the buffered frames, keeps collecting for post_s more, then a
 background thread encodes an H.264 MP4 with ffmpeg (from imageio-ffmpeg) so the pipeline never waits
 for disk. H.264 MP4 plays in Telegram and every browser.
+
+Surviving a kill: until that encode, a clip exists only in memory, so a hard kill used to lose the
+clips of the last 5-10 s. So while an event is recording, its frames (including the buffered "before"
+frames) also go to a spool folder as JPEGs, one per frame, from a background thread. The next start
+rebuilds unfinished clips from the spool (`recover_clips`). The spool is written only during events and
+pruned after a minute: writing every camera to disk all day would wear out an SSD for nothing.
 """
 
 from __future__ import annotations
 
 import logging
+import queue
+import shutil
 import subprocess
 import threading
+import time
 from collections import deque
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -28,6 +37,8 @@ from homeguard.storage.config import ClipConfig
 
 log = logging.getLogger(__name__)
 
+SPOOL_DIR = ".spool"
+
 
 @dataclass
 class ClipJob:
@@ -35,6 +46,104 @@ class ClipJob:
     until: float                      # stop collecting at this time (event time + post_s)
     frames: list[tuple[float, np.ndarray]] = field(default_factory=list)  # (time, frame)
     done: threading.Event = field(default_factory=threading.Event)
+
+
+class FrameSpool:
+    """JPEG frames on disk, named by wall-clock milliseconds: <folder>/<camera>/<ms>.jpg."""
+
+    def __init__(self, folder: Path, keep_s: float, quality: int = 80) -> None:
+        self.folder, self.keep_s, self.quality = folder, keep_s, quality
+        self.dropped = 0
+        self.jobs: queue.Queue = queue.Queue(maxsize=256)
+        self.next_prune = 0.0
+        self.thread = threading.Thread(target=self._run, daemon=True, name="clip-spool")
+        self.thread.start()
+
+    def add(self, camera: str, wall: float, frame: np.ndarray) -> None:
+        try:
+            self.jobs.put_nowait((camera, wall, frame))
+        except queue.Full:  # disk too slow: lose a frame of the safety copy, never hold up the cameras
+            self.dropped += 1
+
+    def _run(self) -> None:
+        while True:
+            camera, wall, frame = self.jobs.get()
+            try:
+                ok, data = cv2.imencode(".jpg", frame, [cv2.IMWRITE_JPEG_QUALITY, self.quality])
+                folder = self.folder / camera
+                folder.mkdir(parents=True, exist_ok=True)
+                if ok:  # a torn last file is harmless: it simply fails to decode and is skipped
+                    (folder / f"{int(wall * 1000)}.jpg").write_bytes(data.tobytes())
+                if wall >= self.next_prune:
+                    self.next_prune = wall + 5.0
+                    self.prune(wall)
+            except Exception:
+                log.exception("clip spool write failed")
+            finally:
+                self.jobs.task_done()
+
+    def prune(self, wall: float) -> None:
+        for path in self.folder.glob("*/*.jpg"):
+            if int(path.stem) / 1000 < wall - self.keep_s:
+                path.unlink(missing_ok=True)
+
+    def wipe(self) -> None:
+        shutil.rmtree(self.folder, ignore_errors=True)
+
+
+def spooled_frames(folder: Path, camera: str, start: float, end: float) -> list[tuple[float, np.ndarray]]:
+    """Readable spool frames of one camera between two wall-clock times, oldest first."""
+    frames = []
+    for path in sorted((folder / camera).glob("*.jpg"), key=lambda p: int(p.stem)):
+        wall = int(path.stem) / 1000
+        if start <= wall <= end and (frame := cv2.imread(str(path))) is not None:
+            frames.append((wall, frame))
+    return frames
+
+
+def encode_clip(path: Path, frames: list[tuple[float, np.ndarray]], cfg: ClipConfig) -> None:
+    """Frames -> H.264 MP4 at `path`, complete or not at all. Raises if ffmpeg fails."""
+    path.parent.mkdir(parents=True, exist_ok=True)
+    tmp = part_path(path)  # an MP4 cut off mid-write cannot be played: only finished clips get the real name
+    h, w = frames[0][1].shape[:2]
+    # Play back at the rate the frames were really kept, so the clip runs at real speed even
+    # when the pipeline delivered fewer frames than cfg.fps.
+    span = frames[-1][0] - frames[0][0]
+    fps = min(cfg.fps, max(1.0, (len(frames) - 1) / span)) if span > 0 else cfg.fps
+    cmd = [imageio_ffmpeg.get_ffmpeg_exe(), "-y", "-loglevel", "error",
+           "-f", "rawvideo", "-pix_fmt", "bgr24", "-s", f"{w}x{h}", "-r", f"{fps:.3f}", "-i", "-",
+           "-c:v", "libx264", "-preset", "veryfast", "-crf", "26", "-pix_fmt", "yuv420p",
+           "-movflags", "+faststart", str(tmp)]
+    with subprocess.Popen(cmd, stdin=subprocess.PIPE) as proc:
+        for _, frame in frames:
+            if frame.shape[:2] != (h, w):
+                frame = cv2.resize(frame, (w, h))
+            proc.stdin.write(np.ascontiguousarray(frame).tobytes())
+        proc.stdin.close()
+    if proc.returncode != 0:
+        raise RuntimeError(f"ffmpeg exit code {proc.returncode}")
+    publish(tmp, path)
+    log.info("clip saved %s (%d frames, %.1f fps, %.1f s)", path, len(frames), fps, span)
+
+
+def recover_clips(db, media_dir: Path, cfg: ClipConfig) -> list[tuple[str, Path]]:
+    """At start-up, after a kill: rebuild clips of events that have none yet from the spool, then empty it.
+    Returns (event id, clip) of what was rebuilt. Clips end where the frames end, at the kill."""
+    folder = media_dir / SPOOL_DIR
+    if not folder.exists():
+        return []
+    rebuilt = []
+    for row in db.events_missing_clip():
+        wall = row.time.timestamp()
+        frames = spooled_frames(folder, row.camera_id, wall - cfg.pre_s, wall + cfg.post_s)
+        if len(frames) >= 2:
+            try:
+                encode_clip(Path(row.clip), frames, cfg)
+                rebuilt.append((row.id, Path(row.clip)))
+            except Exception:
+                log.exception("could not rebuild clip of event %s", row.id)
+    shutil.rmtree(folder, ignore_errors=True)
+    return rebuilt
 
 
 class ClipRecorder:
@@ -46,6 +155,9 @@ class ClipRecorder:
         self.buffers: dict[str, deque[tuple[float, np.ndarray]]] = {}
         self.next_due: dict[str, float] = {}
         self.jobs: dict[str, list[ClipJob]] = {}
+        self.spool = FrameSpool(folder / SPOOL_DIR, cfg.pre_s + cfg.post_s + 50)
+        self.spooled_to: dict[str, float] = {}  # newest frame time already in the spool, per camera
+        self.wall_offset = time.time() - time.monotonic()  # t is monotonic; spool files need wall-clock names
 
     def _small(self, frame: np.ndarray) -> np.ndarray:
         h, w = frame.shape[:2]
@@ -70,6 +182,8 @@ class ClipRecorder:
         buf.append((t, small))
         while buf and t - buf[0][0] > self.cfg.pre_s:
             buf.popleft()
+        if self.jobs.get(camera):
+            self._spool(camera, [(t, small)])
         for job in list(self.jobs.get(camera, [])):
             if t <= job.until:
                 job.frames.append((t, small))
@@ -82,7 +196,17 @@ class ClipRecorder:
         path = self.folder / day / f"{event_id}.mp4"
         job = ClipJob(path, t + self.cfg.post_s, list(self.buffers.get(camera, [])))
         self.jobs.setdefault(camera, []).append(job)
+        self._spool(camera, job.frames)  # the "before" frames were only in memory until now
         return job
+
+    def _spool(self, camera: str, frames: list[tuple[float, np.ndarray]]) -> None:
+        """Each frame once, even when several events overlap on one camera."""
+        done = self.spooled_to.get(camera, -np.inf)
+        for t, frame in frames:
+            if t > done:
+                self.spool.add(camera, t + self.wall_offset, frame)
+                done = t
+        self.spooled_to[camera] = done
 
     def flush(self) -> None:
         """Encode unfinished clips now (on shutdown), with whatever frames they have."""
@@ -90,32 +214,13 @@ class ClipRecorder:
             for job in jobs:
                 self._encode(job)
             jobs.clear()
+        self.spool.jobs.join()
+        self.spool.wipe()  # a clean stop: every clip is finished, nothing to rebuild
 
     def _encode(self, job: ClipJob) -> None:
         try:
-            if not job.frames:
-                return
-            job.path.parent.mkdir(parents=True, exist_ok=True)
-            tmp = part_path(job.path)  # an MP4 cut off mid-write cannot be played: only finished clips get the real name
-            h, w = job.frames[0][1].shape[:2]
-            # Play back at the rate the frames were really kept, so the clip runs at real speed even
-            # when the pipeline delivered fewer frames than cfg.fps.
-            span = job.frames[-1][0] - job.frames[0][0]
-            fps = min(self.cfg.fps, max(1.0, (len(job.frames) - 1) / span)) if span > 0 else self.cfg.fps
-            cmd = [imageio_ffmpeg.get_ffmpeg_exe(), "-y", "-loglevel", "error",
-                   "-f", "rawvideo", "-pix_fmt", "bgr24", "-s", f"{w}x{h}", "-r", f"{fps:.3f}", "-i", "-",
-                   "-c:v", "libx264", "-preset", "veryfast", "-crf", "26", "-pix_fmt", "yuv420p",
-                   "-movflags", "+faststart", str(tmp)]
-            with subprocess.Popen(cmd, stdin=subprocess.PIPE) as proc:
-                for _, frame in job.frames:
-                    if frame.shape[:2] != (h, w):
-                        frame = cv2.resize(frame, (w, h))
-                    proc.stdin.write(np.ascontiguousarray(frame).tobytes())
-                proc.stdin.close()
-            if proc.returncode != 0:
-                raise RuntimeError(f"ffmpeg exit code {proc.returncode}")
-            publish(tmp, job.path)
-            log.info("clip saved %s (%d frames, %.1f fps, %.1f s)", job.path, len(job.frames), fps, span)
+            if job.frames:
+                encode_clip(job.path, job.frames, self.cfg)
         except Exception:
             log.exception("clip %s failed", job.path)
         finally:

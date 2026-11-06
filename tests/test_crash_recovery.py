@@ -17,7 +17,7 @@ import yaml
 from homeguard.bot.outbox import Outbox
 from homeguard.bot.transport import FakeTransport
 from homeguard.storage import atomic
-from homeguard.storage.clips import ClipJob, ClipRecorder
+from homeguard.storage.clips import SPOOL_DIR, ClipJob, ClipRecorder, recover_clips
 from homeguard.storage.config import ClipConfig
 from homeguard.storage.db import Database, OutboxMessage
 
@@ -44,6 +44,7 @@ def test_hard_kill_loses_nothing_promised_and_leaves_nothing_broken(tmp_path):
         # The start-up recovery of main.py.
         db = Database(tmp_path / "db.sqlite")
         atomic.clean_partials(tmp_path / "events")
+        recover_clips(db, tmp_path / "events", ClipConfig(pre_s=1, post_s=0, fps=100, max_width=640))
         db.clear_missing_media()
         atomic.repair_jsonl(tmp_path / "events" / "events.jsonl")
 
@@ -164,3 +165,53 @@ def test_old_alerts_are_not_sent_after_a_long_shutdown(tmp_path):
     with db.session() as s:
         row = s.get(OutboxMessage, old)
         assert row.status == "failed" and "expired" in row.last_error
+
+
+def test_clip_of_a_killed_run_is_rebuilt_from_the_spool(tmp_path):
+    """The real flow without a real kill: frames reach the spool, the process 'dies' before the clip is
+    encoded, and the next start makes a playable clip that ends at the kill."""
+    import numpy as np
+    from types import SimpleNamespace
+
+    cfg = ClipConfig(pre_s=2, post_s=5, fps=10, max_width=64)
+    recorder = ClipRecorder(cfg, tmp_path)
+    frame = np.full((64, 64, 3), 128, np.uint8)
+    t0 = 1000.0
+    for i in range(20):                      # 2 s of frames before the event: memory only
+        recorder.push("cam", frame, t0 + i / 10)
+    assert not list((tmp_path / SPOOL_DIR).glob("*/*.jpg"))
+    event_t = t0 + 2.0
+    job = recorder.start("cam", "ev1", event_t, "2026-11-06")
+    for i in range(10):                      # 1 s after the event, then the kill
+        recorder.push("cam", frame, event_t + i / 10)
+    recorder.spool.jobs.join()
+    assert len(list((tmp_path / SPOOL_DIR / "cam").glob("*.jpg"))) >= 25
+    assert not job.path.exists()             # the 5 s after the event never came: nothing encoded
+
+    db = Database(tmp_path / "db.sqlite")
+    db.upsert_camera("cam")
+    when = datetime.fromtimestamp(event_t + recorder.wall_offset)
+    db.add_event(SimpleNamespace(id="ev1", time=when.isoformat(), camera="cam", rule_id="r", type="t", severity="high",
+                                 edge="fired", track_id=1, identity=None, message="", snapshot=None, latency_ms=None),
+                 clip=str(job.path))
+    db.add_event(SimpleNamespace(id="other_camera", time=when.isoformat(), camera="gone", rule_id="r", type="t",
+                                 severity="high", edge="fired", track_id=1, identity=None, message="", snapshot=None,
+                                 latency_ms=None), clip=str(tmp_path / "never.mp4"))
+    assert recover_clips(db, tmp_path, cfg) == [("ev1", job.path)]
+    cap = cv2.VideoCapture(str(job.path))
+    frames = int(cap.get(cv2.CAP_PROP_FRAME_COUNT))
+    assert cap.read()[0] and frames >= 25    # 2 s before + 1 s after, not lost
+    cap.release()
+    assert not (tmp_path / SPOOL_DIR).exists()
+    assert db.clear_missing_media() == 1     # no frames for the other one: its path is cleared
+
+
+def test_clean_stop_leaves_no_spool(tmp_path):
+    import numpy as np
+    recorder = ClipRecorder(ClipConfig(pre_s=1, post_s=1, fps=10, max_width=64), tmp_path)
+    frame = np.zeros((64, 64, 3), np.uint8)
+    recorder.push("cam", frame, 1.0)
+    job = recorder.start("cam", "e", 1.0, "d")
+    recorder.push("cam", frame, 1.5)
+    recorder.flush()
+    assert job.path.is_file() and not (tmp_path / SPOOL_DIR).exists()

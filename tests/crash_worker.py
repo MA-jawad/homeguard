@@ -11,6 +11,7 @@ every printed id is a promise the parent can check after killing this process.
 from __future__ import annotations
 
 import sys
+import time
 from datetime import datetime
 from pathlib import Path
 
@@ -42,9 +43,8 @@ def main() -> None:
     clips = ClipRecorder(ClipConfig(pre_s=1, post_s=0, fps=100, max_width=640), folder / "events")
     outbox = Outbox(db, Down())
     frame = np.random.default_rng(0).integers(0, 255, (360, 640, 3), np.uint8)
-    t = 0.0
     while True:
-        t += 0.02
+        t = time.monotonic()
         now = datetime.now()
         record = sink.write(Event("r", "zone_intrusion", "cam", now, Edge.FIRED, 1, "crash test", "high"), frame, None, None, 1.0)
         clips.push("cam", frame, t)
