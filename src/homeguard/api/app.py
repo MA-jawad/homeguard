@@ -24,6 +24,7 @@ from fastapi.responses import FileResponse, HTMLResponse, Response, StreamingRes
 from pydantic import BaseModel
 
 from homeguard.config import CONFIG_DIR, load_yaml
+from homeguard.storage import atomic
 
 STATIC = Path(__file__).parent / "static"
 STATUSES = {"new", "review", "reviewed", "dismissed", "intruder", "guest"}
@@ -195,8 +196,9 @@ def create_app(state: DashboardState) -> FastAPI:
         data["cameras"] = cameras
         if state.zones_path.exists():
             shutil.copy2(state.zones_path, state.zones_path.with_suffix(f".yaml.bak_{datetime.now():%Y%m%d_%H%M%S}"))
-        state.zones_path.write_text("# Written by the HomeGuard dashboard (zone/line drawing).\n"
-                                    + yaml.safe_dump(data, sort_keys=False))
+        # Atomic: a torn zones.yaml would stop the next start.
+        atomic.write_text(state.zones_path, "# Written by the HomeGuard dashboard (zone/line drawing).\n"
+                          + yaml.safe_dump(data, sort_keys=False))
         if state.on_zones_changed is not None:
             state.on_zones_changed()
         return {"camera": cam, "zones": len(body.zones), "lines": len(body.lines)}

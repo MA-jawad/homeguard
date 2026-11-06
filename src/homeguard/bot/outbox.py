@@ -8,7 +8,9 @@ alert still in memory when the machine restarts. With it:
   messages don't all hit Telegram at the same second);
 - after MAX_AGE (24 h) a message is marked "failed" (an alert from yesterday is noise, but it stays
   visible in the database and dashboard);
-- rows survive a restart, so the next start delivers what was left.
+- rows survive a restart, so the next start delivers what was left. Delivery is AT LEAST once: a
+  kill between Telegram's reply and our "sent" commit sends that one message again after the restart.
+  A repeated alert is better than a lost one.
 Messages go out oldest first (see deliver_due), so the owner sees events in the order they happened.
 """
 
@@ -71,6 +73,17 @@ class Outbox:
             with self.db.session() as s:
                 pending = list(s.scalars(select(OutboxMessage).where(OutboxMessage.status == "pending")
                                          .order_by(OutboxMessage.created_at, OutboxMessage.id)).all())
+            # After a long shutdown the queue may hold old alerts: they are noise now, so they are
+            # marked failed WITHOUT sending (the rows stay visible in the database).
+            expired = [m for m in pending if now - m.created_at >= MAX_AGE]
+            if expired:
+                with self.db.session.begin() as s:
+                    for m in expired:
+                        row = s.get(OutboxMessage, m.id)
+                        row.status, row.last_error = "failed", "expired: older than 24 h, not sent"
+                counts["failed"] += len(expired)
+                log.warning("outbox: %d message(s) older than 24 h marked failed, not sent", len(expired))
+                pending = [m for m in pending if m not in expired]
             due_idx = [i for i, m in enumerate(pending) if m.next_attempt_at <= now]
             if not due_idx:
                 return counts

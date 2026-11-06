@@ -304,3 +304,11 @@ One entry per choice: what we picked, the alternatives, and why.
 - **Choice:** YOLO26m (COCO) stays the default for day and night. Under the unchanged rule, the mix fine-tune failed: night 0.432 → 0.553 (+0.120), day 0.527 → 0.479 (−0.048, limit −0.01).
 - **Why not loosen the rule or tune again:** the rule was fixed before training, and a third try picked after seeing test results would start fitting the test sets.
 - **Alternatives for later (owner's call, not done):** a separate night model loaded only during night hours avoids the day loss, but it costs a second model, inherits ExDark's non-commercial terms, and needs real night footage to judge. More replay data (full COCO train) may also close the gap.
+
+### 2026-11-06: Recovery from a hard kill: atomic files, start-up clean-up, at-least-once alerts
+
+- **Choice:** files that must be whole (clips, snapshots, `zones.yaml`, ONNX and TensorRT exports) are written to `<name>.part.<ext>`, fsynced and renamed (`storage/atomic.py`). At start-up, `homeguard run` deletes leftover `.part` files, clears event paths to media that never appeared, and cuts a torn last line from `events.jsonl`.
+- **Alternatives:** check every file at start-up (slow, and a truncated MP4 is hard to tell from a short one); a job journal for clips (more code for a few seconds of video).
+- **Alert delivery stays at-least-once:** exactly-once is not possible without Telegram's help, and a repeated alert is better than a lost one.
+- **Alerts older than 24 h are not sent after a restart** (marked failed, kept in the database): a three-day-old "person at the gate" is noise.
+- **Not changed:** events still pass through the in-memory writer queue. Writing them synchronously would bring back the camera-loop latency removed on 2026-11-03 (busy p95 254 → 116 ms). The risk is losing queued events in a kill; none were lost in 441.

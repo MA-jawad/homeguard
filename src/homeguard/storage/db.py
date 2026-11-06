@@ -252,6 +252,23 @@ class Database:
                              track_id=record.track_id, identity=record.identity, message=record.message,
                              snapshot=record.snapshot, clip=clip, latency_ms=record.latency_ms))
 
+    def clear_missing_media(self) -> int:
+        """Forget snapshot / clip paths whose file does not exist: an event row is written before its clip
+        is finished, so a hard kill leaves rows pointing at nothing. The event itself stays."""
+        cleared = 0
+        with self.session.begin() as s:
+            for row in s.scalars(select(EventRow).where((EventRow.clip.is_not(None)) | (EventRow.snapshot.is_not(None)))):
+                for name in ("clip", "snapshot"):
+                    value = getattr(row, name)
+                    if value and not Path(value).is_file():
+                        setattr(row, name, None)
+                        cleared += 1
+        return cleared
+
+    def integrity_ok(self) -> bool:
+        with self.engine.connect() as c:
+            return c.exec_driver_sql("PRAGMA integrity_check").scalar() == "ok"
+
     def get_event(self, event_id: str) -> EventRow | None:
         with self.session() as s:
             return s.get(EventRow, event_id)

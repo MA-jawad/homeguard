@@ -23,6 +23,7 @@ import cv2
 import imageio_ffmpeg
 import numpy as np
 
+from homeguard.storage.atomic import part_path, publish
 from homeguard.storage.config import ClipConfig
 
 log = logging.getLogger(__name__)
@@ -95,6 +96,7 @@ class ClipRecorder:
             if not job.frames:
                 return
             job.path.parent.mkdir(parents=True, exist_ok=True)
+            tmp = part_path(job.path)  # an MP4 cut off mid-write cannot be played: only finished clips get the real name
             h, w = job.frames[0][1].shape[:2]
             # Play back at the rate the frames were really kept, so the clip runs at real speed even
             # when the pipeline delivered fewer frames than cfg.fps.
@@ -103,13 +105,16 @@ class ClipRecorder:
             cmd = [imageio_ffmpeg.get_ffmpeg_exe(), "-y", "-loglevel", "error",
                    "-f", "rawvideo", "-pix_fmt", "bgr24", "-s", f"{w}x{h}", "-r", f"{fps:.3f}", "-i", "-",
                    "-c:v", "libx264", "-preset", "veryfast", "-crf", "26", "-pix_fmt", "yuv420p",
-                   "-movflags", "+faststart", str(job.path)]
+                   "-movflags", "+faststart", str(tmp)]
             with subprocess.Popen(cmd, stdin=subprocess.PIPE) as proc:
                 for _, frame in job.frames:
                     if frame.shape[:2] != (h, w):
                         frame = cv2.resize(frame, (w, h))
                     proc.stdin.write(np.ascontiguousarray(frame).tobytes())
                 proc.stdin.close()
+            if proc.returncode != 0:
+                raise RuntimeError(f"ffmpeg exit code {proc.returncode}")
+            publish(tmp, job.path)
             log.info("clip saved %s (%d frames, %.1f fps, %.1f s)", job.path, len(job.frames), fps, span)
         except Exception:
             log.exception("clip %s failed", job.path)

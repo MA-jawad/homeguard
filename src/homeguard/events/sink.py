@@ -18,6 +18,7 @@ import cv2
 import numpy as np
 
 from homeguard.events.rules import Event
+from homeguard.storage.atomic import part_path, publish, repair_jsonl
 
 log = logging.getLogger(__name__)
 
@@ -47,6 +48,8 @@ class EventSink:
         self.writer = writer  # storage.writer.BackgroundWriter: JPEG + log line written off the camera loop
         self.folder.mkdir(parents=True, exist_ok=True)
         self.log_path = folder / "events.jsonl"
+        if repair_jsonl(self.log_path):
+            log.warning("removed an incomplete last line from %s (the last run was killed)", self.log_path)
         self._lock = threading.Lock()
         self.records: list[EventRecord] = []
 
@@ -92,7 +95,9 @@ class EventSink:
         cv2.rectangle(view, (0, 0), (view.shape[1], 36), (0, 0, 0), -1)
         cv2.putText(view, f"{event.time:%Y-%m-%d %H:%M:%S}  {event.camera}  {event.severity.upper()}  {event.message}",
                     (8, 25), cv2.FONT_HERSHEY_SIMPLEX, 0.7, colour, 2, cv2.LINE_AA)
-        cv2.imwrite(str(path), view, [cv2.IMWRITE_JPEG_QUALITY, 85])
+        tmp = part_path(path)  # a half-written JPEG must never carry the real name
+        cv2.imwrite(str(tmp), view, [cv2.IMWRITE_JPEG_QUALITY, 85])
+        publish(tmp, path)
 
 
 def default_event_dir() -> Path:

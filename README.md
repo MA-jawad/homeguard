@@ -58,6 +58,25 @@ Speed and accuracy for every profile on the development PC are measured in `docs
 
 This project uses Ultralytics YOLO (AGPL-3.0). Several pretrained models and datasets used during development are for non-commercial research only. Read `docs/licenses.md` before any commercial use.
 
+## Shutdowns and long jobs
+
+A hard kill or power cut should cost a few seconds of work, not your data. `homeguard run` recovers by itself at the next start:
+
+- **Database:** SQLite's write-ahead log repairs it when it is opened. Committed events, line counts and queued alerts survive.
+- **Alerts:** the outbox delivers what was left, oldest first. Delivery is at-least-once, so one alert may arrive twice after a kill. Alerts older than 24 h are marked failed instead of sent.
+- **Clips, snapshots, configs and engines** are written to a `.part` file and renamed when complete, so a half-written file never looks finished. Leftovers are deleted at start-up.
+- **What a kill does lose:** events still waiting in the in-memory writer queue, clips still being recorded, and rule timers (a cooldown restarts, so a repeat alert is possible).
+
+**Long jobs should be restartable.** The lab PC can go down at any time, so write new long jobs to resume, and commit finished work before starting the next long run. Today:
+
+| Job | After an interruption |
+|---|---|
+| Dataset downloads (`training/download_*.py`, `prepare_night_mix.py`) | Re-run: finished files are skipped, partial ones are resumed or fetched again |
+| TensorRT / ONNX exports | Re-run: an unfinished export is not reused |
+| `training/finetune_*.py` | **Starts over.** Ultralytics saves `last.pt` every epoch, so `YOLO("last.pt").train(resume=True)` can continue by hand |
+| `scripts/eval_long_footage.py`, `scripts/eval_events.py` | **Start over** from the first clip (results are written at the end) |
+| `scripts/bench_*.py` | Start over; each result file is written when its run ends |
+
 ## Development
 
 ```bash

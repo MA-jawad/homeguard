@@ -4,6 +4,11 @@ Short status for reading on a phone. Detailed numbers: `docs/metrics.md`; choice
 
 _Last update: 2026-11-03 (batch 2: speed, night v2, MEVA, eval kit)_
 
+## Batch 2026-11-06: audit after the shutdown + hard-kill recovery
+  - [x] Audit: the Nov 3 shutdowns were orderly in the system log, and all jobs had ended by 15:53. Only commits and write-ups were missing; no corrupt data, no partial downloads, no orphans.
+  - [x] Hard kill: real system, 4 cameras, 5 x SIGKILL: database ok 6 of 6, 441 of 441 events stored, 0 of 345 clips unplayable, back up in 7.4-8.6 s. Each kill loses the clips being recorded (11-23 events). Power cut NOT tested.
+  - [x] Atomic writes (clips, snapshots, zones.yaml, ONNX, TensorRT), start-up clean-up, torn event-log repair, old alerts not sent after a long shutdown; tests/test_crash_recovery.py (mutation-checked); README section on shutdowns and restartable jobs.
+
 ## Batch 2026-11-03 (2): speed, night detector v2, long footage, eval kit
   - [x] 1 Speed (4 public fake cameras, same rules, clean re-run 2026-11-06 on the committed code): PyTorch 8.20 -> 10.84 fps per camera (+32 %), TensorRT 8.47 -> ~15.0 (+77 %); slowest-camera p95 164 -> 149 ms / 160 -> 116 ms, but the first camera's p50 rose 46 -> 111 / 45 -> 85 ms (all cameras now finish together). CPU profile unchanged (9.9 fps, detection only). ReID gated (pending every 2nd frame, decided every 15th) + batched across cameras: ~9 -> 2.7 ms per camera frame; OSNet TensorRT 0.87 ms/crop with the same Market-1501 accuracy (needed FP32 instance norms: FP16 crashed). Pose: at 10 fps samples, only for people a rule can use; batched crops measured SLOWER than whole frames (kept as option). Event replay, counting, fight policy unchanged; one regression (zone-only pose gating -> new false fight review) caught and fixed. ReID gating's effect on naming people: not measured.
   - [x] 2 Night v2 (rule committed before training, 34ed19b): ExDark (12 classes) + 3,000 COCO train images, lr 0.0002, 10 epochs. Night 0.432 -> 0.553 (+0.120), day 0.527 -> 0.479 (-0.048, limit -0.01): REJECTED, default detector unchanged. Forgetting much smaller than try 1 (-0.304).

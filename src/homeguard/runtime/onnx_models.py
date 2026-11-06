@@ -18,6 +18,8 @@ from pathlib import Path
 
 import numpy as np
 
+from homeguard.storage.atomic import part_path, publish, write_bytes
+
 log = logging.getLogger(__name__)
 
 
@@ -28,9 +30,11 @@ def export_onnx(model, path: Path, height: int, width: int) -> Path:
     path.parent.mkdir(parents=True, exist_ok=True)
     model = model.float().cpu().eval()
     dummy = torch.zeros(2, 3, height, width)
-    torch.onnx.export(model, dummy, str(path), input_names=["images"], output_names=["features"],
+    tmp = part_path(path)  # an export cut off half-way must not count as "already exported"
+    torch.onnx.export(model, dummy, str(tmp), input_names=["images"], output_names=["features"],
                       dynamic_axes={"images": {0: "batch"}, "features": {0: "batch"}}, opset_version=17,
                       dynamo=False)  # the classic exporter: simple graph, supported by all three runtimes
+    publish(tmp, path)
     log.info("exported ONNX -> %s", path)
     return path
 
@@ -68,7 +72,7 @@ def build_tensorrt_engine(onnx_path: Path, engine_path: Path, height: int, width
     if serialized is None:
         raise RuntimeError("TensorRT engine build failed")
     engine_path.parent.mkdir(parents=True, exist_ok=True)
-    engine_path.write_bytes(bytes(serialized))
+    write_bytes(engine_path, bytes(serialized))  # atomic: a truncated engine would fail on every later start
     log.info("TensorRT engine -> %s", engine_path)
     return engine_path
 

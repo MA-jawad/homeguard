@@ -38,6 +38,7 @@ from homeguard.hub import EventHub
 from homeguard.pipeline import FrameInput, Pipeline, load_pipeline_config
 from homeguard.runtime.hardware import probe
 from homeguard.runtime.profiles import choose, load_profiles
+from homeguard.storage.atomic import clean_partials
 from homeguard.storage.clips import ClipRecorder
 from homeguard.storage.config import load_storage_config
 from homeguard.storage.crypto import EmbeddingCipher, KeyMissing
@@ -117,6 +118,11 @@ def build_hub(pipeline: Pipeline, bot_dry_run: bool):
         log.warning("%s. Events are stored, but no face/body samples (guest approval disabled).", e)
         cipher = None
     db = Database(storage.db_path, cipher)
+    # If the last run was killed: drop half-written media and rows pointing at media that never appeared.
+    # SQLite repairs itself from its write-ahead log when the file is opened.
+    partial, cleared = clean_partials(storage.media_dir), db.clear_missing_media()
+    if partial or cleared:
+        log.warning("recovered after an unclean stop: %d partial files removed, %d media paths cleared", partial, cleared)
     for cam_id in pipeline.cfg.cameras:
         db.upsert_camera(cam_id, role="door" if cam_id in pipeline.cfg.face_cameras else "")
     clips = ClipRecorder(storage.clips, storage.media_dir)

@@ -1,0 +1,166 @@
+"""Does the system come back cleanly after a hard kill? A real process is killed mid-write, three
+times on the same folder, and everything it promised must still be there and be usable."""
+
+from __future__ import annotations
+
+import json
+import sqlite3
+import subprocess
+import sys
+from datetime import datetime, timedelta
+from pathlib import Path
+
+import cv2
+import pytest
+import yaml
+
+from homeguard.bot.outbox import Outbox
+from homeguard.bot.transport import FakeTransport
+from homeguard.storage import atomic
+from homeguard.storage.clips import ClipJob, ClipRecorder
+from homeguard.storage.config import ClipConfig
+from homeguard.storage.db import Database, OutboxMessage
+
+WORKER = Path(__file__).parent / "crash_worker.py"
+
+
+def run_until_killed(folder: Path, promises: int) -> list[str]:
+    """Start the worker, read `promises` confirmed ids, then SIGKILL it with no warning."""
+    proc = subprocess.Popen([sys.executable, str(WORKER), str(folder)], stdout=subprocess.PIPE,
+                            stderr=subprocess.DEVNULL, text=True)
+    ids = [proc.stdout.readline().strip() for _ in range(promises)]
+    proc.kill()
+    ids += [line.strip() for line in proc.stdout if line.endswith("\n")]  # complete lines already in the pipe
+    proc.wait()
+    assert all(ids), "worker stopped by itself"
+    return ids
+
+
+def test_hard_kill_loses_nothing_promised_and_leaves_nothing_broken(tmp_path):
+    promised: list[str] = []
+    for promises in (40, 25, 60):
+        promised += run_until_killed(tmp_path, promises)
+
+        # The start-up recovery of main.py.
+        db = Database(tmp_path / "db.sqlite")
+        atomic.clean_partials(tmp_path / "events")
+        db.clear_missing_media()
+        atomic.repair_jsonl(tmp_path / "events" / "events.jsonl")
+
+        assert db.integrity_ok()
+        with sqlite3.connect(tmp_path / "db.sqlite") as c:
+            events = {r[0] for r in c.execute("select id from events")}
+            queued = [r[0] for r in c.execute("select text from outbox order by id")]
+            clips = [r[0] for r in c.execute("select clip from events where clip is not null")]
+            count = c.execute("select sum(count) from line_counts").fetchone()[0]
+        assert set(promised) <= events                     # every committed event survived
+        assert set(promised) <= set(queued)                # ... with its alert queued
+        assert count >= len(promised)                      # ... and its line count
+        assert not list((tmp_path / "events").rglob("*.part.*"))
+        for clip in clips:                                 # any clip the database still names plays
+            cap = cv2.VideoCapture(clip)
+            assert cap.read()[0], clip
+            cap.release()
+        for jpg in (tmp_path / "events").rglob("*.jpg"):
+            assert cv2.imread(str(jpg)) is not None, jpg
+        lines = (tmp_path / "events" / "events.jsonl").read_text().splitlines()
+        assert all(json.loads(line)["rule_id"] == "r" for line in lines)
+        db.engine.dispose()
+
+    # After the last restart the network is back: the queue drains, oldest first, once each.
+    db = Database(tmp_path / "db.sqlite")
+    transport = FakeTransport()
+    outbox = Outbox(db, transport, seed=0)
+    outbox.deliver_due()
+    assert outbox.pending_count() == 0
+    sent = [m.text for m in transport.sent]
+    assert sent == queued_order(tmp_path) and len(set(sent)) == len(sent)
+    assert set(promised) <= set(sent)
+
+
+def queued_order(folder: Path) -> list[str]:
+    with sqlite3.connect(folder / "db.sqlite") as c:
+        return [r[0] for r in c.execute("select text from outbox order by created_at, id")]
+
+
+def test_database_uses_a_crash_safe_journal(tmp_path):
+    db = Database(tmp_path / "db.sqlite")
+    with db.engine.connect() as c:
+        assert c.exec_driver_sql("PRAGMA journal_mode").scalar() == "wal"
+        assert c.exec_driver_sql("PRAGMA synchronous").scalar() >= 1  # 2 = FULL: a commit reaches the disk
+
+
+def test_failed_encode_never_gets_the_real_name(tmp_path, monkeypatch):
+    recorder = ClipRecorder(ClipConfig(), tmp_path)
+    frame = (__import__("numpy").zeros((64, 64, 3), "uint8"))
+    good = ClipJob(tmp_path / "good.mp4", 0.0, [(0.0, frame), (0.1, frame)])
+    recorder._encode(good)
+    assert (tmp_path / "good.mp4").is_file() and not atomic.part_path(tmp_path / "good.mp4").exists()
+
+    # An encoder that dies half-way: it has already written garbage to its output file. (Killing Python
+    # does not show this: ffmpeg then sees end of input and finishes a shorter, valid clip.)
+    dying = tmp_path / "dying_ffmpeg.sh"
+    dying.write_text('#!/bin/sh\nfor a; do out="$a"; done\necho garbage > "$out"\ncat > /dev/null\nexit 1\n')
+    dying.chmod(0o755)
+    monkeypatch.setattr("imageio_ffmpeg.get_ffmpeg_exe", lambda: str(dying))
+    bad = ClipJob(tmp_path / "bad.mp4", 0.0, [(0.0, frame), (0.1, frame)])
+    recorder._encode(bad)
+    assert bad.done.is_set() and not (tmp_path / "bad.mp4").exists()
+    assert atomic.clean_partials(tmp_path) == 1  # the garbage is removed at the next start
+
+
+def test_atomic_write_keeps_the_old_file_until_the_new_one_is_complete(tmp_path, monkeypatch):
+    target = tmp_path / "zones.yaml"
+    atomic.write_text(target, "cameras: {a: 1}\n")
+
+    def power_cut(*_):
+        raise OSError("killed before the rename")
+    monkeypatch.setattr(atomic.os, "replace", power_cut)
+    with pytest.raises(OSError):
+        atomic.write_text(target, "cameras: {b: 2")  # would be torn YAML
+    assert yaml.safe_load(target.read_text()) == {"cameras": {"a": 1}}
+    assert atomic.clean_partials(tmp_path) == 1
+
+
+def test_repair_jsonl(tmp_path):
+    log = tmp_path / "events.jsonl"
+    log.write_bytes(b'{"a": 1}\n{"b": 2}\n{"c": ')
+    assert atomic.repair_jsonl(log) == 6
+    assert log.read_bytes() == b'{"a": 1}\n{"b": 2}\n'
+    log.write_bytes(b'{"a": 1}\n{"b": 2}')  # complete record, newline lost
+    assert atomic.repair_jsonl(log) == 0 and log.read_bytes().endswith(b'{"b": 2}\n')
+
+
+def test_clear_missing_media_keeps_the_event(tmp_path):
+    from types import SimpleNamespace
+    db = Database(tmp_path / "db.sqlite")
+    db.upsert_camera("cam")
+    real = tmp_path / "real.mp4"
+    real.write_bytes(b"x")
+    base = dict(time="2026-11-06T10:00:00", camera="cam", rule_id="r", type="t", severity="high", edge="fired",
+                track_id=1, identity=None, message="", latency_ms=None)
+    db.add_event(SimpleNamespace(id="a", snapshot=str(tmp_path / "gone.jpg"), **base), clip=str(tmp_path / "gone.mp4"))
+    db.add_event(SimpleNamespace(id="b", snapshot=None, **base), clip=str(real))
+    assert db.clear_missing_media() == 2
+    assert db.get_event("a").clip is None and db.get_event("a").snapshot is None
+    assert db.get_event("b").clip == str(real)
+
+
+def test_old_alerts_are_not_sent_after_a_long_shutdown(tmp_path):
+    db = Database(tmp_path / "db.sqlite")
+    now = datetime(2026, 11, 6, 12, 0)
+    clock = lambda: now  # noqa: E731
+    transport = FakeTransport()
+    outbox = Outbox(db, transport, clock=clock, seed=0)
+    old, recent = outbox.enqueue(1, "alert", "from three days ago"), None
+    with db.session.begin() as s:
+        s.get(OutboxMessage, old).created_at = now - timedelta(days=3)
+    recent = outbox.enqueue(1, "alert", "from an hour ago")
+    with db.session.begin() as s:
+        s.get(OutboxMessage, recent).created_at = now - timedelta(hours=1)
+    counts = outbox.deliver_due()
+    assert counts["sent"] == 1 and counts["failed"] == 1
+    assert [m.text for m in transport.sent] == ["from an hour ago"]
+    with db.session() as s:
+        row = s.get(OutboxMessage, old)
+        assert row.status == "failed" and "expired" in row.last_error

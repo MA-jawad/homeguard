@@ -760,9 +760,42 @@ Not active in daytime footage: person_in_driveway_at_night, running_at_night.
 | fight (7 review + 2 HIGH) | 9 | People standing, walking or sitting near each other; nobody fighting. Both HIGH ones escalated from a review 3–5 s earlier (G508, G436). | 9 of 9 |
 | crouching_at_door (HIGH) | 10 | Nobody crouching: people **sitting** on benches and chairs inside the "porch" zone (G331 waiting room 8, G508 corridor 2). | 10 of 10 |
 
-- **Hourly false alarms in this footage:** 7.5 HIGH per hour from crouching, 1.5 HIGH + 5.2 review per hour from fights. **That is too many for a phone alert.** All came from 4 of the 9 cameras; 8 of the 16 clips had no suspicious alert.
+- **Hourly false alarms in this footage:** 7.5 HIGH per hour from crouching, 1.5 HIGH + 5.2 review per hour from fights. **That is too many for a phone alert.** All came from 4 of the 9 cameras; 11 of the 16 clips had no suspicious alert.
 - **The crouch rule cannot tell sitting from crouching.** Both give a short, wide box with hips near the knees. A bench on a real porch would trigger it too. It needs a fix (for example ignoring people who stay put on a seat, or a check on the shins) and a test on your look-alike clips. Not changed here: tuning on this footage would make the number meaningless.
 - **The zone was partly to blame:** the "porch" drawn in the waiting room contains seats, which a real doorstep often does not.
 - **Fight on MEVA vs the earlier "0 per hour":** the 274-second result was too short to mean much. This run shows the real rate is not zero.
 - **0 for climbing, fall, vandalism, bike_moved** means none in 1.33 h on these views; it says nothing about recall.
 - **Limits:** daytime only, so night rules are untested here; 9 cameras at one facility, mostly public indoor spaces rather than homes; scripted actors; `wall_minutes` was with the GPU shared with training, so it is not a speed figure.
+
+## Surviving a hard kill (2026-11-06)
+
+`uv run python scripts/crash_test_live.py --rounds 5`, 2026-11-06 11:32–11:36, lab PC, profile nvidia_tensorrt. The real `homeguard.main`: 4 public fake cameras, database, snapshots, clips, outbox (dry-run transport). Each round ran 20–32 s, then SIGKILL at a random moment; the last start was stopped with SIGTERM. Private data folder, so the real database was not touched. Raw: `~/hg-data/logs/crash_test_live_20261106_113616.json`.
+
+| Machine | Check | Result |
+|---|---|---|
+| lab PC | Kills survived, restarted by themselves with no manual repair | 5 of 5 |
+| lab PC | Database `integrity_check` after each kill | ok, 6 of 6 |
+| lab PC | Events logged when fired vs stored in the database | 441 vs 441 (0 lost) |
+| lab PC | Start to first frame after a kill | 7.4–8.6 s (same as a normal start; includes loading models) |
+| lab PC | Clips on disk that do not play | 0 of 345 |
+| lab PC | Half-written `.part` files left by the kills | 4, all removed at the next start |
+| lab PC | Events whose clip was never finished | 11–23 per kill, ~10 s of events; the event stays, its clip path is cleared at the next start |
+| lab PC | Alerts still pending at the end | 0 |
+
+**Read this carefully:**
+- **A kill loses the clips being recorded.** A clip needs 5 s after the event, so events in the last ~5–10 s keep their row and snapshot but get no clip.
+- **"0 lost" does not mean it cannot happen.** Events wait in an in-memory queue for a moment, and this run never caught one there at about 3 events per second. Under heavy load a kill can lose what is queued (up to 512 jobs). The fix would be writing the row before the camera loop continues, which costs latency; not done.
+- **SIGKILL is not a power cut.** The operating system still writes out what the process handed over. For a power cut, safety rests on SQLite (WAL, `synchronous = 2` measured, so each commit is synced to disk) and on `fsync` before each rename. **No real power-cut test was done.**
+- **Delivery is at-least-once:** a kill between Telegram's reply and our "sent" commit repeats that message. The dry-run transport cannot show this happening.
+- **Rule timers are in memory:** cooldowns restart, so a repeat alert is possible after a restart.
+
+**Automated test:** `tests/test_crash_recovery.py` (CPU only, so it runs in CI) kills a real worker process mid-write 3 times on one folder. Every event the worker confirmed must still be in the database, with its alert and line count. The queue must drain in order, once each. Mutation check:
+- Removing `clear_missing_media`: the test fails, as it should.
+- Writing clips straight to their final name: **the kill test still passed**, because when Python dies ffmpeg sees end of input and finishes a valid shorter file. So a separate test uses a fake encoder that writes garbage and exits 1; that test fails on the mutation.
+
+**Fixed by this work:**
+- Clips were written straight to the final name, and ffmpeg's exit code was ignored.
+- Snapshots, `zones.yaml`, the OSNet ONNX file and the TensorRT engine could be left torn. A truncated engine would have failed on every later start, because "file exists" counted as "already built".
+- A torn last line in `events.jsonl` would have spoiled the next record.
+- Event rows could point at clips that never appeared.
+- After a long shutdown, the outbox would have sent old alerts; the 24 h limit only applied after a failed send. They are now marked failed without being sent.
