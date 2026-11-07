@@ -245,13 +245,30 @@ def speed_heights_per_s(track: list[Person], fps: float = FPS) -> float:
     return float(np.median(step) * fps)
 
 
-def fell(track: list[Person], fps: float = FPS) -> bool:
-    """A fall: the box turns from tall to wide within about a second, and stays wide."""
+def fell(track: list[Person], fps: float = FPS, standing_height: float | None = None) -> bool:
+    """The moment of a fall: the box turned from tall to wide, and the head came down fast. True for only
+    ~1 s (until the window holds no tall box any more); ActionMonitor keeps it on while the person stays down.
+    standing_height: box height when this person was last seen upright (default: the tallest box here)."""
     if len(track) < fps:
         return False
     ratios = np.array([(p.box[3] - p.box[1]) / max(p.box[2] - p.box[0], 1.0) for p in track])
     n = int(fps)
-    return bool(ratios[:n].max() > 1.5 and ratios[-n // 2:].max() < 0.9)
+    if not (ratios[:n].max() > 1.5 and ratios[-n // 2:].max() < 0.9):
+        return False
+    # Fast: within some one second the head (top of the box) came down at least 45 % of the standing height.
+    # Lying down on purpose passes through the same box shapes, but the head comes down slowly (sit first,
+    # then lower the back). Designed with the synthetic "lie down slowly" control, so that control is not
+    # evidence for it; the real ADL videos of the recall suite are.
+    tops = np.array([p.box[1] for p in track])
+    height = standing_height or max(body_height(p) for p in track)
+    lag = min(n, len(track) - 1)  # one second, or as much as this short track has
+    return float((tops[lag:] - tops[:-lag]).max()) >= 0.45 * height
+
+
+def still_down(p: Person, getting_up_ratio: float = 1.2) -> bool:
+    """After a fall: still lying or sitting on the ground? Between "wide" (0.9) and this ratio the person is
+    struggling, which still counts; clearly taller than wide means they got up."""
+    return (p.box[3] - p.box[1]) / max(p.box[2] - p.box[0], 1.0) < getting_up_ratio
 
 
 def climbing(track: list[Person], fps: float = FPS) -> bool:
@@ -292,6 +309,9 @@ class ActionMonitor:
         self.fight_max_pair_distance = fight_max_pair_distance
         self.last_upright: dict[tuple[str, int], np.ndarray] = {}  # box at each track's last upright moment
         self.seats: dict[str, list[np.ndarray]] = {}  # camera -> chair / bench / couch boxes seen so far
+        # Tracks that fell and have not got up. Without this the fall rule could never fire: fell() is true for
+        # ~1 s, the rule waits 2 s ("lying for 2 s after the fall"). Found by the recall suite: 0 of 10 falls.
+        self.fallen: set[tuple[str, int]] = set()
         self.fight_threshold = fight_threshold
         self.run_speed = run_speed
         self.limb_speed = limb_speed
@@ -362,7 +382,15 @@ class ActionMonitor:
                 out.append(ActionObs("crouch", (p.track_id,), 1.0, (foot,)))
             if climbing(track):
                 out.append(ActionObs("climb", (p.track_id,), 1.0, (foot,)))
-            if fell(track):
+            standing = self.last_upright.get(key)
+            seats = self.seats.get(camera)
+            # Dropping onto a known bench is sitting down, not a fall (dev: the one alert, a bench cut by the frame edge).
+            if fell(track, standing_height=None if standing is None else float(standing[3] - standing[1])) and not (
+                    seats and on_seat(p, seats)):
+                self.fallen.add(key)
+            elif key in self.fallen and not still_down(p):
+                self.fallen.discard(key)
+            if key in self.fallen:
                 out.append(ActionObs("fall", (p.track_id,), 1.0, (foot,)))
             speed = speed_heights_per_s(track)
             if speed >= self.run_speed:

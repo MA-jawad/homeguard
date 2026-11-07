@@ -1,0 +1,272 @@
+"""Synthetic scenarios for the recall suite: each one is a short scene the shipped rules should (or should not) fire on.
+
+A POSITIVE scenario is the event itself (a 6-15 s squat at the door, a climb, a fall, a bike taken), with the
+seconds in which an alert counts as correct. A CONTROL is the look-alike the rule must ignore (tying a shoe,
+sitting on a bench, climbing stairs, lying down slowly, walking past a bike). Every scenario is drawn many times
+with random camera tilt, person size, viewing angle, timing and keypoint noise (seeded, so reruns match).
+Used by scripts/recall_suite.py and tests/test_recall_suite.py.
+"""
+
+from __future__ import annotations
+
+from dataclasses import dataclass, replace
+
+import numpy as np
+
+from homeguard.config import REPO_ROOT
+from homeguard.evaluation import DAY_START
+from homeguard.events.rules import RuleEngine
+from homeguard.replay import replay
+from homeguard.synth import BEND, LYING, REACH, SIT, SQUAT, STAND, Pose, Scene, View, hold, move, skeleton, walk
+
+
+@dataclass
+class Scenario:
+    name: str
+    rule: str                                # rule id in configs/rules.yaml
+    positive: bool
+    scene: Scene
+    window: tuple[float, float] | None       # positives: an alert inside counts as found
+    seats: list | None = None                # [time, x1, y1, x2, y2] rows known to the seat map
+    note: str = ""
+
+
+def random_view(rng: np.random.Generator, foot_y: float = 600.0) -> View:
+    return View(x=float(rng.uniform(150, 350)), foot_y=foot_y, scale=float(rng.uniform(0.6, 1.3)),
+                yaw_deg=float(rng.uniform(0, 60)), tilt_deg=float(rng.uniform(0, 40)),
+                noise_px=float(rng.uniform(1.0, 3.0)), rng=rng)
+
+
+# ---- crouch -------------------------------------------------------------------------------------
+
+def crouch_at_door(rng, hold_s=None, hidden_ankles=None, name="squat_at_door") -> Scenario:
+    s, v = Scene(name), random_view(rng)
+    walk(s, v, v.x + 250, 3.0)
+    t0 = s.t
+    move(s, v, STAND, SQUAT, 0.8)
+    if hidden_ankles if hidden_ankles is not None else rng.random() < 0.5:
+        v.ankle_conf = 0.1  # seen from above, the body hides the feet (the real dev crouch)
+    hold(s, v, SQUAT, hold_s if hold_s is not None else float(rng.uniform(6, 15)))
+    t1 = s.t
+    v.ankle_conf = 0.9
+    move(s, v, SQUAT, STAND, 0.8)
+    walk(s, v, v.x + 200, 2.0)
+    return Scenario(name, "crouching_at_door", True, s, (t0, t1 + 1.0))
+
+
+def tie_shoe(rng) -> Scenario:
+    sc = crouch_at_door(rng, hold_s=float(rng.uniform(1.5, 3.5)), name="tie_shoe_2-3s")
+    return replace(sc, positive=False, window=None)
+
+
+def waist_bend(rng) -> Scenario:
+    s, v = Scene("waist_bend_8s"), random_view(rng)
+    walk(s, v, v.x + 250, 3.0)
+    move(s, v, STAND, BEND, 0.8)
+    hold(s, v, BEND, 8.0)
+    move(s, v, BEND, STAND, 0.8)
+    walk(s, v, v.x + 200, 2.0)
+    return Scenario("waist_bend_8s", "crouching_at_door", False, s, None)
+
+
+def sit(rng, seat_known: bool) -> Scenario:
+    name = "sit_on_known_seat" if seat_known else "sit_on_seat_detector_missed"
+    s, v = Scene(name), random_view(rng)
+    walk(s, v, v.x + 250, 3.0)
+    move(s, v, STAND, SIT, 1.0)
+    hold(s, v, SIT, float(rng.uniform(15, 30)))
+    move(s, v, SIT, STAND, 1.0)
+    walk(s, v, v.x + 200, 2.0)
+    hips = skeleton(SIT, replace(v, noise_px=0.0)).kps[11:13, :2].mean(0)
+    w = 70 * v.scale
+    seats = [[0.0, hips[0] - w, hips[1] - 0.4 * w, hips[0] + w, hips[1] + 0.8 * w]] if seat_known else None
+    return Scenario(name, "crouching_at_door", False, s, None, seats,
+                    "" if seat_known else "the seat map is the only thing that tells sitting from squatting here")
+
+
+# ---- fall ---------------------------------------------------------------------------------------
+
+def fall(rng, toward_camera: bool = False) -> Scenario:
+    name = "fall_toward_camera" if toward_camera else "fall_sideways"
+    s, v = Scene(name), random_view(rng)
+    walk(s, v, v.x + 250, 2.0)
+    down = Pose(pitch=0.25, arm_deg=40) if toward_camera else replace(LYING, roll_deg=float(rng.choice([-1, 1]) * rng.uniform(75, 95)))
+    t0 = s.t
+    move(s, v, STAND, down, float(rng.uniform(0.4, 1.0)))
+    hold(s, v, down, float(rng.uniform(5, 15)))
+    return Scenario(name, "fall", True, s, (t0, t0 + 6.0),
+                    note="along the view axis the box gets short, not wide" if toward_camera else "")
+
+
+def lie_down_slowly(rng) -> Scenario:
+    s, v = Scene("lie_down_slowly"), random_view(rng)
+    walk(s, v, v.x + 250, 2.0)
+    move(s, v, STAND, SIT, 1.5)
+    lying = replace(LYING, roll_deg=float(rng.choice([-1, 1]) * 88))
+    move(s, v, SIT, lying, 3.0)
+    hold(s, v, lying, 10.0)
+    return Scenario("lie_down_slowly", "fall", False, s, None, note="someone lying down on purpose (a lawn, a bench)")
+
+
+def sit_down(rng) -> Scenario:
+    s, v = Scene("sit_down"), random_view(rng)
+    walk(s, v, v.x + 250, 2.0)
+    move(s, v, STAND, SIT, 0.8)
+    hold(s, v, SIT, 10.0)
+    return Scenario("sit_down", "fall", False, s, None)
+
+
+def bend_to_pick_up(rng) -> Scenario:
+    s, v = Scene("bend_to_pick_up"), random_view(rng)
+    walk(s, v, v.x + 250, 2.0)
+    move(s, v, STAND, BEND, 0.5)
+    hold(s, v, BEND, 3.0)
+    move(s, v, BEND, STAND, 0.5)
+    walk(s, v, v.x + 200, 2.0)
+    return Scenario("bend_to_pick_up", "fall", False, s, None)
+
+
+# ---- climb --------------------------------------------------------------------------------------
+
+def climb(rng) -> Scenario:
+    s, v = Scene("climb_gate"), random_view(rng, foot_y=650.0)
+    walk(s, v, v.x + 250, 2.0)
+    move(s, v, STAND, REACH, 0.5)
+    t0 = s.t
+    seconds = float(rng.uniform(1.5, 3.0))
+    move(s, v, REACH, REACH, seconds, rise_px=300 * float(rng.uniform(1.0, 1.6)))
+    t1 = s.t
+    for _ in range(20):
+        s.frame([])  # over the top, out of view
+    return Scenario("climb_gate", "climbing", True, s, (t0, t1 + 1.0))
+
+
+def stairs(rng) -> Scenario:
+    s, v = Scene("walk_up_stairs"), random_view(rng, foot_y=650.0)
+    walk(s, v, v.x + 150, 2.0)
+    n = 30
+    for i in range(n):  # 3 s, feet rise one body height, arms swing low
+        v.foot_y -= 300 * v.scale / n
+        v.x += 3
+        s.frame([skeleton(replace(STAND, arm_deg=10 + 15 * np.sin(i * 1.3)), v)])
+    return Scenario("walk_up_stairs", "climbing", False, s, None)
+
+
+def reach_up(rng) -> Scenario:
+    s, v = Scene("reach_up_shelf"), random_view(rng)
+    walk(s, v, v.x + 250, 2.0)
+    move(s, v, STAND, REACH, 0.5)
+    hold(s, v, REACH, 6.0)
+    return Scenario("reach_up_shelf", "climbing", False, s, None)
+
+
+def jump(rng) -> Scenario:
+    s, v = Scene("jump_hands_up"), random_view(rng)
+    walk(s, v, v.x + 250, 2.0)
+    for _ in range(3):
+        move(s, v, STAND, REACH, 0.3, rise_px=100)
+        move(s, v, REACH, STAND, 0.3, rise_px=-100)
+        hold(s, v, STAND, 0.5)
+    return Scenario("jump_hands_up", "climbing", False, s, None)
+
+
+# ---- bike ---------------------------------------------------------------------------------------
+
+BIKE_ID, OTHER_BIKE_ID = 50, 51
+
+
+def bike_box(x: float, foot_y: float, scale: float) -> tuple:
+    return (x - 80 * scale, foot_y - 100 * scale, x + 80 * scale, foot_y)
+
+
+def _parked_bike(rng) -> tuple[Scene, View, float, float, float]:
+    """A bike parked for 35-60 s with nobody around, then a person walks up to it."""
+    scale = float(rng.uniform(0.6, 1.3))
+    bx, by = float(rng.uniform(700, 1000)), 600.0
+    s = Scene("bike")
+    for _ in range(round(float(rng.uniform(35, 60)) * s.fps)):
+        s.frame([], [(BIKE_ID, "bicycle", bike_box(bx, by, scale))])
+    v = View(x=100.0, foot_y=by + 5, scale=scale, yaw_deg=float(rng.uniform(0, 60)), tilt_deg=float(rng.uniform(0, 40)),
+             noise_px=float(rng.uniform(1.0, 3.0)), rng=rng)
+    walk(s, v, bx - 70 * scale, 4.0, objects=[(BIKE_ID, "bicycle", bike_box(bx, by, scale))])
+    return s, v, bx, by, scale
+
+
+def bike_ridden_off(rng) -> Scenario:
+    s, v, bx, by, scale = _parked_bike(rng)
+    hold(s, v, BEND, float(rng.uniform(3, 6)), objects=[(BIKE_ID, "bicycle", bike_box(bx, by, scale))])
+    t0 = s.t
+    start = v.x
+    n = 30
+    for i in range(n):  # the person and the bike leave together, 350 px in 3 s
+        dx = 350 * scale * (i + 1) / n
+        v.x = start + dx
+        s.frame([skeleton(STAND, v)], [(BIKE_ID, "bicycle", bike_box(bx + dx, by, scale))])
+    s.name = "bike_ridden_off"
+    return Scenario(s.name, "bike_moved", True, s, (t0, t0 + 4.0))
+
+
+def bike_carried_off_lost(rng) -> Scenario:
+    """The detector loses the bike the moment it is lifted; only the 'gone' branch can catch this."""
+    s, v, bx, by, scale = _parked_bike(rng)
+    hold(s, v, BEND, float(rng.uniform(3, 6)), objects=[(BIKE_ID, "bicycle", bike_box(bx, by, scale))])
+    t0 = s.t
+    walk(s, v, v.x + 500 * scale, 4.0)
+    for _ in range(80):
+        s.frame([])
+    s.name = "bike_carried_off_detector_lost_it"
+    return Scenario(s.name, "bike_moved", True, s, (t0, t0 + 15.0))
+
+
+def bike_walk_past(rng) -> Scenario:
+    s, v, bx, by, scale = _parked_bike(rng)
+    v.foot_y = by + 160 * scale  # a lane in front of the bike, never touching it
+    walk(s, v, bx + 400, 5.0, objects=[(BIKE_ID, "bicycle", bike_box(bx, by, scale))])
+    hold(s, v, STAND, 1.0, objects=[(BIKE_ID, "bicycle", bike_box(bx, by, scale))])
+    s.name = "walk_past_parked_bike"
+    return Scenario(s.name, "bike_moved", False, s, None)
+
+
+def bike_occluded(rng, new_id: bool = False) -> Scenario:
+    """A stranger stands in front of the bike; the detector loses it for 6-8 s, then sees it again where it was.
+    The false alert of the last held-out run (G638): 'gone' was judged while the bike was only hidden."""
+    s, v, bx, by, scale = _parked_bike(rng)
+    hold(s, v, STAND, 3.0, objects=[(BIKE_ID, "bicycle", bike_box(bx, by, scale))])
+    hold(s, v, STAND, float(rng.uniform(6, 8)))
+    back = OTHER_BIKE_ID if new_id else BIKE_ID
+    hold(s, v, STAND, 2.0, objects=[(back, "bicycle", bike_box(bx, by, scale))])
+    walk(s, v, 100.0, 4.0, objects=[(back, "bicycle", bike_box(bx, by, scale))])
+    hold(s, v, STAND, 10.0, objects=[(back, "bicycle", bike_box(bx, by, scale))])
+    s.name = "bike_hidden_by_person" + ("_new_id" if new_id else "")
+    return Scenario(s.name, "bike_moved", False, s, None)
+
+
+SCENARIOS = [crouch_at_door, tie_shoe, waist_bend, lambda r: sit(r, True), lambda r: sit(r, False),
+             fall, lambda r: fall(r, True), lie_down_slowly, sit_down, bend_to_pick_up,
+             climb, stairs, reach_up, jump,
+             bike_ridden_off, bike_carried_off_lost, bike_walk_past, bike_occluded, lambda r: bike_occluded(r, True)]
+
+
+def draw_all(variants: int, seed: int = 0) -> list[Scenario]:
+    out = []
+    for k, make in enumerate(SCENARIOS):
+        for i in range(variants):
+            out.append(make(np.random.default_rng(seed * 100003 + k * 1009 + i)))
+    return out
+
+
+RULES = REPO_ROOT / "configs" / "rules.yaml"
+ZONES = REPO_ROOT / "configs" / "eval" / "recall_zones.yaml"
+
+
+def run_scenario(sc: Scenario, monitor_args: dict | None = None) -> list:
+    """Alerts of the scenario's rule: the shipped rules, a fresh engine and monitor, the scene starting at noon."""
+    from homeguard.vision.actions import ActionMonitor
+    engine = RuleEngine.from_config(RULES, ZONES)
+    fired = replay(sc.scene.cache(), "replay", engine, ActionMonitor(None, **(monitor_args or {})), DAY_START, sc.seats)
+    return [f for f in fired if f.rule_id == sc.rule]
+
+
+def found(sc: Scenario, fired: list) -> bool:
+    """Positives: an alert inside the window. Controls: any alert at all (a false alarm)."""
+    return any(sc.window[0] <= f.t <= sc.window[1] for f in fired) if sc.positive else bool(fired)

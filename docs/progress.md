@@ -2,7 +2,10 @@
 
 Short status for reading on a phone. Detailed numbers: `docs/metrics.md`; choices: `docs/decisions.md`.
 
-_Last update: 2026-11-03 (batch 2: speed, night v2, MEVA, eval kit)_
+_Last update: 2026-11-08 (recall suite, fresh MEVA days, power cut, interview pack)_
+
+## Batch 2026-11-08: recall proof, two bug fixes, fresh held-out days
+  - [x] 1a Recall suite, synthetic part (`scripts/recall_suite.py synthetic`, `homeguard/synth.py`, `recall_scenarios.py`): 19 scenarios through the shipped rules. It found the FALL RULE COULD NEVER FIRE (fell() true ~1 s, rule waits 2 s): 0 of 10 sideways falls. Fixed: a fall now latches until the person gets up, needs the head to drop 45 % of standing height within 1 s (lying down slowly is not a fall), and not onto a known seat. MEVA dev after the fix: 0 fall alerts (one false one on a bench, seen by eye, removed by the seat veto). Also reproduced the known bike bug: 10 of 10 false alerts when a person hides a parked bike for 6 s.
 
 ## Batch 2026-11-06 (2): false alerts
   - [x] MEVA split fixed before any rule change (892ed56): dev = 2018-03-07; test_unseen = 2018-03-15 on cameras not in dev; test_seen_cameras = 2018-03-15 on dev cameras. Rules frozen at 0cb41b8 before test. Rule replay from a cache matches the real pipeline.

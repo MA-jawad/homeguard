@@ -1,0 +1,12 @@
+# Zones for the recall suite (scripts/recall_suite.py): the shipped rules (configs/rules.yaml, camera "replay")
+# with a porch that covers the whole view, so the crouch rule's zone never hides a miss. Every scenario is placed
+# "at the door". Zone-free rules (climb, fall, bike) do not use it.
+cameras:
+  replay:
+    zones:
+      porch: [[0.0, 0.0], [1.0, 0.0], [1.0, 1.0], [0.0, 1.0]]
+      # Unused by the suite's rules, present because the shipped rules on "replay" name them.
+      driveway: [[0.0, 0.0], [0.01, 0.0], [0.01, 0.01], [0.0, 0.01]]
+      bike_spot: [[0.0, 0.0], [0.01, 0.0], [0.01, 0.01], [0.0, 0.01]]
+    lines:
+      gate: {a: [0.0, 0.005], b: [0.01, 0.005], in_side: left}
