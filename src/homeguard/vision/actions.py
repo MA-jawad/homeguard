@@ -229,10 +229,25 @@ def crouching(p: Person, last_upright: np.ndarray | None, limits: CrouchLimits =
     return legs is None or (legs[0] <= limits.max_hip_over_ankle and legs[2] <= limits.max_knee_angle)
 
 
-def hands_above_head(p: Person) -> bool:
-    """Both wrists above the nose: reaching up (part of the climbing rule)."""
+def head_top_y(p: Person) -> float | None:
+    """Image y of the top of the head: the highest visible face keypoint (nose, eyes, ears); seen from behind
+    only the ears or nothing show, so then the shoulders minus a fifth of the body height stand in."""
     k = p.kps
-    return bool(k[0, 2] >= 0.3 and (k[WRISTS, 2] >= 0.3).all() and (k[WRISTS, 1] < k[0, 1]).all())
+    face = [k[i, 1] for i in range(5) if k[i, 2] >= 0.3]
+    if face:
+        return float(min(face))
+    if (k[SHOULDERS, 2] >= 0.3).any():
+        return float(k[SHOULDERS, 1][k[SHOULDERS, 2] >= 0.3].min()) - 0.2 * body_height(p)
+    return None
+
+
+def hands_above_head(p: Person) -> bool:
+    """Both wrists above the head: reaching up (part of the climbing rule). The head is not only the nose:
+    someone climbing AWAY from the camera, the usual view of an intruder, shows no nose (semi-synthetic
+    recall suite: 9 of 13 missed climbs were people seen from behind)."""
+    k = p.kps
+    head = head_top_y(p)
+    return bool(head is not None and (k[WRISTS, 2] >= 0.3).all() and (k[WRISTS, 1] < head).all())
 
 
 def speed_heights_per_s(track: list[Person], fps: float = FPS) -> float:

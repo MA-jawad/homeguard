@@ -379,3 +379,10 @@ def test_parked_bike_with_a_new_track_id_is_not_gone():
     eng = engine(BIKE)
     assert run(eng, DAY_T, parked_bike() + handled() + renumbered) == []
     assert eng.tracks[("cam", 77)].parked_at is not None   # still protected under its new id
+
+
+def test_feet_cut_by_the_frame_edge_are_still_in_a_zone_drawn_to_that_edge():
+    from homeguard.events.geometry import anchor, point_in_polygon
+    zone = [[0.3, 0.6], [0.7, 0.6], [0.7, 1.0], [0.3, 1.0]]
+    cut = anchor((800, 700, 1100, 1080), 1920, 1080)   # box ends on the bottom edge
+    assert point_in_polygon(cut, zone)

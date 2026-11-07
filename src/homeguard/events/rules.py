@@ -23,7 +23,7 @@ from pathlib import Path
 import numpy as np
 
 from homeguard.config import CONFIG_DIR, ConfigError, load_yaml
-from homeguard.events.geometry import LineSideTracker, Point, anchor, point_in_polygon
+from homeguard.events.geometry import LineSideTracker, Point, anchor, point_in_polygon, unit_point
 from homeguard.events.tamper import TamperConfig, TamperMonitor
 from homeguard.events.trigger import Edge, Trigger
 
@@ -442,14 +442,14 @@ class RuleEngine:
                         continue
                     if rule.zone:
                         polygon = geo.zones.get(rule.zone)
-                        if polygon is None or not any(point_in_polygon((x / width, y / height), polygon) for x, y in a.points):
+                        if polygon is None or not any(point_in_polygon(unit_point(x, y, width, height), polygon) for x, y in a.points):
                             continue
                     what = f"{rule.action} ({', '.join('#' + str(i) for i in a.track_ids)}, score {a.score:.2f})"
                 else:  # vandalism: fast limb movement ON protected property (a zone or a parked vehicle)
                     if a.kind != "fast_limb" or a.score < rule.min_score:
                         continue
                     on_zone = rule.zone and geo.zones.get(rule.zone) and any(
-                        point_in_polygon((x / width, y / height), geo.zones[rule.zone]) for x, y in a.points)
+                        point_in_polygon(unit_point(x, y, width, height), geo.zones[rule.zone]) for x, y in a.points)
                     vehicle = next((t for t in tracks if t.class_name in rule.protected_classes and
                                     any(t.box[0] <= x <= t.box[2] and t.box[1] <= y <= t.box[3] for x, y in a.points)),
                                    None)

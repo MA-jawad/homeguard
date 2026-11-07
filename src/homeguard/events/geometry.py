@@ -50,7 +50,15 @@ def anchor(box: Sequence[float], width: int, height: int) -> Point:
     """The point of a person/vehicle box that touches the ground: bottom centre, normalised.
     Zones are drawn on the ground, so the feet decide whether someone is in the driveway."""
     x1, _, x2, y2 = box
-    return ((x1 + x2) / 2 / width, y2 / height)
+    return unit_point((x1 + x2) / 2, y2, width, height)
+
+
+def unit_point(x: float, y: float, width: int, height: int) -> Point:
+    """Pixels -> normalised, kept just inside the frame. A person close to the camera has their feet cut off, so
+    the box ends ON the bottom edge (y = 1.0), and a zone drawn down to that edge would never contain them (ray
+    casting puts points on the edge outside). Found by the recall suite: a real squat at the bottom of a MEVA view."""
+    edge = 1.0 - 1e-6
+    return (min(max(x / width, 0.0), edge), min(max(y / height, 0.0), edge))
 
 
 class LineSideTracker:

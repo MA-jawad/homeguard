@@ -105,7 +105,7 @@ def lie_down_slowly(rng) -> Scenario:
     lying = replace(LYING, roll_deg=float(rng.choice([-1, 1]) * 88))
     move(s, v, SIT, lying, 3.0)
     hold(s, v, lying, 10.0)
-    return Scenario("lie_down_slowly", "fall", False, s, None, note="someone lying down on purpose (a lawn, a bench)")
+    return Scenario("lie_down_slowly", "fall", False, s, None, note="someone lying down on purpose (a lawn, a bench); used to design the head-drop condition, so not evidence")
 
 
 def sit_down(rng) -> Scenario:
