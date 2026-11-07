@@ -208,6 +208,8 @@ class TrackMemory:
     still_since: float = 0.0
     still_at: Point | None = None
     parked_at: Point | None = None
+    last_box: tuple | None = None   # pixels, where it was last seen
+    unseen_clear_s: float = 0.0     # time unseen while nobody stood in front of that spot
 
 
 # ---- the engine -----------------------------------------------------------------------------
@@ -374,6 +376,7 @@ class RuleEngine:
             if mem is None:
                 continue
             p = anchors[t.track_id]
+            mem.last_box, mem.unseen_clear_s = t.box, 0.0
             if mem.still_at is None or _dist(p, mem.still_at) > rule.min_move / 2:
                 mem.still_at, mem.still_since = p, ts  # moving: restart the "still" clock
             elif mem.parked_at is None and ts - mem.still_since >= rule.settle_s:
@@ -393,11 +396,12 @@ class RuleEngine:
             if moved:
                 mem.parked_at = None  # it is travelling now; a new parking spot is learnt later
                 self.interaction_s.pop(key, None)
-        # Parked objects that disappeared.
+        # Parked objects that disappeared. Only time with the spot in plain view counts: a person standing in front
+        # of a parked bike hides it from the detector, and 5 s of that read as "gone" (the false alert of the
+        # 2026-11-06 held-out run, G638). A thief who takes it leaves the spot empty, and that is when it counts.
+        all_people = [t.box for t in tracks if t.class_name == "person"]
         for (cam, tid), mem in list(self.tracks.items()):
             if cam != camera or tid in seen or mem.class_name not in rule.classes or mem.parked_at is None:
-                continue
-            if ts - mem.last_seen < rule.gone_s:
                 continue
             # The tracker sometimes gives a parked bike a new id: the old id "disappears" while the bike has
             # not moved (a false theft alert on MEVA dev). A bike at the same spot means it is still there,
@@ -406,9 +410,16 @@ class RuleEngine:
                          and _dist(anchors[t.track_id], mem.parked_at) <= rule.min_move), None)
             if twin is not None:
                 other = self.tracks.get((camera, twin.track_id))
-                if other is not None and other.parked_at is None:
+                if other is None:
+                    continue  # the new id is remembered at the end of this frame; hand over on the next one
+                if other.parked_at is None:
                     other.parked_at = mem.parked_at
                 mem.parked_at = None
+                continue
+            hidden = mem.last_box is not None and any(_overlap(b, mem.last_box) for b in all_people)
+            if not hidden:
+                mem.unseen_clear_s += dt
+            if mem.unseen_clear_s < rule.gone_s:
                 continue
             near = ts - self.last_unknown_near.get((camera, tid), -np.inf) <= rule.known_person_window_s
             touched = self.interaction_s.get((camera, tid), 0.0) >= rule.min_interaction_s

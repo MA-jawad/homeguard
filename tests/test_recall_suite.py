@@ -22,7 +22,8 @@ def test_rule_fires_on_its_event(make):
 
 
 @pytest.mark.parametrize("make", [R.tie_shoe, R.waist_bend, lambda r: R.sit(r, True), R.lie_down_slowly, R.sit_down,
-                                  R.stairs, R.reach_up, R.jump, R.bike_walk_past])
+                                  R.stairs, R.reach_up, R.jump, R.bike_walk_past, R.bike_occluded,
+                                  lambda r: R.bike_occluded(r, True)])
 def test_rule_quiet_on_look_alike(make):
     assert not any(R.found(sc, R.run_scenario(sc)) for sc in draws(make))
 

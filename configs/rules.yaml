@@ -83,7 +83,7 @@ rules:
     severity: high
     min_move: 0.08            # anchor moved this far (normalised) from where it was parked
     settle_s: 30              # an object still for this long counts as "parked"
-    gone_s: 5                 # a parked object unseen this long counts as "gone"
+    gone_s: 5                 # a parked object unseen this long, with nobody standing in front of it, is "gone"
     known_person_window_s: 60 # no alert if a known person was on this camera this recently
     min_interaction_s: 2.0    # a stranger must have handled it (boxes overlapping) for this long
     cooldown_s: 300
