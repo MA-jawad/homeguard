@@ -130,13 +130,29 @@ class Detector:
             out = [sv.Detections.from_ultralytics(r) for r in results]
         return out, (time.perf_counter() - start) * 1000
 
-    def detect_seats(self, frame: np.ndarray, conf: float = 0.25) -> np.ndarray:
+    def detect_seats(self, frame: np.ndarray, conf: float = 0.10, tiles: int = 2) -> np.ndarray:
         """Chairs, benches and couches, (N, 4) xyxy. Called rarely (a seat does not move), to tell someone
-        sitting from someone crouching: the model already knows these classes, so it costs one extra call."""
+        sitting from someone crouching: the model already knows these classes.
+
+        Thorough on purpose, because a missed seat turns a seated person into a "crouch": the whole frame plus a
+        tiles x tiles grid of overlapping crops, each at the model's normal input size (so it works with fixed-size
+        TensorRT / ONNX exports too), and a low confidence. MEVA dev: sitting frames with a seat under the hips
+        74 % -> 89 % (docs/metrics.md). Overlapping finds of one seat are merged later (ActionMonitor.add_seats)."""
         kwargs = {"quantize": 16 if self.half else 32} if self.cfg.backend == "torch" else {}
-        r = self.model.predict(frame, imgsz=self.cfg.imgsz, conf=conf, classes=list(SEAT_CLASSES), max_det=50,
-                               device=self.cfg.device, verbose=False, **kwargs)[0]
-        return r.boxes.xyxy.cpu().numpy()
+        h, w = frame.shape[:2]
+        crops = [(0, 0, frame)]
+        # tiles = 2: two crops per axis, each 56 % of the frame, overlapping by 11 % so no seat is cut in both.
+        tw, th = int(w * 1.25 / (tiles + 0.25)), int(h * 1.25 / (tiles + 0.25))
+        for i in range(tiles):
+            for j in range(tiles):
+                x0, y0 = int(i * w / (tiles + 0.25)), int(j * h / (tiles + 0.25))
+                crops.append((x0, y0, frame[y0:y0 + th, x0:x0 + tw]))
+        boxes = []
+        for x0, y0, crop in crops:
+            r = self.model.predict(crop, imgsz=self.cfg.imgsz, conf=conf, classes=list(SEAT_CLASSES), max_det=50,
+                                   device=self.cfg.device, verbose=False, **kwargs)[0]
+            boxes.append(r.boxes.xyxy.cpu().numpy() + np.array([x0, y0, x0, y0], np.float32))
+        return np.concatenate(boxes) if boxes else np.zeros((0, 4), np.float32)
 
     def detect_timed(self, frame: np.ndarray) -> tuple[sv.Detections, StageTimes]:
         """Detect on one BGR frame (as OpenCV gives it). Boxes are in the frame's own pixels."""

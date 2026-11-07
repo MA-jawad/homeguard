@@ -336,3 +336,22 @@ One entry per choice: what we picked, the alternatives, and why.
 - **Choice:** while an event records, frames (including the memory ring buffer) also go to `<media>/.spool` as JPEGs; a kill's clips are rebuilt at start-up. Normal clips still encode from memory.
 - **Alternatives:** continuous segment recording per camera (constant disk writes and an ffmpeg per camera, for footage almost never used); streaming into one ffmpeg per event (dozens at once on a busy camera).
 - **Why:** a kill lost 22 % of clips; now none in the test, under 0.4 s of footage each. Cost: 4–8 s more at a restart after a kill.
+
+## 2026-11-08: seat scan = whole frame + 4 tiles at confidence 0.10
+- **Choice:** `Detector.detect_seats` runs the detector on the frame and a 2 x 2 grid of overlapping crops (each 56 % of
+  the frame), confidence 0.10, every 30 s per camera.
+- **Alternatives:** larger input (1280 px): same gain on dev (89 % of sitting frames on a seat) but impossible with
+  fixed-size TensorRT / ONNX exports; learning seats from where people sit still for long: would also learn the
+  spot where a thief crouches at a lock for a minute, so a door could become a "seat".
+- **Why:** a missed seat is the main cause of "sitting = crouching" false alerts. MEVA dev: 74 % -> 95 % of sitting
+  frames on a seat, sit-as-crouch frames 91 -> 0, no change for the real squat or the bend-downs. Cost: 5 detector
+  calls every 30 s per camera instead of 1 (~0.15 calls/s, negligible next to 10 fps).
+
+## 2026-11-08: falls latch; parked bikes judged only in plain view
+- **Fall:** a fall now stays on until the box is tall again, needs the head to come down 45 % of the standing height
+  within 1 s and not onto a known seat. Before, the rule could never fire (fell() true ~1 s, debounce 2 s). The
+  head-drop condition costs recall on CAUCAFall's high corner camera (held-out ablation, docs/metrics.md); kept,
+  because without it GMDCSA-24 daily activities gave 6/81 false alarms.
+- **Bike gone:** only unseen time with no person box over the parked spot counts toward gone_s. Alternative: a
+  longer gone_s (would also delay real "carried off" alerts by the same amount, and still fail for a person who
+  stands there longer).

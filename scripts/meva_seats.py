@@ -23,13 +23,18 @@ def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("splits", nargs="+")
     parser.add_argument("--every-s", type=float, default=30.0)
+    parser.add_argument("--conf", type=float, default=0.10)
+    parser.add_argument("--tiles", type=int, default=2, help="crops per axis on top of the whole frame (0 = whole frame only)")
+    parser.add_argument("--suffix", default=".seats.json", help="output file suffix, to compare scan settings")
     args = parser.parse_args()
     setup_logging(level="WARNING")
     detector = Detector(load_detector_config())
     splits = load_yaml(CONFIG_DIR / "eval" / "meva_splits.yaml")
     for split in args.splits:
         for c in splits[split]:
-            out = data_dir() / "cache" / "meva" / f"{c['stem']}.seats.json"
+            if split.startswith("test") or split.startswith("fresh"):
+                raise SystemExit("seat scans are compared on dev only; run held-out splits with the frozen settings")
+            out = data_dir() / "cache" / "meva" / f"{c['stem']}{args.suffix}"
             if out.exists():
                 continue
             cap = cv2.VideoCapture(str(data_dir() / "datasets" / "meva" / Path(c["key"]).name))
@@ -39,7 +44,7 @@ def main() -> None:
                 cap.set(cv2.CAP_PROP_POS_FRAMES, frame_no)
                 ok, frame = cap.read()
                 if ok:
-                    seats += [[frame_no / fps, *map(float, b)] for b in detector.detect_seats(frame)]
+                    seats += [[frame_no / fps, *map(float, b)] for b in detector.detect_seats(frame, args.conf, args.tiles)]
             cap.release()
             atomic.write_text(out, json.dumps(seats))
             print(split, c["stem"], len(seats), flush=True)

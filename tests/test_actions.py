@@ -261,3 +261,28 @@ def test_review_only_for_action_rules(tmp_path):
     (tmp_path / "r.yaml").write_text("rules:\n  - {id: a, type: zone_intrusion, camera: cam, review: true}\n")
     with pytest.raises(ConfigError):
         load_rules(tmp_path / "r.yaml", tmp_path / "z.yaml")
+
+
+def test_seat_scan_maps_tile_boxes_back_to_frame_pixels():
+    """detect_seats runs the model on the frame and 4 overlapping tiles; boxes from a tile must be shifted back."""
+    from types import SimpleNamespace
+
+    import torch
+
+    from homeguard.vision.detect import Detector
+
+    calls = []
+
+    class Model:
+        def predict(self, crop, **kw):
+            calls.append(crop.shape[:2])
+            box = torch.tensor([[10.0, 20.0, 30.0, 40.0]])  # the same seat at the crop's top-left every time
+            return [SimpleNamespace(boxes=SimpleNamespace(xyxy=box))]
+
+    det = Detector.__new__(Detector)
+    det.model, det.half = Model(), False
+    det.cfg = SimpleNamespace(backend="onnx", imgsz=640, device="cpu")
+    boxes = det.detect_seats(np.zeros((900, 1800, 3), np.uint8))
+    assert len(calls) == 5 and calls[0] == (900, 1800) and all(h < 900 and w < 1800 for h, w in calls[1:])
+    starts = sorted({(float(b[0]) - 10, float(b[1]) - 20) for b in boxes})
+    assert starts == [(0.0, 0.0), (0.0, 400.0), (800.0, 0.0), (800.0, 400.0)]
