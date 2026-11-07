@@ -351,7 +351,7 @@ One entry per choice: what we picked, the alternatives, and why.
 - **Fall:** a fall now stays on until the box is tall again, needs the head to come down 45 % of the standing height
   within 1 s and not onto a known seat. Before, the rule could never fire (fell() true ~1 s, debounce 2 s). The
   head-drop condition costs recall on CAUCAFall's high corner camera (held-out ablation, docs/metrics.md); kept,
-  because without it GMDCSA-24 daily activities gave 6/81 false alarms.
+  because without it GMDCSA-24 daily activities gave 2/81 false alarms (6/81 with the old seat map) and 0/81 with it.
 - **Bike gone:** only unseen time with no person box over the parked spot counts toward gone_s. Alternative: a
   longer gone_s (would also delay real "carried off" alerts by the same amount, and still fail for a person who
   stands there longer).

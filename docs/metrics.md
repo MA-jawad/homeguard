@@ -923,7 +923,7 @@ evidence, never mixed in one number. Lab PC (RTX 2000 Ada 16 GB, GPU shared with
 
 | rule | synthetic (stick figures) | semi-synthetic (real MEVA dev skeletons, edited) | real (public video, full pipeline, held out) |
 |---|---|---|---|
-| fall | sideways 20/20; toward the camera 0/20 (known limit: the box gets short, not wide); look-alikes 0/60 | 30/30 (real walkers rotated, 5 cameras) | GMDCSA-24: alert 28/76 (0.37), state 40/76; CAUCAFall: alert 7/50 (0.14). False alarms 0/81 and 0/50 daily-activity clips |
+| fall | sideways 20/20; toward the camera 0/20 (known limit: the box gets short, not wide); look-alikes 0/60 | 30/30 (real walkers rotated, 5 cameras) | GMDCSA-24: alert 27/76 (0.36), state 39/76; CAUCAFall: alert 7/50 (0.14), forward 0/10, backward 2/10, left 1/10, right 4/10, from sitting 0/10. False alarms 0/81 and 0/50 daily-activity clips |
 | crouch at door | 6-15 s squat 19/20; look-alikes (tie shoe, waist bend, sit on a known seat, sit on a seat the detector missed) 0 | the one real dev squat re-timed to 6-12 s: 10/10; 2-3 s: 0/10 | CAUCAFall kneel: state 7/10, alert 0/10; pick up: state 1/10, alert 0/10 (a proxy: nobody stays low 5 s in these clips); sit down / walk / hop: 0 alerts |
 | climb | 15/20 (misses: slow climbs near 0.3 body heights per second); stairs, reach up, jump: 0 | 27/30 (17/30 before the head fix) | none: no public climbing video found (docs/data_requests.md) |
 | bike theft | ridden off 20/20, carried off and lost by the detector 20/20; walk past 0 | ridden off 6/6, lost 6/6 (one real parked bike, G341) | none: no public bike-theft video with a free licence |
@@ -937,9 +937,9 @@ Bugs the suite found (fixed in this batch, each with a test):
    highest visible face point, else shoulders minus 0.2 body heights.
 4. **A parked bike hidden by a person for 6 s raised a theft alert** (10/10 synthetic, 6/6 semi): step 2 below.
 
-Held-out ablation on the real fall clips (reported, NOT used to tune; the rule stays as frozen): without the
-head-drop condition, GMDCSA-24 falls 30/76 alert but daily activities 6/81 false; CAUCAFall falls 16/50, 0/50
-false. The head-drop condition costs recall on CAUCAFall's high corner camera and buys precision on GMDCSA-24.
+Held-out ablation on the real fall clips (`scripts/recall_fall_ablation.py`; reported, NOT used to tune; the rule
+stays as frozen): without the head-drop condition, GMDCSA-24 falls 30/76 alert but daily activities 2/81 false (6/81
+with the old seat map); CAUCAFall falls 16/50, 0/50 false. The head-drop condition costs recall on CAUCAFall's high corner camera and buys precision on GMDCSA-24.
 
 What it does NOT show: detector + pose recall for crouch, climb and bike theft on real footage (no public data),
 falls along the camera's view axis, and anything at night except CAUCAFall's IR clips. Datasets that would help
@@ -948,7 +948,7 @@ but need an agreement: NTU RGB+D 60/120 (squat, pick up, falling skeletons), RWF
 <!-- auto:recall_suite start -->
 ### Recall suite: crouch, climb, fall, bike theft (scripts/recall_suite.py)
 
-`uv run python scripts/recall_suite.py all --metrics`, 2026-11-08T02:25:00, worker1: Intel(R) Xeon(R) w5-2565X, 18 cores, NVIDIA RTX 2000 Ada Generation 15.6 GB. Raw: `/home/jawad/hg-data/logs/recall_suite_20261108_022533.json`.
+`uv run python scripts/recall_suite.py all --metrics`, 2026-11-08T02:43:57, worker1: Intel(R) Xeon(R) w5-2565X, 18 cores, NVIDIA RTX 2000 Ada Generation 15.6 GB. Raw: `/home/jawad/hg-data/logs/recall_suite_20261108_024452.json`.
 
 **Synthetic (stick figures: rule logic and timing only)**
 
@@ -970,8 +970,8 @@ but need an agreement: NTU RGB+D 60/120 (squat, pick up, falling skeletons), RWF
 | fall | sit_down | look-alike | synthetic | 0/20 | false alarms on 0 of 20 |  |
 | bike_moved | bike_carried_off_detector_lost_it | event | synthetic | 20/20 | recall 1.00 |  |
 | bike_moved | bike_ridden_off | event | synthetic | 20/20 | recall 1.00 |  |
-| bike_moved | bike_hidden_by_person | look-alike | synthetic | 20/20 | false alarms on 20 of 20 |  |
-| bike_moved | bike_hidden_by_person_new_id | look-alike | synthetic | 20/20 | false alarms on 20 of 20 |  |
+| bike_moved | bike_hidden_by_person | look-alike | synthetic | 0/20 | false alarms on 0 of 20 |  |
+| bike_moved | bike_hidden_by_person_new_id | look-alike | synthetic | 0/20 | false alarms on 0 of 20 |  |
 | bike_moved | walk_past_parked_bike | look-alike | synthetic | 0/20 | false alarms on 0 of 20 |  |
 
 **Semi-synthetic (real MEVA dev skeletons and boxes, edited into the event)**
@@ -980,7 +980,7 @@ but need an agreement: NTU RGB+D 60/120 (squat, pick up, falling skeletons), RWF
 |---|---|---|---|---|---|---|
 | bike_moved | real_bike_lost_while_carried | event | semi-synthetic | 6/6 | recall 1.00 | from 1 source camera(s) |
 | bike_moved | real_bike_ridden_off | event | semi-synthetic | 6/6 | recall 1.00 | from 1 source camera(s) |
-| bike_moved | real_bike_hidden_by_person | look-alike | semi-synthetic | 6/6 | false alarms on 6 of 6 | from 1 source camera(s) |
+| bike_moved | real_bike_hidden_by_person | look-alike | semi-synthetic | 0/6 | false alarms on 0 of 6 | from 1 source camera(s) |
 | climbing | real_walker_climbs | event | semi-synthetic | 27/30 | recall 0.90 | from 5 source camera(s) |
 | crouching_at_door | real_squat_retimed_6-12s | event | semi-synthetic | 10/10 | recall 1.00 | from 1 source camera(s) |
 | crouching_at_door | real_squat_retimed_2-3s | look-alike | semi-synthetic | 0/10 | false alarms on 0 of 10 | from 1 source camera(s) |
@@ -998,5 +998,5 @@ but need an agreement: NTU RGB+D 60/120 (squat, pick up, falling skeletons), RWF
 | fall | CAUCAFall daily activities | look-alike | real | alert 0/50, state 0/50 | false alarms on 0 of 50 clips |  |
 | fall | CAUCAFall falls | event | real | alert 7/50, state 8/50 | recall 0.14 (state 0.16) |  |
 | fall | GMDCSA-24 daily activities | look-alike | real | alert 0/81, state 0/81 | false alarms on 0 of 81 clips |  |
-| fall | GMDCSA-24 falls | event | real | alert 28/76, state 40/76 | recall 0.37 (state 0.53) |  |
+| fall | GMDCSA-24 falls | event | real | alert 27/76, state 39/76 | recall 0.36 (state 0.51) |  |
 <!-- auto:recall_suite end -->

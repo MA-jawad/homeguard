@@ -88,14 +88,26 @@ def cache_clip(clip: RealClip, pipe_factory) -> tuple[Path, Path]:
     out = data_dir() / "cache" / "recall" / f"{stem}.pkl.gz"
     seats = out.with_suffix("").with_suffix(".seats.json")
     if not out.exists():
-        pipe = pipe_factory()
-        build_cache(pipe, "replay", clip.path, out)
+        build_cache(pipe_factory(), "replay", clip.path, out)
+    if not seats.exists():
         cap = cv2.VideoCapture(str(clip.path))
         ok, frame = cap.read()
         cap.release()
-        rows = [[0.0, *map(float, b)] for b in pipe.detector.detect_seats(frame)] if ok else []
+        rows = [[0.0, *map(float, b)] for b in _seat_detector().detect_seats(frame)] if ok else []
         seats.write_text(json.dumps(rows))
     return out, seats
+
+
+_detector = None
+
+
+def _seat_detector():
+    """One detector for all seat scans (the same scan the live pipeline runs every 30 s)."""
+    global _detector
+    if _detector is None:
+        from homeguard.vision.detect import Detector, load_detector_config
+        _detector = Detector(load_detector_config())
+    return _detector
 
 
 def score_clip(clip: RealClip, cache_path: Path, seats_path: Path) -> dict:
