@@ -76,7 +76,8 @@ tuned on, on 5 hours of public footage from four days it had never seen, 0.60 al
   are untested.
 - **My own process failures**: a misleading commit (9e4d875 claims a budget it does not contain), and on
   2026-11-08 a test script that truncated and deleted real model weights through a link (restored and verified
-  bit-identical; written up in docs/progress.md).
+  bit-identical), and power-cut numbers from a buggy simulator (20e040b, corrected in 5ef49c3). All three are in the
+  "Reading the git log" table at the top of docs/progress.md.
 
 ## 6. Questions to expect
 
