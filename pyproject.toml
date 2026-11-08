@@ -12,8 +12,9 @@ dependencies = [
     "fastapi==0.150.0",
     "imageio-ffmpeg>=0.7.0",
     "insightface>=2.1",
-    "nvidia-curand>=10.4,<11",
-    "onnxruntime-gpu>=1.31.1",
+    "nvidia-curand>=10.4,<11; sys_platform != 'darwin'",
+    "onnxruntime-gpu>=1.31.1; sys_platform != 'darwin'",
+    "onnxruntime>=1.31.1; sys_platform == 'darwin'",   # macOS has no GPU build; CPU and CoreML instead
     "onnxslim>=0.1.98",
     "psutil>=7.2.2",
     "python-dotenv>=1.2.4",
@@ -58,8 +59,9 @@ filterwarnings = ["ignore:`estimate` is deprecated:FutureWarning"]
 
 [tool.uv]
 # insightface depends on the CPU `onnxruntime`, which shares the module name with
-# `onnxruntime-gpu` and overwrites its files. Never install the CPU one.
-override-dependencies = ["onnxruntime; sys_platform == 'never'"]
+# `onnxruntime-gpu` and overwrites its files. Never install the CPU one, except on macOS, where
+# there is no GPU build (found 2026-11-08: `uv sync` could not install on a Mac at all).
+override-dependencies = ["onnxruntime>=1.31.1; sys_platform == 'darwin'"]
 
 # torchreid's setup.py builds a Cython extension and reads its version by executing
 # torchreid/__init__.py, which imports the whole library. None of this is declared as a

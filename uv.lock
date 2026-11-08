@@ -14,7 +14,7 @@ resolution-markers = [
 ]
 
 [manifest]
-overrides = [{ name = "onnxruntime", marker = "sys_platform == 'never'" }]
+overrides = [{ name = "onnxruntime", marker = "sys_platform == 'darwin'", specifier = ">=1.31.1" }]
 
 [[package]]
 name = "absl-py"
@@ -916,8 +916,9 @@ dependencies = [
     { name = "fastapi" },
     { name = "imageio-ffmpeg" },
     { name = "insightface" },
-    { name = "nvidia-curand" },
-    { name = "onnxruntime-gpu" },
+    { name = "nvidia-curand", marker = "sys_platform != 'darwin'" },
+    { name = "onnxruntime", marker = "sys_platform == 'darwin'" },
+    { name = "onnxruntime-gpu", marker = "sys_platform != 'darwin'" },
     { name = "onnxslim" },
     { name = "psutil" },
     { name = "python-dotenv" },
@@ -955,8 +956,9 @@ requires-dist = [
     { name = "imageio-ffmpeg", specifier = ">=0.7.0" },
     { name = "insightface", specifier = ">=2.1" },
     { name = "nncf", marker = "extra == 'openvino'", specifier = "==3.4.0" },
-    { name = "nvidia-curand", specifier = ">=10.4,<11" },
-    { name = "onnxruntime-gpu", specifier = ">=1.31.1" },
+    { name = "nvidia-curand", marker = "sys_platform != 'darwin'", specifier = ">=10.4,<11" },
+    { name = "onnxruntime", marker = "sys_platform == 'darwin'", specifier = ">=1.31.1" },
+    { name = "onnxruntime-gpu", marker = "sys_platform != 'darwin'", specifier = ">=1.31.1" },
     { name = "onnxslim", specifier = ">=0.1.98" },
     { name = "openvino", marker = "extra == 'openvino'", specifier = "==2026.4.1" },
     { name = "psutil", specifier = ">=7.2.2" },
@@ -1059,7 +1061,7 @@ source = { registry = "https://pypi.org/simple" }
 dependencies = [
     { name = "numpy" },
     { name = "onnx" },
-    { name = "onnxruntime", marker = "sys_platform == 'never'" },
+    { name = "onnxruntime", marker = "sys_platform == 'darwin'" },
     { name = "opencv-python" },
     { name = "requests" },
     { name = "scikit-image" },
@@ -1827,6 +1829,11 @@ dependencies = [
     { name = "numpy" },
     { name = "packaging" },
     { name = "protobuf" },
+]
+wheels = [
+    { url = "https://files.pythonhosted.org/packages/0e/f7/cecc0efeeea83bff2f7789ae1b80f27fa0f0210d6d9d66d1f0031a6b5e47/onnxruntime-1.31.1-cp312-cp312-macosx_14_0_arm64.whl", hash = "sha256:96dd2564b10ea7153ad9c207e7cd8e5917cb3ba521e0e0a62ac03486fdc8d56c", size = 20882125, upload-time = "2026-10-26T19:26:16.256Z" },
+    { url = "https://files.pythonhosted.org/packages/b2/93/d2b855793302ef57d55cc0583b72a00a8dcb01d9bdb3adac380f09b050e8/onnxruntime-1.31.1-cp313-cp313-macosx_14_0_arm64.whl", hash = "sha256:e4ad067d36e2220218e085d7223283b2ee1bc73d887e811fd14d21cf901a11ee", size = 20881825, upload-time = "2026-10-26T19:26:31.51Z" },
+    { url = "https://files.pythonhosted.org/packages/d7/55/b511099a435972b86b5d04ef374cdca8de920311cc979180029b80145bf5/onnxruntime-1.31.1-cp314-cp314-macosx_14_0_arm64.whl", hash = "sha256:8536ac43682caa7492c46d6cfd4c3c8db288dcf0619508431a22170b670ee1d0", size = 20883427, upload-time = "2026-10-26T19:26:54.067Z" },
 ]
 
 [[package]]
