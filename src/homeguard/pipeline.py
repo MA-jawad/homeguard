@@ -67,6 +67,7 @@ class PipelineConfig:
     parked_after_s: float = 5.0       # a vehicle that has not moved for this long counts as parked
     near_vehicle: float = 1.0         # "near" a parked vehicle = within this many body heights
     fight_model: str = "actions/fight_gru_hardneg.pt"
+    fall_model: str = "actions/fall_gru.pt"   # optional: used with the fall rule when the file exists
     fight_threshold: float = 0.7
 
 
@@ -236,7 +237,7 @@ class Pipeline:
             self.pose = PoseEstimator(weights / cfg.pose_model, self.detector.cfg.device, backend,
                                       cfg.pose_imgsz, half=self.detector.cfg.half, mode=cfg.pose_mode)
             self.pose.warmup()
-            self.actions = ActionMonitor(weights / cfg.fight_model, cfg.fight_threshold)
+            self.actions = ActionMonitor(weights / cfg.fight_model, cfg.fight_threshold, fall_weights=weights / cfg.fall_model)
             log.info("actions on: %s, fight model %s", cfg.pose_model,
                      "GRU" if self.actions.model is not None else "rule (no trained weights found)")
         # Without recognition nobody is "known": every person is simply a person (no names, no guest

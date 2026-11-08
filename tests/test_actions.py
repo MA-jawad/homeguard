@@ -286,3 +286,19 @@ def test_seat_scan_maps_tile_boxes_back_to_frame_pixels():
     assert len(calls) == 5 and calls[0] == (900, 1800) and all(h < 900 and w < 1800 for h, w in calls[1:])
     starts = sorted({(float(b[0]) - 10, float(b[1]) - 20) for b in boxes})
     assert starts == [(0.0, 0.0), (0.0, 400.0), (800.0, 0.0), (800.0, 400.0)]
+
+
+def test_fall_model_only_judges_people_seen_whole():
+    from homeguard.vision.actions import FALL_WIN, fall_window_features, whole_body_at_start
+    k = np.zeros((17, 3), np.float32)
+    k[:, :2], k[:, 2] = 100.0, 0.9
+    whole = [(np.array([80, 20, 120, 200], np.float32), k.copy())] * FALL_WIN
+    cut = k.copy()
+    cut[15:17, 2] = 0.05                                  # feet off the frame edge
+    assert whole_body_at_start(fall_window_features(whole))
+    assert not whole_body_at_start(fall_window_features([(whole[0][0], cut)] * FALL_WIN))
+
+
+def test_monitor_without_fall_model_is_the_rule_alone():
+    from homeguard.vision.actions import ActionMonitor
+    assert ActionMonitor(None).fall_model is None

@@ -260,7 +260,7 @@ def speed_heights_per_s(track: list[Person], fps: float = FPS) -> float:
     return float(np.median(step) * fps)
 
 
-def fell(track: list[Person], fps: float = FPS, standing_height: float | None = None) -> bool:
+def fell(track: list[Person], fps: float = FPS, standing_height: float | None = None, min_head_drop: float = 0.45) -> bool:
     """The moment of a fall: the box turned from tall to wide, and the head came down fast. True for only
     ~1 s (until the window holds no tall box any more); ActionMonitor keeps it on while the person stays down.
     standing_height: box height when this person was last seen upright (default: the tallest box here)."""
@@ -277,7 +277,7 @@ def fell(track: list[Person], fps: float = FPS, standing_height: float | None = 
     tops = np.array([p.box[1] for p in track])
     height = standing_height or max(body_height(p) for p in track)
     lag = min(n, len(track) - 1)  # one second, or as much as this short track has
-    return float((tops[lag:] - tops[:-lag]).max()) >= 0.45 * height
+    return float((tops[lag:] - tops[:-lag]).max()) >= min_head_drop * height
 
 
 def still_down(p: Person, getting_up_ratio: float = 1.2) -> bool:
@@ -299,6 +299,58 @@ def climbing(track: list[Person], fps: float = FPS) -> bool:
     return bool(rise > 0.3 and hands_up >= 0.5 and sideways < 0.5)
 
 
+# ---- learned fall model (training/train_fall_gru.py) -------------------------------------------------
+
+FALL_WIN = 20                     # 2 s at 10 fps
+FALL_FEATURES = 17 * 3 + 3
+
+
+def fall_window_features(seq: list) -> np.ndarray:
+    """seq: FALL_WIN items of (box, kps) or None (person not seen). -> (FALL_WIN, FALL_FEATURES).
+    Keypoints relative to the feet at the window start, divided by the tallest box in the window, so the model sees
+    shape and movement, not where or how big the person is; plus box height and width and a "present" flag."""
+    present = [s for s in seq if s is not None]
+    out = np.zeros((FALL_WIN, FALL_FEATURES), np.float32)
+    if not present:
+        return out
+    b0 = present[0][0]
+    foot = np.array([(b0[0] + b0[2]) / 2, b0[3]])
+    scale = max(max(b[3] - b[1] for b, _ in present), 1.0)
+    for i, s in enumerate(seq):
+        if s is None:
+            continue
+        box, kps = s
+        xy = (kps[:, :2] - foot) / scale
+        xy = np.where(kps[:, 2:3] >= 0.3, xy, 0.0)
+        out[i, :51] = np.concatenate([xy, kps[:, 2:3]], 1).ravel()
+        out[i, 51:] = [(box[3] - box[1]) / scale, (box[2] - box[0]) / scale, 1.0]
+    return out
+
+
+def whole_body_at_start(features: np.ndarray, frames: int = 5) -> bool:
+    """Were the ankles visible at the start of the window? A fall begins with the whole person in view; a person cut
+    off by the frame edge (MEVA dev: someone bending for a bag at the bottom of the view) cannot be judged."""
+    ankle_conf = features[:frames, [15 * 3 + 2, 16 * 3 + 2]].max(axis=1)
+    present = features[:frames, -1] > 0
+    return bool(present.any() and (ankle_conf[present] >= 0.3).mean() >= 0.5)
+
+
+class FallGRU(nn.Module):
+    """Over a 2 s window of one person's skeleton and its frame-to-frame change (a fall is fast). ~12k parameters.
+    It sees falls the box rule cannot: along a high camera's view axis the fallen body still looks tall."""
+
+    def __init__(self, hidden: int = 32) -> None:
+        super().__init__()
+        self.norm = nn.LayerNorm(FALL_FEATURES * 2)
+        self.gru = nn.GRU(FALL_FEATURES * 2, hidden, batch_first=True)
+        self.head = nn.Sequential(nn.Dropout(0.3), nn.Linear(hidden, 1))
+
+    def forward(self, x: torch.Tensor) -> torch.Tensor:
+        v = torch.diff(x, dim=1, prepend=x[:, :1])
+        h, _ = self.gru(self.norm(torch.cat([x, v], 2)))
+        return self.head(h[:, -1]).squeeze(1)
+
+
 # ---- live monitor --------------------------------------------------------------------------------
 
 @dataclass(frozen=True)
@@ -318,7 +370,10 @@ class ActionMonitor:
 
     def __init__(self, gru_weights: Path | None = None, fight_threshold: float = 0.7,
                  run_speed: float = 1.5, limb_speed: float = 3.0, crouch_mode: str = "posture",
-                 crouch_limits: CrouchLimits = CrouchLimits(), fight_max_pair_distance: float | None = 2.0) -> None:
+                 crouch_limits: CrouchLimits = CrouchLimits(), fight_max_pair_distance: float | None = 2.0,
+                 fall_head_drop: float = 0.45, fall_weights: Path | None = None, fall_threshold: float = 0.9,
+                 fall_hold_s: float = 3.0) -> None:
+        self.fall_head_drop = fall_head_drop  # share of standing height the head must drop within 1 s
         self.crouch_mode, self.crouch_limits = crouch_mode, crouch_limits
         # Body heights; None = off. 2.0 is the tightest limit that lost no public fight clip (docs/metrics.md).
         self.fight_max_pair_distance = fight_max_pair_distance
@@ -327,6 +382,16 @@ class ActionMonitor:
         # Tracks that fell and have not got up. Without this the fall rule could never fire: fell() is true for
         # ~1 s, the rule waits 2 s ("lying for 2 s after the fall"). Found by the recall suite: 0 of 10 falls.
         self.fallen: set[tuple[str, int]] = set()
+        # Optional learned fall model: OR-ed with the rule. A detection (2 windows in a row over the threshold, 0.5 s
+        # apart) holds a fall for fall_hold_s, so the rule's 2 s wait still applies to it.
+        self.fall_model, self.fall_threshold, self.fall_hold_s = None, fall_threshold, fall_hold_s
+        if fall_weights is not None and Path(fall_weights).is_file():
+            self.fall_model = FallGRU()
+            self.fall_model.load_state_dict(torch.load(fall_weights, map_location="cpu"))
+            self.fall_model.eval()
+        self.fall_hist: dict[tuple[str, int], list] = {}       # (time, box, kps) of the last 2 s
+        self.fall_score: dict[tuple[str, int], tuple[int, float]] = {}  # (sample count, last window's score)
+        self.fall_until: dict[tuple[str, int], float] = {}
         self.fight_threshold = fight_threshold
         self.run_speed = run_speed
         self.limb_speed = limb_speed
@@ -350,6 +415,31 @@ class ActionMonitor:
             size = max(box[2] - box[0], box[3] - box[1])
             if len(known) < 200 and not any(np.hypot(cx - centre_of(k)[0], cy - centre_of(k)[1]) < 0.2 * size for k in known):
                 known.append(box)
+
+    def _fall_model_fired(self, key: tuple[str, int], t: float, p: Person) -> bool:
+        """Every 5th sample of a track (0.5 s), score its last 2 s; True when this AND the previous window scored
+        over the threshold (as in training/train_fall_gru.py)."""
+        hist = self.fall_hist.setdefault(key, [])
+        hist.append((t, np.asarray(p.box, np.float32), np.asarray(p.kps, np.float32)))
+        del hist[:-FALL_WIN]
+        count, last = self.fall_score.get(key, (0, 0.0))
+        count += 1
+        if count % 5 or len(hist) < FALL_WIN // 2:
+            self.fall_score[key] = (count, last)
+            return False
+        slots: list = [None] * FALL_WIN  # by time, so a missed sample stays a gap as in training
+        for ht, box, kps in hist:
+            j = FALL_WIN - 1 - int(round((t - ht) * FPS))
+            if 0 <= j < FALL_WIN:
+                slots[j] = (box, kps)
+        feats = fall_window_features(slots)
+        if not whole_body_at_start(feats):
+            self.fall_score[key] = (count, 0.0)
+            return False
+        with torch.no_grad():
+            score = float(torch.sigmoid(self.fall_model(torch.from_numpy(feats[None])))[0])
+        self.fall_score[key] = (count, score)
+        return score >= self.fall_threshold and last >= self.fall_threshold
 
     def due(self, camera: str, t: float) -> bool:
         """Will update() use a sample at time t? If not, the pipeline skips the pose model for this
@@ -400,12 +490,15 @@ class ActionMonitor:
             standing = self.last_upright.get(key)
             seats = self.seats.get(camera)
             # Dropping onto a known bench is sitting down, not a fall (dev: the one alert, a bench cut by the frame edge).
-            if fell(track, standing_height=None if standing is None else float(standing[3] - standing[1])) and not (
+            if fell(track, standing_height=None if standing is None else float(standing[3] - standing[1]),
+                    min_head_drop=self.fall_head_drop) and not (
                     seats and on_seat(p, seats)):
                 self.fallen.add(key)
             elif key in self.fallen and not still_down(p):
                 self.fallen.discard(key)
-            if key in self.fallen:
+            if self.fall_model is not None and self._fall_model_fired(key, t, p):
+                self.fall_until[key] = t + self.fall_hold_s
+            if key in self.fallen or t < self.fall_until.get(key, -np.inf):
                 out.append(ActionObs("fall", (p.track_id,), 1.0, (foot,)))
             speed = speed_heights_per_s(track)
             if speed >= self.run_speed:
