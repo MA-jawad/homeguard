@@ -6,6 +6,7 @@ _Last update: 2026-11-08 (batch 4: night attempt 3, platforms, multi-camera iden
 
 ## Batch 2026-11-08 (4): night attempt 3, platforms, multi-camera identity, robustness, data requests
   - [x] 2a Install check per platform with uv's resolver (`uv pip compile --python-platform`, the locked requirements): Windows x86_64 resolves; **macOS could not install at all** (nvidia-curand and onnxruntime-gpu have no macOS wheels; torch 2.15 needs macOS 14+); Linux aarch64 needs glibc >= 2.34 (onnxruntime-gpu). Fixed: both GPU-only packages are skipped on macOS, CPU onnxruntime used there; macOS 14 arm64 now resolves (107 packages). Linux environment unchanged. Not run on a Mac.
+  - [x] 5 docs/data_requests.md rewritten as a ready-to-send list: NTU RGB+D (form), RWF-2000 (videos withdrawn for privacy: ask the authors), UBI-Fights (form), VIRAT (click-through on data.kitware.com), MSMT17 (signed agreement by email), each with its URL, the gap it closes and a draft email; not-gated sets listed separately (UCF-Crime, NightOwls).
 
 ## Reading the git log: commits whose message is not the whole story
 

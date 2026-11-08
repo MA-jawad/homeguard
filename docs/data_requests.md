@@ -1,17 +1,71 @@
-# Data requests (for you to do)
+# Data requests: a ready-to-send list (for you to do)
 
-Datasets that would help but need an access request, a signed agreement, an account, or are not reachable at the official source. Claude does not work around these (no unofficial mirrors of gated data). Checked 2026-11-01.
+Gated datasets that would close a measured gap in HomeGuard. Claude never works around an access process (no
+unofficial mirrors of gated data). Send each request from your **college address**; most labs only approve
+academic emails. Links checked 2026-11-08. Fill in the `[brackets]`.
 
-| Dataset | What it adds | Access | Status / what to do |
-|---|---|---|---|
-| **RWF-2000** (Cheng et al., ICPR 2020) | 2000 real surveillance clips, fight / non-fight; the best public fight benchmark for CCTV | The authors require a **signed agreement** emailed to them (see their GitHub repo, "RWF2000-Video-Database-for-Violence-Detection") | Please request it. Unofficial copies exist on Hugging Face; we deliberately do not use them. |
-| **UCF-Crime** (Sultani et al., CVPR 2018) | 1900 long CCTV videos, 13 anomaly classes incl. Fighting, Assault, Vandalism, Stealing, Burglary + normal videos | Official download from UCF CRCV (no agreement as far as we know, research use) | The official site (crcv.ucf.edu) did not respond on 2026-11-01. Retry later, or download it yourself (~100 GB) to `~/hg-data/datasets/ucf_crime/`. Needed for the vandalism and stealing evaluation. |
-| **Hockey Fight** and **Movies Fight** (Nievas et al., 2011) | 1000 + 200 short fight / non-fight clips (classic benchmarks) | The original host (visilab.etsii.uclm.es) returns 404 | A Hugging Face re-host exists (34data/hockey-fight-videos). It was openly downloadable before, so using it is not bypassing an access process, but its licence is unclear. Confirm you are OK with that for evaluation only. |
-| **UR Fall Detection Dataset** (Kwolek & Kepski, 2014) | 70 sequences (30 falls, 40 daily activities) for evaluating the fall rule | Direct download from the University of Rzeszów site, research use | Not needed for now: GMDCSA-24 and CAUCAFall (both CC BY 4.0, no request) are used instead (2026-11-08). |
-| **Le2i Fall Detection** | Fall videos in home-like rooms | Hosted by the Université de Bourgogne; availability changes | Not tried. |
-| **NTU RGB+D 60/120** | Large skeleton action dataset (incl. falling, punching, kicking, pushing) | **Request form + agreement** (ROSE Lab, NTU Singapore) | Please request if you want a stronger pretrained skeleton model. |
-| **Kinetics-700** | General actions (incl. "climbing a rope", "punching person") | YouTube links, many dead; downloading YouTube video is against YouTube's terms | Not planned. |
-| **Climbing a wall or gate** | — | No public CCTV dataset found (searched again 2026-11-08 for the recall suite) | Record your own at home (with consent) for the climbing rule; never on the lab PC. Until then climb recall is synthetic / semi-synthetic only. |
-| **Crouching at a door / lock, bike theft** | — | No public dataset with these labels found; NTU RGB+D has "squat down" and "pick up" skeletons but needs the request form + agreement (row above) | Your staged clips (docs/recording_guide.md). Until then: crouch recall rests on one real dev squat re-timed, plus CAUCAFall kneel / pick-up as a proxy; bike theft on synthetic and semi-synthetic only. |
-| **ExDark** (low-light images) | Night-time detection evaluation | GitHub (cs-chan/Exclusively-Dark-Image-Dataset), BSD-3-Clause code; the images are for research | Can be downloaded without a request; not needed yet. |
-| **VIRAT Video Dataset, ground release 2.0** (Kitware) | ~8.5 h of long, mostly normal outdoor surveillance video (parking lots, people and vehicles); good for false alarms per hour | The ground-camera videos need the **VIRAT Video Data Set Protection Agreement**: every person with access signs it; protect identities; Kitware can terminate it (viratdata.org, checked 2026-11-03). Only the aerial part is "release unlimited". | Please sign it if you want VIRAT too. Meanwhile we use **MEVA** (same organisers, CC BY 4.0, public AWS bucket, no agreement) for the long-footage test. |
+Who you are in every email: `[Your name]`, final-year student, `[Department, College, University]`; supervisor
+`[Supervisor name, email]` (copy them: it speeds up approval). Project: HomeGuard, an open-source self-hosted home
+CCTV system (non-commercial, research and teaching use). Data stays on a university machine, is never redistributed,
+and only aggregate results are published.
+
+## Priority order
+
+| # | Dataset | Gap it closes (docs/evidence_map.md) | How to apply | Typical wait |
+|---|---|---|---|---|
+| 1 | **NTU RGB+D 60 / 120** | No real crouch, fall-variety or kick/push skeletons: crouch recall is unproven on real people, fall recall is ~0.37 | Account + online form: https://rose1.ntu.edu.sg/dataset/actionRecognition/ (Login/Signup, then "Request (Account Required)", accept the Release Agreement) | days-weeks |
+| 2 | **RWF-2000** | Fight precision on real CCTV: today 2/2 review items false on unseen footage | No public process now: the repo says the videos are "currently not available" for privacy reasons. Ask the authors (GitHub issue, or the corresponding author's address on the paper, arXiv 1911.05913) | unknown |
+| 3 | **UBI-Fights** | Same as RWF-2000: 80 h of real fight / normal CCTV, frame-level labels | Google form: https://docs.google.com/forms/d/e/1FAIpQLSfAkOfiPS3tGy2MFgQAPRMIjRu8L6eBmGiqS-lHqPWSHbJmjA/viewform (from the lab page https://socia-lab.di.ubi.pt/EventDetection; academic, non-commercial; instructions arrive by email, not automatic) | days |
+| 4 | **VIRAT Video Dataset (ground, release 2.0)** | Long normal outdoor footage for false alarms per hour beyond MEVA | Click-through "VIRAT Video Dataset Usage Agreement" on https://data.kitware.com/#collection/56f56db28d777f753209ba9f/folder/56f57e748d777f753209bed6 (terms: https://viratdata.org/resources/VIRAT-Video-Data-Set-Protection-Agreement-1-4-11.pdf). Every person with access must agree. Questions: viratdata@public.kitware.com | immediate |
+| 5 | **MSMT17** | Multi-camera body re-identification (15 cameras, indoor + outdoor), to check the handover thresholds beyond Market-1501 / MEVID | Sign `RELEASE_AGREEMENT-MSMT17.pdf` (from https://www.pkuvmc.com/dataset/dataset.html) and email it to slzhang.jdl@pku.edu.cn; the link comes back by email | days |
+
+Not gated, so no email needed (Claude can fetch them when a task needs them): **UCF-Crime** (vandalism, stealing;
+https://www.crcv.ucf.edu/projects/real-world/, the site refused connections on 2026-11-01 and 2026-11-08);
+**NightOwls** (night pedestrians, direct links on https://www.nightowls-dataset.org/download/, non-commercial, no
+redistribution; a better night test than ExDark); **MEVA / MEVID** (in use, CC BY 4.0); **ExDark**, **GMDCSA-24**,
+**CAUCAFall** (in use).
+
+Still no public data at all: **climbing a wall or gate**, **crouching at a lock**, **bike theft**: record your own
+(docs/recording_guide.md), at home and with consent, never on the lab PC.
+
+## Draft emails
+
+### 1. NTU RGB+D (paste into the form's "purpose" box)
+> I am a final-year student at [College, University], building HomeGuard, an open-source, non-commercial home
+> security research project supervised by [Supervisor]. I would like to use NTU RGB+D 60/120 skeleton data to evaluate
+> and train small temporal models for falls, crouching and fighting from 2D/3D pose. The data will be stored only on a
+> university machine, not redistributed, and no derived dataset will be released; publications will cite both NTU
+> RGB+D papers and include the required acknowledgement. Thank you.
+
+### 2. RWF-2000 (GitHub issue on mchengny/RWF2000-Video-Database-for-Violence-Detection, or email to the corresponding author)
+> Subject: Request for access to RWF-2000 for academic research
+>
+> Dear Dr. [name],
+> I am a final-year student at [College, University] working on HomeGuard, an open-source, non-commercial home CCTV
+> research project (supervisor: [name, email]). I would like to evaluate a pose-based fight detector on RWF-2000;
+> today it is only tested on small public sets and produces false alarms on real CCTV. I understand the videos were
+> withdrawn for privacy reasons. If access is possible under an agreement, I will sign it, keep the data on a
+> university machine, not redistribute or modify it, use it for research only, and cite your ICPR paper.
+> Kind regards, [Your name], [college email]
+
+### 3. UBI-Fights (form; if it asks for a message)
+> Academic, non-commercial use for HomeGuard, an open-source home CCTV research project at [College, University]
+> (supervisor [name]). Purpose: measure fight-detection precision and recall on real surveillance video. No
+> redistribution or modification; data kept on a university machine; the UBI-Fights paper will be cited.
+
+### 4. VIRAT (no email: accept the agreement on data.kitware.com yourself; only you may use the data unless others also agree)
+
+### 5. MSMT17
+> Subject: MSMT17 release agreement, [Your name], [University]
+>
+> Dear Prof. Zhang,
+> Please find attached the signed MSMT17 release agreement. I am a final-year student at [College, University]
+> (supervisor: [name, email]) working on HomeGuard, an open-source, non-commercial home CCTV research project. I would
+> like to test how reliably body re-identification carries a person's identity between cameras. The data will stay on
+> a university machine and will not be redistributed. Thank you for making the dataset available.
+> Kind regards, [Your name], [college email]
+
+## When something arrives
+
+Put it under `~/hg-data/datasets/<name>/` (never in the repo), add its licence to `docs/licenses.md`, and tell Claude
+which split is dev and which is test before any number is computed.
