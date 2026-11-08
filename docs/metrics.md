@@ -1218,3 +1218,22 @@ robustness sweep during (b) and (c), which affects time only. Selection on VAL o
   set. The next honest try is a router threshold set on val with a pre-set cap on day images routed (e.g. <= 5 %),
   measured on a fresh night set (NightOwls, direct download, non-commercial) instead of the used ExDark test.
 - Default detector unchanged. All night weights stay in `~/hg-data/runs/` (ExDark: non-commercial).
+
+## Platforms: fresh installs and first run per profile (2026-11-08, batch 4)
+
+Lab PC (RTX 2000 Ada, Xeon w5-2565X, Ubuntu), GPU otherwise idle during the runs. Each install in a fresh clone from
+GitHub with an EMPTY home folder (no uv cache, no `~/hg-data`); download times shared bandwidth with a 13 GB dataset
+download, so treat them as rough. One camera: the stand-in RTSP stream (public COCO loop, 1280x720, 30 fps) entered
+in `homeguard init`; `homeguard run --bot-dry-run --seconds 90`, run twice (the first builds exports).
+
+| profile | install | download (uv cache) | first start -> watching | later starts | fps (camera 30) | p95 latency | process CPU |
+|---|---|---|---|---|---|---|---|
+| nvidia_tensorrt (`uv sync --extra tensorrt`) | 1,057 s | 12 GB | **458 s** (TensorRT engines: detector 208 s, pose 217 s) | 5.0 s | 30.0 | 15 ms | 53 % |
+| nvidia_cuda (same clone, `--profile nvidia_cuda`) | (default `uv sync` 341 s, 6.9 GB: stranger test) | | 6.0 s | 6.4 s | 30.0 | 22 ms | 58-62 % |
+| cpu_openvino (`uv sync --extra cpu --extra openvino`, GPU hidden) | 101 s after the fix (441 s before) | 2.6 GB (7.7 GB before) | 12.4 s (OpenVINO export) | 4.7 s | 10.0 (frame skip 3: its maximum) | 17-20 ms | 277-281 % |
+
+- CPU profile: detection only (no pose alerts), as documented; `doctor`, `selftest --recall` (PASS) and `models` all
+  worked in the CPU clone. A plain `uv run` there re-installed CUDA PyTorch (README now says `--no-sync`).
+- Docker: not built or run here (no root; AppArmor blocks rootless containers). CI builds it (`.github/workflows/docker.yml`).
+- macOS: resolver-checked only (installable on macOS 14+ arm64 after the fix); Windows: resolver-checked, steps in
+  docs/windows.md, untested.
