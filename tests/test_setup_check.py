@@ -49,6 +49,13 @@ def test_init_retarget_makes_every_rule_able_to_fire(shipped):
     assert list(shipped.glob("rules.yaml.bak_*")) and list(shipped.glob("zones.yaml.bak_*"))
 
 
+def test_selftest_still_passes_after_init_moved_the_rules(shipped):
+    from homeguard.recall_scenarios import selftest
+    retarget_examples(shipped, ["front"], door=None)
+    ok, rows = selftest(variants=3, rules_path=shipped / "rules.yaml")
+    assert ok, [r for r in rows if r["result"].startswith("FAIL")]
+
+
 def test_retarget_leaves_a_setup_that_keeps_the_example_camera_alone(shipped):
     before = (shipped / "rules.yaml").read_text()
     assert retarget_examples(shipped, ["replay", "front"], door=None) == []
@@ -89,7 +96,23 @@ def test_a_failing_download_is_retried_then_explained(tmp_path, monkeypatch):
     monkeypatch.setattr("homeguard.models.download", down)
     with pytest.raises(ModelDownloadError, match="homeguard models"):
         fetch("yolo26s-pose.pt", tmp_path, retries=3, sleep=lambda s: None)
-    assert len(calls) == 3
+    assert len(calls) == 6 and "huggingface.co/Ultralytics" in calls[1]  # 3 rounds x 2 official sources
+
+
+def test_the_mirror_is_used_when_github_fails(tmp_path, monkeypatch):
+    def down(url, dest):
+        if "github.com" in url:
+            raise urllib.error.HTTPError(url, 504, "Gateway Time-out", {}, None)
+        dest.write_bytes(b"model")
+    monkeypatch.setattr("homeguard.models.download", down)
+    assert fetch("custom.pt", tmp_path, sleep=lambda s: None).read_bytes() == b"model"
+
+
+def test_a_file_that_is_not_the_official_one_is_deleted(tmp_path, monkeypatch):
+    monkeypatch.setattr("homeguard.models.download", lambda url, dest: dest.write_bytes(b"not yolo"))
+    with pytest.raises(ModelDownloadError, match="SHA-256"):
+        fetch("yolo26n.pt", tmp_path)
+    assert not (tmp_path / "yolo26n.pt").exists()
 
 
 def test_a_present_model_is_not_downloaded_again(tmp_path, monkeypatch):

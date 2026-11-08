@@ -1101,3 +1101,32 @@ but need an agreement: NTU RGB+D 60/120 (squat, pick up, falling skeletons), RWF
 | fall | GMDCSA-24 daily activities | look-alike | real | alert 0/81, state 0/81 | false alarms on 0 of 81 clips |  |
 | fall | GMDCSA-24 falls | event | real | alert 27/76, state 39/76 | recall 0.36 (state 0.51) |  |
 <!-- auto:recall_suite end -->
+
+## Fresh clone: a new user's first run (2026-11-08)
+
+Machine: lab PC (RTX 2000 Ada, Ubuntu, Xeon w5-2565X), GPU idle (8 %, 574 MiB used by others at the start).
+Setup: `git clone git@github.com:MA-jawad/homeguard.git` at a1dac03 into a NEW home folder (`HOME=<scratch>/home`,
+so no `~/hg-data`, no uv cache, no Ultralytics settings, no `.env`), README steps only. Camera: a stand-in RTSP
+stream (`scripts/fake_camera.py --path front --port 8564`, the public COCO loop) entered in `init` as camera `front`.
+The fixes below were copied into that clone and the steps re-run.
+
+| Step | Time | Result |
+|---|---|---|
+| `git clone` | 5 s | |
+| `uv sync` | 341 s | 6.9 GB into the uv cache (PyTorch + CUDA wheels), 17 MB venv (links) |
+| `homeguard doctor --no-cameras` | 4 s | profile nvidia_cuda |
+| `homeguard selftest --recall` | 11 s | PASS |
+| `homeguard init` | | wrote cameras.yaml, pipeline.yaml |
+| `homeguard models` | 6 s | yolo26s-pose.pt from the Hugging Face mirror (GitHub 504); yolo26m.pt already there |
+| `homeguard run --bot-dry-run` (start to "running") | 8 s | 30 fps, 15 events in 140 s, clean stop on Ctrl-C, `/health` ok |
+
+What broke before the fixes (commit after a1dac03):
+- `init` + shipped rules: 7 of 15 rules (driveway day/night, gate in day/night, porch loitering, bike, crouch) still
+  watched camera `replay`, so they could never fire; doctor said "All good". Now: init moves them to the user's camera
+  with placeholder shapes, doctor lists inert rules.
+- `selftest --recall` crashed right after `init` (its rules copy kept rules whose zones the test zones lack). Fixed.
+- First `run`: GitHub answered 504 for yolo26s-pose.pt (and yolo26m.pt) for > 30 min; Ultralytics' 3 retries gave
+  a 60-line traceback. Now: `homeguard models` (and `run`) try GitHub then Ultralytics' Hugging Face copy, check the
+  SHA-256 (the Hugging Face files of yolo26n/m/s-pose were byte-identical to GitHub v8.4.0), and fail in one line.
+- `init` crashed with EOFError when input ended. Now it stops with "setup cancelled; nothing written".
+Not tested on the fresh clone: the TensorRT and OpenVINO extras, a CPU-only machine, Windows, Docker.

@@ -290,9 +290,11 @@ def selftest(variants: int = 10, seed: int = 0, rules_path=None) -> tuple[bool, 
     data = yaml.safe_load(Path(rules_path or RULES).read_text())
     tested = {sc_rule for sc_rule in ("crouching_at_door", "climbing", "fall", "bike_moved")}
     present = {r["id"] for r in data.get("rules", [])}
-    for r in data.get("rules", []):
-        if r["id"] in tested:
-            r["camera"] = "replay"
+    # Keep only the tested rules: the others are not scored here, and their zones live on the user's cameras,
+    # which the test zones file does not have (found by the fresh-clone test: selftest crashed right after init).
+    data["rules"] = [r for r in data.get("rules", []) if r["id"] in tested]
+    for r in data["rules"]:
+        r["camera"] = "replay"
     with tempfile.NamedTemporaryFile("w", suffix=".yaml", delete=False) as f:
         yaml.safe_dump(data, f)
     copy = Path(f.name)

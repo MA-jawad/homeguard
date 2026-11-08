@@ -6,6 +6,7 @@ _Last update: 2026-11-08 (batch 3: ready for a stranger, furniture zones, limita
 
 ## Batch 2026-11-08 (3): ready for a stranger
   - [x] 1a Fresh clone (new HOME, no ~/hg-data, empty uv cache), README only: `uv sync` 341 s (6.9 GB download), doctor 4 s, selftest 11 s PASS. Found: (i) after `init` every zone rule still watched the example camera `replay`, so driveway/gate/porch/bike/crouch could never fire while doctor said "All good"; (ii) a GitHub 504 on yolo26s-pose.pt ended `run` in a 60-line traceback; (iii) init crashed on end of input. Fixed: init points the example rules at the new cameras and copies the example shapes as marked placeholders; doctor lists every rule that cannot fire; `homeguard models` pre-fetches with resume + 5 retries, and `run` stops with one line on failure. tests/test_setup_check.py (9).
+  - [x] 1b Second pass on the fresh clone: `selftest --recall` crashed right after init (fixed: its copy keeps only the tested rules); GitHub kept answering 504 for > 30 min, so models now also come from Ultralytics' Hugging Face copy, SHA-256-checked (byte-identical to GitHub v8.4.0). Full path then works: models 6 s, `run` watching the camera 8 s after start, 30 fps, /health ok, clean stop. README quick start rewritten (models step, zones after init, first-run times, git stash before pull); docs/metrics.md "Fresh clone". Start log now says whether fall uses the GRU (it is not distributed: a new user has the rule only).
 
 
 ## Batch 2026-11-08 (2): durable writes, backup, fall recall, selftest, evidence map

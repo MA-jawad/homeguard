@@ -238,8 +238,9 @@ class Pipeline:
                                       cfg.pose_imgsz, half=self.detector.cfg.half, mode=cfg.pose_mode)
             self.pose.warmup()
             self.actions = ActionMonitor(weights / cfg.fight_model, cfg.fight_threshold, fall_weights=weights / cfg.fall_model)
-            log.info("actions on: %s, fight model %s", cfg.pose_model,
-                     "GRU" if self.actions.model is not None else "rule (no trained weights found)")
+            log.info("actions on: %s, fight model %s, fall %s", cfg.pose_model,
+                     "GRU" if self.actions.model is not None else "rule (no trained weights found)",
+                     "rule OR GRU" if self.actions.fall_model is not None else "rule only (no trained fall model found)")
         # Without recognition nobody is "known": every person is simply a person (no names, no guest
         # buttons), and the identity step is skipped.
         self.recognition = bool(with_face or with_reid)

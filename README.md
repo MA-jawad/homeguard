@@ -2,7 +2,7 @@
 
 Open-source, self-hosted AI for home CCTV cameras. It watches your RTSP cameras and tells you on Telegram when something worth knowing happens:
 - **people and vehicles** where they shouldn't be (zones, night hours, lines crossed into the property);
-- **suspicious activity:** loitering, a parked bike or motorbike moved or taken, a camera covered, turned or offline. Fighting, climbing, falls, crouching at a lock and vandalism are in progress (see `docs/ROADMAP.md`);
+- **suspicious activity:** loitering, a parked bike or motorbike moved or taken, a camera covered, turned or offline. Fighting, climbing, falls, crouching at a lock and vandalism are in progress: read **`docs/limitations.md`** before you rely on any of them;
 - **counts:** people (or cars) IN and OUT per line, with a daily summary;
 - **optional, off by default:** recognise family members and approved guests by face at the door, so they don't trigger low-risk alerts.
 
@@ -12,21 +12,39 @@ It runs on the hardware you have. A hardware probe picks a profile: NVIDIA GPU (
 
 ## Quick start
 
-Requirements: Python 3.12 and [uv](https://docs.astral.sh/uv/). Linux is tested; Windows and Docker are on the roadmap.
+Requirements: Linux (tested on Ubuntu), Python 3.12, [uv](https://docs.astral.sh/uv/), git, ~8 GB free disk for the
+Python packages and models, and an RTSP camera (most IP cameras, or a phone app such as IP Webcam). For an NVIDIA GPU
+you need only the driver; CUDA comes with the packages. Windows, macOS and Docker are not tested yet
+(`docs/limitations.md`).
 
 ```bash
-git clone <this repo> homeguard && cd homeguard
-uv sync                                  # CPU or NVIDIA via PyTorch
+git clone https://github.com/MA-jawad/homeguard.git && cd homeguard
+uv sync                                  # CPU or NVIDIA via PyTorch (~6 min and ~7 GB the first time)
 uv sync --extra openvino                 # optional: faster on Intel/AMD CPUs
 uv sync --extra tensorrt                 # optional: fastest on NVIDIA GPUs (proprietary NVIDIA licence)
 
 uv run homeguard doctor --no-cameras     # what hardware you have and which profile it picked, and why
 uv run homeguard selftest --recall       # ~15 s: synthetic falls, climbs, crouches, bike thefts and look-alikes through your rules
-uv run homeguard init                    # cameras, door camera, Telegram, opt-in recognition -> configs/ and .env
-uv run homeguard doctor                  # now also checks every camera
-uv run homeguard run                     # start (Ctrl-C stops cleanly)
+uv run homeguard models                  # downloads the public models for your profile (~70 MB; resumable, retried)
+uv run homeguard init                    # your cameras, door camera, Telegram, opt-in recognition -> configs/ and .env
+uv run homeguard doctor                  # now also checks every camera, and lists any rule that cannot fire
 uv run homeguard run --bot-dry-run       # try it without Telegram: alerts are written to the log
+uv run homeguard run                     # start for real (Ctrl-C stops cleanly)
 ```
+
+**After `init`, draw your zones.** The shipped rules (driveway, gate line, porch, bike spot) were drawn on a test
+video. `init` points them at your first camera with those example shapes as placeholders, so they can fire, but the
+shapes are wrong for your view until you redraw them in the dashboard (Zones tab). The crouch rule goes to the door
+camera if you name one. `homeguard doctor` warns about any rule that watches a camera you do not run or a zone you
+have not drawn.
+
+**What to expect the first time** (measured on a fresh clone with an empty uv cache and no `~/hg-data`, lab PC,
+2026-11-08, `docs/metrics.md` "Fresh clone"): `uv sync` 341 s (6.9 GB downloaded), `doctor` 4 s, `selftest` 11 s,
+`models` 6 s, `run` watching the camera 8 s after start. Without trained action models (they are not distributed),
+fight and fall use the rules alone; the log says so at start.
+
+`init` edits `configs/*.yaml`, which are tracked by git, and keeps the old versions as `*.bak_<time>` (git-ignored).
+Before a `git pull`, `git stash` your configs and `git stash pop` after, or keep a `homeguard backup`.
 
 While it runs, the **dashboard** is at http://127.0.0.1:8090 (this machine only): live view, events with snapshot and clip, the review list (possible fights wait there instead of waking you), IN/OUT counts per line, known people and guests, zone/line drawing (saved to `configs/zones.yaml`), and `/health`. `--dashboard-port 0` turns it off.
 
