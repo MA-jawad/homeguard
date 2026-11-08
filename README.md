@@ -8,7 +8,7 @@ Open-source, self-hosted AI for home CCTV cameras. It watches your RTSP cameras 
 
 It runs on the hardware you have. A hardware probe picks a profile: NVIDIA GPU (TensorRT or CUDA), CPU only (OpenVINO or ONNX Runtime), or Apple Silicon (experimental). Everything stays on your machine; only the alerts you choose go to Telegram.
 
-> Status: under active development (a final-year project growing into a product). Measured numbers are in `docs/metrics.md`, design choices in `docs/decisions.md`, the plan in `docs/ROADMAP.md`.
+> Status: under active development (a final-year project growing into a product). **What it cannot do yet: [`docs/limitations.md`](docs/limitations.md)** (read before installing). Measured numbers are in `docs/metrics.md`, design choices in `docs/decisions.md`, the plan in `docs/ROADMAP.md`.
 
 ## Quick start
 
@@ -66,6 +66,9 @@ Draw zones and lines in the dashboard (or `configs/zones.yaml`, normalised 0–1
 | `cpu_onnx` | anything else | YOLO26n, ONNX Runtime | fallback |
 
 Speed and accuracy for every profile on the development PC are measured in `docs/metrics.md` ("Runtime profiles").
+
+The CPU profiles (`cpu_openvino`, `cpu_onnx`) run detection only: zones, lines, loitering, bikes and camera tampering
+work, but the pose-based alerts (fall, climbing, crouching, fighting, vandalism) need an NVIDIA GPU or Apple Silicon.
 
 ## Privacy
 

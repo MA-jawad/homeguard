@@ -1,0 +1,85 @@
+# What HomeGuard cannot do today
+
+Read this before you install. It is written for a home owner, not a developer. Every number comes from a measured run
+(`docs/metrics.md`, with the machine, command and date); "not tested" means nobody has tried it yet, so it is unknown,
+not broken. Last checked: 2026-11-08.
+
+## The short version
+
+- It is good at **noticing people and vehicles** in places you mark, and it is **quiet**: on 5 hours of unseen public
+  CCTV footage it sent 0.60 instant alerts per hour, none of them false.
+- It is **not yet good at recognising what people do**. Of the "suspicious activity" alerts, only falls have been tested
+  on real video, and it caught about 1 fall in 3 (28 of 76) on videos it had never seen.
+- **It is not a certified alarm, a medical alert device, or a replacement for a monitored security service.** Do not
+  rely on it for anyone's safety.
+
+## Hardware and installation
+
+- **Tested on Linux only** (Ubuntu with an NVIDIA GPU, plus a CPU-only run on the same PC). Windows, macOS, Apple
+  Silicon and Docker are not tested.
+- **The first install downloads about 7 GB** (PyTorch with CUDA) and takes about 6 minutes on a fast connection.
+- **Without an NVIDIA GPU, the activity alerts are off.** The CPU profiles run detection only: no falls, climbing,
+  crouching, fighting or vandalism. People, vehicles, zones, lines and camera tampering still work. On CPU it handles
+  about 2 cameras at 6-9 frames per second (measured on a 4-core slice of the lab PC: 5.7 fps per camera).
+- **Fewer cameras than you may expect:** the profiles allow 6-8 cameras on a mid-range NVIDIA GPU, 1-2 on a CPU.
+  More cameras still run, but each one is checked less often.
+- **Models download from GitHub or Hugging Face** on first use. Without internet at install time it cannot start.
+
+## Cameras
+
+- **RTSP cameras only.** No ONVIF discovery, no cloud cameras (Ring, Nest, Arlo), no USB webcams.
+- **Fixed cameras.** A pan-tilt camera that moves on a schedule causes "camera moved" alerts (all 3 instant alerts on
+  the unseen footage were real pan-tilt moves).
+- **Each camera needs its zones drawn by you.** After `homeguard init` the example zones are placeholders from a test
+  video; until you redraw them, driveway/porch/gate alerts fire in the wrong places.
+
+## Alerts, feature by feature
+
+| Feature | What it cannot do today |
+|---|---|
+| **Person / vehicle in a zone, line crossing** | Works on real footage. It cannot tell a delivery driver from a burglar: every person counts. At night, detection was measured on still photos (ExDark: clearly weaker than by day), never on night CCTV video. |
+| **Loitering** | Counts time in a zone. Cannot judge intent: a neighbour chatting at your gate for a minute is "loitering". Sent in the daily digest, not instantly. |
+| **Fall** | Caught 28 of 76 real falls on unseen videos (0 false alarms on 81 daily-life clips). Misses falls **toward or away from the camera**, slow collapses, and falls where the person is soon hidden. Not tested outdoors or at night. A slow lie-down on a sofa can trigger it if a learned fall model is present (17 of 40 synthetic lie-downs); draw an `exclude_zones` zone around beds and sofas. The learned fall model is **not included** in the download: a new install uses the simpler rule only. |
+| **Crouching at a door** | **Never tested on a real crouch at a lock** (no public video exists). Proven only to fire on synthetic figures and to stay quiet on people sitting. |
+| **Climbing a wall or gate** | **Never tested on real climbing video** (none public). Misses slow climbs. |
+| **Bike or motorbike taken** | One real ride-off caught; a real theft where the bike is carried off was never filmed. Motorbikes and night not tested. |
+| **Fighting** | **Not reliable.** It goes to a review list on the dashboard and never to your phone. On unseen footage both items it listed were false (two people walking side by side). |
+| **Vandalism** | **No real evidence at all.** It looks for fast arm movement on a parked vehicle or a marked zone. |
+| **Running at night** | Not tested at night. |
+| **Camera covered / moved / offline** | Covering and power loss were tested in code only, not with a real camera. A camera nudged slightly may not be noticed. |
+| **Line counting (in/out totals)** | Daily totals were within 8 % on a public street video, but individual crossings are missed (71 % found), so per-person counts are rough. |
+
+## Known people (optional, off by default)
+
+- Tested on public face photos (LFW), **not on real doorbell or CCTV footage**, where faces are smaller and blurrier.
+  Expect more "unknown" than you would like.
+- Clothing-based recognition (same day only) wrongly gives a stranger a family member's name in about 1-2 % of tracks.
+  That is why it may silence low-importance alerts only, never break-in alerts.
+- Needs everyone's consent; keep the encryption key (`HG_EMBEDDING_KEY`) safe, or enrolled faces cannot be read back.
+
+## Phone alerts
+
+- **Telegram only.** No SMS, email, push app or phone call.
+- If the internet is down, alerts wait and are sent later (up to 24 h); after a crash one alert may arrive twice.
+- If the machine itself is off or crashed, nothing tells you, except that the daily summary (21:00) does not arrive.
+  There is no outside "heartbeat" check.
+
+## Storage and reliability
+
+- Clips and snapshots are kept 14 days or 20 GB, then deleted. No cloud copy; backups (`homeguard backup`) are local
+  files you must copy somewhere yourself.
+- After a power cut, recent events and clips survive in a **simulation** (strace replay); a real power cut was not
+  tested. A hard kill loses up to a few seconds of events.
+- No continuous recording: only clips around events are kept.
+
+## Updating
+
+- `homeguard init` and the dashboard edit files tracked by git (`configs/*.yaml`). Before `git pull`, run `git stash`
+  (and `git stash pop` after), or keep a `homeguard backup`.
+- There is no automatic update and no release versioning yet.
+
+## What would close the biggest gaps
+
+Staged clips of real crouching, climbing and bike theft (`docs/recording_guide.md`); NTU RGB+D and RWF-2000 (both need a
+signed agreement, `docs/data_requests.md`); night footage from a real home camera; a test on Windows and in Docker.
+Per-rule evidence: `docs/evidence_map.md`.
