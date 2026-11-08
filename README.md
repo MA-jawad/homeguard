@@ -19,7 +19,8 @@ you need only the driver; CUDA comes with the packages. Windows, macOS and Docke
 
 ```bash
 git clone https://github.com/MA-jawad/homeguard.git && cd homeguard
-uv sync                                  # CPU or NVIDIA via PyTorch (~6 min and ~7 GB the first time)
+uv sync                                  # NVIDIA GPU or CPU (~6 min and ~7 GB the first time: PyTorch with CUDA)
+uv sync --extra cpu                      # instead, on a machine WITHOUT an NVIDIA GPU: CPU-only PyTorch, much smaller
 uv sync --extra openvino                 # optional: faster on Intel/AMD CPUs
 uv sync --extra tensorrt                 # optional: fastest on NVIDIA GPUs (proprietary NVIDIA licence)
 
@@ -133,7 +134,7 @@ anything, refuses paths outside its folders, and keeps any replaced file as `<na
 ## Development
 
 ```bash
-uv sync --all-extras
+uv sync --extra tensorrt --extra openvino   # (--extra cpu instead of tensorrt on a machine without NVIDIA)
 uv run pytest            # CPU-only tests also run on GitHub Actions
 ```
 

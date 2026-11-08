@@ -35,6 +35,11 @@ dependencies = [
 homeguard = "homeguard.cli:main"
 
 [project.optional-dependencies]
+# CPU-only machines and the CPU Docker image: PyTorch without CUDA (~1 GB instead of ~7 GB). `uv sync --extra cpu`
+cpu = [
+    "torch>=2.15.0",
+    "torchvision>=0.29.2",
+]
 tensorrt = [
     "tensorrt-cu13==10.16.1.11",
 ]
@@ -62,6 +67,8 @@ filterwarnings = ["ignore:`estimate` is deprecated:FutureWarning"]
 # `onnxruntime-gpu` and overwrites its files. Never install the CPU one, except on macOS, where
 # there is no GPU build (found 2026-11-08: `uv sync` could not install on a Mac at all).
 override-dependencies = ["onnxruntime>=1.31.1; sys_platform == 'darwin'"]
+# The cpu extra takes torch from PyTorch's CPU index; it cannot be combined with the GPU-only tensorrt extra.
+conflicts = [[{ extra = "cpu" }, { extra = "tensorrt" }]]
 
 # torchreid's setup.py builds a Cython extension and reads its version by executing
 # torchreid/__init__.py, which imports the whole library. None of this is declared as a
@@ -70,5 +77,12 @@ override-dependencies = ["onnxruntime>=1.31.1; sys_platform == 'darwin'"]
 torchreid = ["numpy", "cython", "scipy", "pillow", "torch", "torchvision", "h5py", "six", "opencv-python",
              "matplotlib", "tensorboard", "future", "yacs", "gdown", "imageio", "chardet"]
 
+[[tool.uv.index]]
+name = "pytorch-cpu"
+url = "https://download.pytorch.org/whl/cpu"
+explicit = true
+
 [tool.uv.sources]
+torch = [{ index = "pytorch-cpu", extra = "cpu", marker = "sys_platform == 'linux' or sys_platform == 'win32'" }]
+torchvision = [{ index = "pytorch-cpu", extra = "cpu", marker = "sys_platform == 'linux' or sys_platform == 'win32'" }]
 torchreid = { git = "https://github.com/KaiyangZhou/deep-person-reid", rev = "f8cd150fdf77e8d9e1ed143b7f308c2c609ded50" }
