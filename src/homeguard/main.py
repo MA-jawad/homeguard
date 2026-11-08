@@ -218,6 +218,15 @@ def main(argv: list[str] | None = None) -> int:
              "on" if cfg.recognition else "off")
     actions = profile.pose_ok if cfg.actions == "auto" else bool(cfg.actions)
     log.info("suspicious-activity actions (pose): %s", "on" if actions else "off")
+    # Fetch the public models first, with retries: a failed download should be one clear line, not a traceback
+    # from deep inside the model loader (fresh-clone test, 2026-11-08).
+    from homeguard.models import ModelDownloadError, fetch_for_profile
+    from homeguard.vision.detect import load_detector_config
+    try:
+        fetch_for_profile(profile, cfg.pose_model if actions else None, load_detector_config().weights_dir)
+    except ModelDownloadError as e:
+        log.error("%s", e)
+        return 2
     pipeline = Pipeline(cfg, engine=RuleEngine.from_config(args.rules, args.zones), detector_overrides=profile.detector,
                         zones_path=args.zones, with_actions=actions)
     hub, transport = (None, None) if args.no_storage else build_hub(pipeline, args.bot_dry_run)

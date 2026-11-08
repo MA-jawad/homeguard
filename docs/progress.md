@@ -2,7 +2,11 @@
 
 Short status for reading on a phone. Detailed numbers: `docs/metrics.md`; choices: `docs/decisions.md`.
 
-_Last update: 2026-11-08 (batch 2: durable writes, backup, fall recall, selftest, evidence map)_
+_Last update: 2026-11-08 (batch 3: ready for a stranger, furniture zones, limitations)_
+
+## Batch 2026-11-08 (3): ready for a stranger
+  - [x] 1a Fresh clone (new HOME, no ~/hg-data, empty uv cache), README only: `uv sync` 341 s (6.9 GB download), doctor 4 s, selftest 11 s PASS. Found: (i) after `init` every zone rule still watched the example camera `replay`, so driveway/gate/porch/bike/crouch could never fire while doctor said "All good"; (ii) a GitHub 504 on yolo26s-pose.pt ended `run` in a 60-line traceback; (iii) init crashed on end of input. Fixed: init points the example rules at the new cameras and copies the example shapes as marked placeholders; doctor lists every rule that cannot fire; `homeguard models` pre-fetches with resume + 5 retries, and `run` stops with one line on failure. tests/test_setup_check.py (9).
+
 
 ## Batch 2026-11-08 (2): durable writes, backup, fall recall, selftest, evidence map
   - [x] 1 Power cut fix: fsync the folder after every atomic rename (and its parent), spool frames fsynced once a second in a batch, database folder fsynced at creation, SQLite synchronous=FULL explicit. Simulated cut (strace replay, 3 rounds each, same simulator): worst case events with a playable clip 0/157, 0/164, 0/157 before -> 146/146, 145/145, 154/155 after; database ok and 0 stored events lost both. Cost: fps per camera 8.53/8.71 -> 8.29/8.48, mean p95 215/207 -> 237/217 ms. Simulator bug found and fixed: it dropped strace calls split across lines, so last batch's power-cut numbers were wrong (corrected in metrics.md).

@@ -2,6 +2,7 @@
 
     uv run homeguard doctor              # hardware, chosen profile and why, backends, ffmpeg, cameras
     uv run homeguard doctor --no-cameras
+    uv run homeguard models              # download the public models for this machine's profile
     uv run homeguard init                # questions -> configs/cameras.yaml, configs/pipeline.yaml, .env
     uv run homeguard run [main options]  # same as python -m homeguard.main
 """
@@ -91,10 +92,30 @@ def doctor(check_cameras: bool, camera_seconds: float) -> int:
                      ("HG_EMBEDDING_KEY", "only needed for the optional recognition")):
         line(OK if key in keys else WARN, f".env {key}", "set" if key in keys else f"missing ({why})")
 
+    problems += check_rules()
     if check_cameras:
         problems += check_all_cameras(camera_seconds)
     print(f"\n{'All good.' if problems == 0 else f'{problems} problem(s) found.'}")
     return 1 if problems else 0
+
+
+def check_rules() -> int:
+    """WARN for every rule that can never fire on the cameras pipeline.yaml runs (a silent alarm is the worst kind)."""
+    from homeguard.events.rules import load_rules
+    from homeguard.pipeline import load_pipeline_config
+    from homeguard.setup_check import rule_warnings
+    try:
+        rules, geometry, *_ = load_rules()
+        cameras = list(load_pipeline_config().cameras)
+    except Exception as e:  # noqa: BLE001 - a broken config is a FAIL, whatever the error
+        line(FAIL, "Rules", str(e))
+        return 1
+    warnings = rule_warnings(rules, geometry, cameras)
+    line(WARN if warnings else OK, "Rules", f"{len(rules)} rules on {', '.join(cameras)}"
+         + (f"; {len(warnings)} cannot fire as configured:" if warnings else ", all can fire"))
+    for w in warnings:
+        print(f"       - {w}")
+    return 0
 
 
 def check_all_cameras(seconds: float) -> int:
@@ -135,7 +156,10 @@ def split_credentials(url: str, cam_id: str) -> tuple[str, dict[str, str]]:
 
 
 def ask(prompt: str, default: str = "") -> str:
-    answer = input(f"{prompt}{f' [{default}]' if default else ''}: ").strip()
+    try:
+        answer = input(f"{prompt}{f' [{default}]' if default else ''}: ").strip()
+    except EOFError:  # Ctrl-D or input ran out: stop cleanly, nothing has been written yet
+        raise SystemExit("\nsetup cancelled; nothing written") from None
     return answer or default
 
 
@@ -185,9 +209,16 @@ def init(config_dir: Path, env_path: Path) -> int:
         secrets.setdefault("HG_EMBEDDING_KEY", Fernet.generate_key().decode())
     if secrets:
         write_env(env_path, secrets)
+    # The shipped rules point at the example camera; without this no zone rule would ever fire on yours.
+    from homeguard.setup_check import retarget_examples
+    moved = retarget_examples(config_dir, [c["id"] for c in cameras], door or None)
     print(f"\nWrote {config_dir / 'cameras.yaml'} and {config_dir / 'pipeline.yaml'}"
-          + (f"; {len(secrets)} secret(s) to {env_path}" if secrets else "")
-          + ".\nNext: draw zones/lines (dashboard or configs/zones.yaml), then `homeguard doctor` and `homeguard run`.")
+          + (f"; {len(secrets)} secret(s) to {env_path}" if secrets else "") + ".")
+    if moved:
+        print("Example rules now watch your cameras:\n  " + "\n  ".join(moved)
+              + "\nThe zone and line SHAPES are placeholders copied from a test video: redraw them in the dashboard.")
+    print("Next: `homeguard doctor` (it lists any rule that cannot fire), then `homeguard run` and draw your zones "
+          "at http://127.0.0.1:8090.")
     return 0
 
 
@@ -215,6 +246,29 @@ def selftest_recall(variants: int) -> int:
     return 0 if ok else 1
 
 
+def fetch_models() -> int:
+    """The detector and pose model for the profile doctor picks, into the data folder."""
+    from homeguard.logging_setup import setup_logging
+    from homeguard.models import ModelDownloadError, fetch_for_profile
+    from homeguard.pipeline import load_pipeline_config
+    from homeguard.runtime.hardware import probe
+    from homeguard.runtime.profiles import choose, load_profiles
+    from homeguard.vision.detect import load_detector_config
+
+    setup_logging()
+    cfg = load_pipeline_config()
+    profile = choose(probe(), load_profiles(), cfg.profile).profile
+    actions = profile.pose_ok if cfg.actions == "auto" else bool(cfg.actions)
+    try:
+        paths = fetch_for_profile(profile, cfg.pose_model if actions else None, load_detector_config().weights_dir)
+    except ModelDownloadError as e:
+        print(f"FAIL: {e}")
+        return 2
+    for p in paths:
+        print(f"ok: {p} ({p.stat().st_size / 1e6:.0f} MB)")
+    return 0
+
+
 # ---- entry point ---------------------------------------------------------------------------------
 
 def main(argv: list[str] | None = None) -> int:
@@ -234,6 +288,7 @@ def main(argv: list[str] | None = None) -> int:
     r.add_argument("--force", action="store_true", help="replace existing files (old ones kept as .before-restore)")
     r.add_argument("--verify-only", action="store_true", help="only check the checksums")
     r.add_argument("--config-dir", type=Path, default=CONFIG_DIR)
+    sub.add_parser("models", help="download the public models this machine's profile needs (resumable, retried)")
     st = sub.add_parser("selftest", help="check on this machine that the alert rules are not inert (synthetic scenes)")
     st.add_argument("--recall", action="store_true", required=True, help="play synthetic events and look-alikes")
     st.add_argument("--variants", type=int, default=10, help="random draws per scenario")
@@ -258,6 +313,8 @@ def main(argv: list[str] | None = None) -> int:
             return 2
         print(f"restored {len(written)} files. Put your .env back (HG_EMBEDDING_KEY), then: uv run homeguard doctor")
         return 0
+    if args.command == "models":
+        return fetch_models()
     if args.command == "doctor":
         return doctor(not args.no_cameras, args.camera_seconds)
     if args.command == "init":

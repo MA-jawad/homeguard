@@ -26,3 +26,5 @@ bus.jpg
 
 # Secrets
 .env
+configs/*.bak_*
+configs/*.before-restore
