@@ -949,31 +949,42 @@ Not worse. Caveats: the fresh set covers fewer busy indoor scenes per hour than 
 48.0/h digest), and 3 alerts in 5 h is a small count: the 95 % interval for the instant rate is roughly 0.12-1.75/h.
 Below 1 instant alert per hour on this set; with no pan-tilt camera, 0.
 
-## Power cut (simulated, 2026-11-08): what survives
+## Power cut (simulated): what survives, before and after the durability fix (2026-11-08)
 
-`uv run python scripts/power_cut_sim.py --rounds 3 --seconds 60`, finished 2026-11-08 12:03, lab PC (GPU shared), 4 public
-fake cameras, profile nvidia_tensorrt. Raw: `~/hg-data/logs/power_cut_sim_20261108_120343.json`.
+`uv run python scripts/power_cut_sim.py --rounds 3 --seconds 60 [--system-src <worktree of d483bb8>/src]`, 2026-11-08,
+lab PC (worker1), 4 public fake cameras, profile nvidia_tensorrt. Raw: `~/hg-data/logs/power_cut_sim_*_before.json`,
+`*_after.json`. "Before" = the code at d483bb8 run from a git worktree; "after" = this commit; same simulator.
 
-**The gap:** a real power cut was not made. Emptying the page cache needs root (`echo 3 > /proc/sys/vm/drop_caches`),
-which this shared PC does not give, and it would not reproduce a cut anyway (it only drops clean pages). Instead the
-system ran under `strace`, was SIGKILLed after 60 s, and the disk was rebuilt as a power cut could leave it: worst case =
-only fsynced data and names whose folder was fsynced survive; typical ext4 = also data and names older than the
-writeback deadline (35 s here). Then the real system was restarted on that disk (its start-up recovery ran) and counted.
-Not modelled: torn sectors, disks that lie about fsync.
+**The gap (unchanged):** no real power cut and no page-cache drop (needs root; and drop_caches only drops clean pages).
+The system runs under strace; the disk is rebuilt as a cut could leave it (worst case: only fsynced data and names whose
+folder was fsynced; typical ext4: also anything older than the 35 s writeback deadline), then the real system restarts on
+it and its start-up recovery runs. Not modelled: torn sectors, disks that lie about fsync.
 
-| round | events logged before the cut | process kill: stored / with playable clip | typical power cut | worst-case power cut |
+| | stored events (3 rounds) | ... with a playable clip, worst case | ... typical ext4 | database |
 |---|---|---|---|---|
-| 0 (TensorRT engines being built, short run) | 17 | 17 / 17 | 16 / 5 | 16 / 5 |
-| 1 | 152 | 152 / 152 | 152 / 114 | 152 / 75 |
-| 2 | 157 | 156 / 156 | 155 / 89 | 155 / 64 |
+| process kill (reference) | 157 / 164 / 157 | 157 / 164 / 157 | | ok |
+| **before** (d483bb8) | 157 / 164 / 157 | **0 / 0 / 0** | 67 / 81 / 78 | ok 6/6, 0 stored events lost |
+| **after** (this fix) | 146 / 145 / 155 | **146 / 145 / 154** | 146 / 145 / 154 | ok 6/6, 0 stored events lost |
 
-- **Database:** integrity ok on all 9 rebuilt disks (SQLite WAL with fsync on commit). At most 1 stored event lost per cut.
-- **Clips:** a power cut loses many: worst case 31-49 % of stored events keep a playable clip (100 % after a process kill).
-  The trace shows why: of ~1,000 files written per run only 4 names had their folder fsynced after creation; clips are
-  fsynced before the rename (storage/atomic.py) but the rename itself is not made durable, and the frame spool is never
-  fsynced, so start-up cannot rebuild what it lost.
-- **Fix, not done in this batch (not yet measured):** fsync the folder after each atomic rename, and fsync spool frames
-  in batches (a cost in disk writes to measure first).
+**Correction:** the numbers first reported for the old code ("31-49 % keep a clip, at most 1 event lost") were wrong:
+the simulator dropped every call that strace had split across two lines because another thread ran in between, which
+on a busy run is most writes and fsyncs of the spool thread. Fixed (`joined_lines`, test in tests/test_power_cut_sim.py);
+with the fixed parser the old code keeps NO clip in the worst case.
+
+**What changed:** `atomic.publish` fsyncs the folder (and its parent) after the rename; the frame spool fsyncs its new
+frames and folders once a second in one batch (a cut loses at most ~1 s of the safety copy); the database folder is
+fsynced when the database is created; SQLite `synchronous=FULL` is now set explicitly (it already was the default here).
+
+**Cost** (`scripts/bench_multicam.py --seconds 120 --sequential-only --storage --profile nvidia_tensorrt --rules
+configs/eval/bench_rules.yaml`, 2 runs each, storage ON in a private folder, 2026-11-08 12:2x-12:3x; GPU 0-7 % at the start
+of three runs, 26 % from another user at the start of "before 2"):
+
+| | fps per camera (mean of 4) | latency p95, mean of 4 cameras | p95, worst camera |
+|---|---|---|---|
+| before | 8.53 / 8.71 | 215 / 207 ms | 228 / 216 ms |
+| after | 8.29 / 8.48 | 237 / 217 ms | 250 / 229 ms |
+
+About -3 % fps and +10 to +20 ms p95; the run-to-run spread is of the same size, so the cost is small but not zero.
 
 ### Recall suite: what it shows (2026-11-08, read before the tables below)
 

@@ -145,7 +145,14 @@ class Database:
             @event.listens_for(self.engine, "connect")
             def _wal(dbapi_conn, _):  # write-ahead log: readers don't block the writer
                 dbapi_conn.execute("PRAGMA journal_mode=WAL")
+                # FULL: every commit is fsynced into the WAL before it returns, so a power cut loses no committed
+                # event (NORMAL, common with WAL, may lose the last ones). It is SQLite's default here too; set
+                # explicitly so a different build or a copied tuning tip cannot weaken it silently.
+                dbapi_conn.execute("PRAGMA synchronous=FULL")
         Base.metadata.create_all(self.engine)
+        if not memory:  # the database file's own NAME must survive a power cut too (it lives in the folder)
+            from homeguard.storage.atomic import fsync_dir
+            fsync_dir(Path(path).expanduser().parent)
         self.session: sessionmaker[Session] = sessionmaker(self.engine, expire_on_commit=False)
         self.cipher = cipher  # None: embeddings cannot be stored or read (and we fail loudly)
 

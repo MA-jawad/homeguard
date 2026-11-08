@@ -28,7 +28,7 @@ tuned on, on 5 hours of public footage from four days it had never seen, 0.60 al
 | CPU only | works end to end (OpenVINO yolo26s, ~9.9 fps detection) | | metrics.md Phase 8 |
 | Line counting | daily total -8 % vs MOT17 truth (35 vs 38); 71 % of crossings found | MOT17 | metrics.md Phase 9 |
 | Hard kill (5 x SIGKILL, real system) | database intact 6/6, 447/447 stored events keep a playable clip; 2 of 449 events lost in the memory queue | public fake cameras | metrics.md crash tests |
-| Power cut (simulated, no root) | database intact on 9/9 simulated disks, at most 1 event lost; but only 31-49 % of events keep a playable clip in the worst case (folder not fsynced after renames) | strace replay | metrics.md "Power cut (simulated)" |
+| Power cut (simulated, no root) | worst case: 0 -> 98-100 % of stored events keep a playable clip after the durability fix (fsync folders after renames, spool flushed each second); database intact, 0 stored events lost; cost ~-3 % fps, +10-20 ms p95 | strace replay | metrics.md "Power cut (simulated)" |
 
 ## 3. Methodology: why the numbers can be trusted
 
@@ -67,7 +67,7 @@ tuned on, on 5 hours of public footage from four days it had never seen, 0.60 al
 - **Tamper rules on pan-tilt cameras**: a camera that moves on purpose raises "camera moved" (3 of 5 instant alerts
   on the first held-out split).
 - **Hard kill**: 2 of 449 events lost in the in-memory queue; restart 12-16 s.
-- **Power cut**: simulated only (no root on the lab PC); clips are the weak point, fix designed but not measured.
+- **Power cut**: simulated only (no root on the lab PC). My first simulator under-counted losses (split strace lines); corrected numbers in metrics.md.
 - **One shared lab PC**: no home footage, no face of anyone but public datasets. Thresholds for faces at a real door
   are untested.
 - **My own process failures**: a misleading commit (9e4d875 claims a budget it does not contain), and on

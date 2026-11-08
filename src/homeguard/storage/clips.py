@@ -19,6 +19,7 @@ pruned after a minute: writing every camera to disk all day would wear out an SS
 from __future__ import annotations
 
 import logging
+import os
 import queue
 import shutil
 import subprocess
@@ -32,7 +33,7 @@ import cv2
 import imageio_ffmpeg
 import numpy as np
 
-from homeguard.storage.atomic import part_path, publish
+from homeguard.storage.atomic import fsync_dir, part_path, publish
 from homeguard.storage.config import ClipConfig
 
 log = logging.getLogger(__name__)
@@ -51,8 +52,8 @@ class ClipJob:
 class FrameSpool:
     """JPEG frames on disk, named by wall-clock milliseconds: <folder>/<camera>/<ms>.jpg."""
 
-    def __init__(self, folder: Path, keep_s: float, quality: int = 80) -> None:
-        self.folder, self.keep_s, self.quality = folder, keep_s, quality
+    def __init__(self, folder: Path, keep_s: float, quality: int = 80, sync_every_s: float = 1.0) -> None:
+        self.folder, self.keep_s, self.quality, self.sync_every_s = folder, keep_s, quality, sync_every_s
         self.dropped = 0
         self.jobs: queue.Queue = queue.Queue(maxsize=256)
         self.next_prune = 0.0
@@ -66,21 +67,46 @@ class FrameSpool:
             self.dropped += 1
 
     def _run(self) -> None:
+        unsynced: list[int] = []        # open file descriptors written since the last flush
+        folders: set[Path] = set()
+        next_sync = 0.0
         while True:
-            camera, wall, frame = self.jobs.get()
             try:
-                ok, data = cv2.imencode(".jpg", frame, [cv2.IMWRITE_JPEG_QUALITY, self.quality])
-                folder = self.folder / camera
-                folder.mkdir(parents=True, exist_ok=True)
-                if ok:  # a torn last file is harmless: it simply fails to decode and is skipped
-                    (folder / f"{int(wall * 1000)}.jpg").write_bytes(data.tobytes())
-                if wall >= self.next_prune:
-                    self.next_prune = wall + 5.0
-                    self.prune(wall)
+                camera, wall, frame = self.jobs.get(timeout=self.sync_every_s)
+            except queue.Empty:
+                camera = None
+            try:
+                if camera is not None:
+                    ok, data = cv2.imencode(".jpg", frame, [cv2.IMWRITE_JPEG_QUALITY, self.quality])
+                    folder = self.folder / camera
+                    if not folder.exists():
+                        folder.mkdir(parents=True, exist_ok=True)
+                        folders.add(folder.parent)  # the new camera folder's own name
+                    if ok:  # a torn last file is harmless: it simply fails to decode and is skipped
+                        fd = os.open(folder / f"{int(wall * 1000)}.jpg", os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o644)
+                        os.write(fd, data.tobytes())
+                        unsynced.append(fd)
+                        folders.add(folder)
+                    if wall >= self.next_prune:
+                        self.next_prune = wall + 5.0
+                        self.prune(wall)
+                # Flush about once a second, in one batch: a power cut then loses at most ~1 s of the safety copy.
+                # One fsync per frame (40 per second on 4 cameras) would cost far more disk time.
+                if time.monotonic() >= next_sync and (unsynced or folders):
+                    next_sync = time.monotonic() + self.sync_every_s
+                    for fd in unsynced:
+                        os.fsync(fd)
+                        os.close(fd)
+                    unsynced.clear()
+                    for f in folders:
+                        if f.is_dir():  # wiped on a clean stop: nothing left to make durable
+                            fsync_dir(f)
+                    folders.clear()
             except Exception:
                 log.exception("clip spool write failed")
             finally:
-                self.jobs.task_done()
+                if camera is not None:
+                    self.jobs.task_done()
 
     def prune(self, wall: float) -> None:
         for path in self.folder.glob("*/*.jpg"):

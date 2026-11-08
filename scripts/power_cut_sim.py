@@ -41,6 +41,7 @@ import cv2
 
 from homeguard.config import REPO_ROOT, data_dir
 
+SYSTEM_SRC: str | None = None  # --system-src
 SYSCALLS = "openat,write,pwrite64,writev,fsync,fdatasync,rename,renameat,renameat2,ftruncate,close"
 LINE = re.compile(r"^(\d+)\s+(\d+):(\d+):([\d.]+)\s+(\w+)\((.*)\)\s+=\s+(-?\d+)")
 FD = re.compile(r"^(-?\d+)<([^>]*)>")
@@ -65,12 +66,33 @@ def inside(path: str, root: str) -> bool:
     return path.startswith(root + os.sep) and os.path.realpath(path).startswith(real_root + os.sep)
 
 
+UNFINISHED = re.compile(r"^(\d+)\s+(\S+)\s+(.*) <unfinished \.\.\.>$")
+RESUMED = re.compile(r"^(\d+)\s+(\S+)\s+<\.\.\. \w+ resumed>(.*)$")
+
+
+def joined_lines(trace: Path) -> list[str]:
+    """strace -f splits a call in two when another thread runs meanwhile ("... <unfinished ...>" then
+    "<... write resumed> ...") . Join the halves (keeping the START time), or those calls are silently lost: the
+    first version of this script missed many writes and fsyncs of the busy spool thread that way."""
+    pending: dict[str, str] = {}
+    out = []
+    for line in trace.read_text(errors="replace").splitlines():
+        if m := UNFINISHED.match(line):
+            pending[m.group(1)] = f"{m.group(1)} {m.group(2)} {m.group(3)}"
+        elif m := RESUMED.match(line):
+            if m.group(1) in pending:
+                out.append(pending.pop(m.group(1)) + m.group(3))
+        else:
+            out.append(line)
+    return out
+
+
 def parse(trace: Path, root: str) -> tuple[dict[str, FileState], dict[str, float]]:
     """Per file under root: what was written, what was fsynced. Also: last fsync time of each folder."""
     files: dict[str, FileState] = {}
     dir_synced: dict[str, float] = {}
     offsets: dict[tuple[int, int], int] = {}
-    for line in trace.read_text(errors="replace").splitlines():
+    for line in joined_lines(trace):
         m = LINE.match(line)
         if not m:
             continue
@@ -188,6 +210,8 @@ def count(root: Path, before: datetime) -> dict:
 
 def run_system(root: Path, cmd: list[str], seconds: float, trace: Path | None, kill: bool) -> float:
     env = dict(os.environ, HG_DATA_DIR=str(root))
+    if SYSTEM_SRC:  # run another version of HomeGuard (e.g. the code before a fix), same simulator
+        env["PYTHONPATH"] = SYSTEM_SRC
     full = (["strace", "-f", "-qq", "-y", "-s", "0", "-tt", "-e", f"trace={SYSCALLS}", "-o", str(trace)] if trace else []) + cmd
     proc = subprocess.Popen(full, env=env, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, start_new_session=True)
     log = root / "logs" / "homeguard_main.log"
@@ -211,7 +235,11 @@ def main() -> None:
     parser.add_argument("--rounds", type=int, default=3)
     parser.add_argument("--seconds", type=float, default=60.0, help="run time before the cut (longer than the 35 s writeback deadline)")
     parser.add_argument("--profile", default="nvidia_tensorrt")
+    parser.add_argument("--system-src", help="src folder of another HomeGuard checkout to test (git worktree)")
+    parser.add_argument("--label", default="")
     args = parser.parse_args()
+    global SYSTEM_SRC
+    SYSTEM_SRC = args.system_src
     deadline = (int(Path("/proc/sys/vm/dirty_expire_centisecs").read_text()) +
                 int(Path("/proc/sys/vm/dirty_writeback_centisecs").read_text())) / 100
     base = data_dir() / "tmp" / "power_cut"
@@ -244,7 +272,8 @@ def main() -> None:
         print(json.dumps(row), flush=True)
     result = {"date": datetime.now().isoformat(timespec="seconds"), "profile": args.profile, "writeback_deadline_s": deadline,
               "rounds": rounds}
-    out = data_dir() / "logs" / f"power_cut_sim_{datetime.now():%Y%m%d_%H%M%S}.json"
+    result["system_src"] = args.system_src or "this checkout"
+    out = data_dir() / "logs" / f"power_cut_sim_{datetime.now():%Y%m%d_%H%M%S}{args.label}.json"
     out.write_text(json.dumps(result, indent=1))
     print(f"results -> {out}")
 

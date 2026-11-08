@@ -215,3 +215,47 @@ def test_clean_stop_leaves_no_spool(tmp_path):
     recorder.push("cam", frame, 1.5)
     recorder.flush()
     assert job.path.is_file() and not (tmp_path / SPOOL_DIR).exists()
+
+
+def _fsynced_paths(monkeypatch) -> list[str]:
+    """Record what os.fsync is called on (as paths, via /proc/self/fd), while still really syncing."""
+    import os
+    seen, real = [], os.fsync
+
+    def spy(fd):
+        seen.append(os.readlink(f"/proc/self/fd/{fd}"))
+        return real(fd)
+    monkeypatch.setattr(os, "fsync", spy)
+    return seen
+
+
+@pytest.mark.skipif(sys.platform != "linux", reason="reads /proc/self/fd")
+def test_publish_makes_the_new_name_durable(tmp_path, monkeypatch):
+    seen = _fsynced_paths(monkeypatch)
+    (tmp_path / "day").mkdir()
+    atomic.write_text(tmp_path / "day" / "clip.txt", "x")
+    assert str(tmp_path / "day") in seen      # the folder holding the new name
+    assert str(tmp_path) in seen              # and the folder holding the day folder's name
+
+
+@pytest.mark.skipif(sys.platform != "linux", reason="reads /proc/self/fd")
+def test_spool_frames_are_fsynced_within_about_a_second(tmp_path, monkeypatch):
+    import time
+
+    import numpy as np
+
+    from homeguard.storage.clips import FrameSpool
+    seen = _fsynced_paths(monkeypatch)
+    spool = FrameSpool(tmp_path, keep_s=60, sync_every_s=0.2)
+    spool.add("cam", 1000.0, np.zeros((32, 32, 3), np.uint8))
+    deadline = time.monotonic() + 3
+    while time.monotonic() < deadline and not any(p.endswith("1000000.jpg") for p in seen):
+        time.sleep(0.05)
+    assert any(p.endswith("1000000.jpg") for p in seen)
+    assert str(tmp_path / "cam") in seen
+
+
+def test_database_commits_are_fsynced(tmp_path):
+    db = Database(tmp_path / "x.sqlite")
+    with db.engine.connect() as c:
+        assert c.exec_driver_sql("pragma synchronous").scalar() == 2   # FULL

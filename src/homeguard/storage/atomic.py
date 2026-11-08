@@ -24,12 +24,27 @@ def part_path(path: Path) -> Path:
     return path.with_name(f"{path.stem}{PART}{path.suffix}")
 
 
+def fsync_dir(folder: Path) -> None:
+    """Make the NAMES in a folder durable (a new file, a rename). fsync of a file only saves its bytes; the
+    entry pointing at it lives in the folder. Without this the simulated power cut (scripts/power_cut_sim.py)
+    lost most finished clips. Not available on Windows, where NTFS journals names itself: skipped there."""
+    if os.name != "posix":
+        return
+    fd = os.open(folder, os.O_RDONLY)
+    try:
+        os.fsync(fd)
+    finally:
+        os.close(fd)
+
+
 def publish(tmp: Path, path: Path) -> None:
-    """Make a finished temporary file the real one. fsync first: without it a power cut can leave
-    the new name pointing at data that never reached the disk."""
+    """Make a finished temporary file the real one, durably: fsync the data, rename, then fsync the folder
+    (and its parent, which holds the folder's own name if it was just created, e.g. a new day's clip folder)."""
     with tmp.open("rb") as f:
         os.fsync(f.fileno())
     os.replace(tmp, path)
+    fsync_dir(path.parent)
+    fsync_dir(path.parent.parent)
 
 
 def write_bytes(path: Path, data: bytes) -> None:

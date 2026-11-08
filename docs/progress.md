@@ -5,6 +5,7 @@ Short status for reading on a phone. Detailed numbers: `docs/metrics.md`; choice
 _Last update: 2026-11-08 (batch 2: durable writes, backup, fall recall, selftest, evidence map)_
 
 ## Batch 2026-11-08 (2): durable writes, backup, fall recall, selftest, evidence map
+  - [x] 1 Power cut fix: fsync the folder after every atomic rename (and its parent), spool frames fsynced once a second in a batch, database folder fsynced at creation, SQLite synchronous=FULL explicit. Simulated cut (strace replay, 3 rounds each, same simulator): worst case events with a playable clip 0/157, 0/164, 0/157 before -> 146/146, 145/145, 154/155 after; database ok and 0 stored events lost both. Cost: fps per camera 8.53/8.71 -> 8.29/8.48, mean p95 215/207 -> 237/217 ms. Simulator bug found and fixed: it dropped strace calls split across lines, so last batch's power-cut numbers were wrong (corrected in metrics.md).
   - [x] 2 `homeguard backup` / `homeguard restore`: one local .tar (database snapshot via SQLite backup, configs, private gallery, trained weights) with MANIFEST.json (path, kind, size, SHA-256). Restore checks every checksum before writing, refuses unsafe paths and overwrites without --force. .env deliberately not included (README "What to back up"). tests/test_backup.py restores into an empty data + config folder and decrypts the same vectors with the same key.
 
 ## Batch 2026-11-08: recall proof, two bug fixes, fresh held-out days
