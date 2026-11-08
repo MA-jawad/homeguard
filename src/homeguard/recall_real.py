@@ -110,11 +110,11 @@ def _seat_detector():
     return _detector
 
 
-def score_clip(clip: RealClip, cache_path: Path, seats_path: Path) -> dict:
+def score_clip(clip: RealClip, cache_path: Path, seats_path: Path, monitor_args: dict | None = None) -> dict:
     from homeguard.vision.actions import ActionMonitor
 
     cache = load_cache(cache_path)
-    monitor = ActionMonitor(None)
+    monitor = ActionMonitor(None, **(monitor_args or {}))
     states: list[float] = []
     original = monitor.update
 

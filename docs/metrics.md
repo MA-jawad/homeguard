@@ -949,6 +949,37 @@ Not worse. Caveats: the fresh set covers fewer busy indoor scenes per hour than 
 48.0/h digest), and 3 alerts in 5 h is a small count: the 95 % interval for the instant rate is roughly 0.12-1.75/h.
 Below 1 instant alert per hour on this set; with no pan-tilt camera, 0.
 
+## Fall recall: dev vs held-out test (2026-11-08, batch 2)
+
+Split stated before any change: **CAUCAFall = dev** (its missed falls had been looked at frame by frame the batch
+before), **GMDCSA-24 = held-out test** (seen only as totals before). Everything was chosen on dev and frozen at e44630e;
+then `uv run python scripts/fall_eval_test.py` and `uv run python training/train_fall_gru.py --test` ran once,
+2026-11-08 13:07, lab PC (worker1). Raw: `~/hg-data/logs/fall_eval_test_20261108_130803.json`, `train_fall_gru_*.json`.
+Alert = the shipped rules fired within 1 s before to 3 s after the labelled fall (replay of the full-pipeline pose cache).
+
+| variant | dev: CAUCAFall falls | dev: false on 50 daily clips | test: GMDCSA-24 falls | test: false on 81 daily clips |
+|---|---|---|---|---|
+| frozen rule (baseline) | 7/50 | 0/50 | 27/76 | 0/81 |
+| rule v2: head drop 0.30, 1 s grace (in-sample on dev) | 15/50 | 0/50 | 38/76 | 1/81 |
+| fall GRU alone (5-fold CV by actor on dev; window level) | 29/50 | 0/50 | 24/76 | 0/81 |
+| **shipped: frozen rule OR fall GRU** | **32/50** (rule + CV GRU) | **0/50** | **28/76** | **0/81** |
+
+- **Why the misses on dev** (`scripts/fall_analysis.py`): of 43, the head came down slower than the 45 % per second limit
+  (18); falls along the high camera's view axis, where the fallen body still looks as TALL as standing (15); track breaks
+  (8); person lost (2).
+- **Rule v2 was rejected on dev**, before the test run: it fires on 11/20 synthetic slow lie-downs (someone lying down on
+  purpose would get a phone alert). It scored best on test; that is reported, not acted on (switching now would be
+  tuning on the test set).
+- **The fall GRU** (`training/train_fall_gru.py`, `vision/actions.py FallGRU`): 2 s windows of one person's skeleton,
+  trained on CAUCAFall + 20,000 MEVA dev windows of normal life; threshold 0.9 = the highest CV recall with 0 dev false
+  alarms; judged only when the ankles are visible at the window start (a dev false alarm: someone bending at the frame
+  edge). MEVA dev with it: 0 instant/h. MEVA test caches (2.67 h, not used for it): 0 GRU alarms.
+- **The dev gain did not transfer**: +25 falls on dev, +1 on test. GMDCSA-24's camera is lower and its clips shorter
+  (many end < 2 s after the fall, before the rule's 2 s wait); the GRU learned CAUCAFall's room and corner camera from
+  10 actors. Honest reading: fall recall on unseen real video is still ~0.37, with 0 false alarms on 131 daily clips.
+- **Known risk**: 7/20 synthetic slow lie-downs fire through the GRU path (stick figures are far from its training
+  data, but it is a warning). GMDCSA-24 "sleeping on the bed" clips gave 0 false alarms.
+
 ## Power cut (simulated): what survives, before and after the durability fix (2026-11-08)
 
 `uv run python scripts/power_cut_sim.py --rounds 3 --seconds 60 [--system-src <worktree of d483bb8>/src]`, 2026-11-08,
