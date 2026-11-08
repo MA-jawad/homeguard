@@ -1237,3 +1237,45 @@ in `homeguard init`; `homeguard run --bot-dry-run --seconds 90`, run twice (the 
 - Docker: not built or run here (no root; AppArmor blocks rootless containers). CI builds it (`.github/workflows/docker.yml`).
 - macOS: resolver-checked only (installable on macOS 14+ arm64 after the fix); Windows: resolver-checked, steps in
   docs/windows.md, untested.
+
+## Multi-camera identity handover on MEVID (2026-11-08, batch 4)
+
+Protocol fixed before scoring (docs/decisions.md, cd6a7e3). `uv run python scripts/eval_handover_mevid.py embed|score|face`,
+lab PC, 2026-11-08 17:25-18:20. MEVID test split (54 people, 113 outfits, 1,754 real tracklets from MEVA cameras;
+licence: see licenses.md). System under test frozen: IdentityResolver with configs/identity.yaml (body threshold 0.80,
+margin 0.05, 3 crops; chosen on Market-1501), OSNet-AIN, the live adaptive ReID schedule at 10 fps, InsightFace with
+configs/face.yaml. Recognition ON. Nothing tuned on MEVID. Raw: `~/hg-data/logs/handover_mevid_*.json`.
+
+**1. Face at the door** (door track = each outfit's closest view, median crop 287 px tall; 52 of 54 people enrolled
+from their front check-in photos, in memory only; 2 had no usable face in them):
+
+| door tracks | named correctly | named wrongly | not named | had a face at all | had a face passing the quality gate |
+|---|---|---|---|---|---|
+| 113 | **29 %** | 0.9 % (1) | 70 % | 92 % | 51 % |
+
+**2. Body handover to other cameras, given the door named the person** (face success assumed, to isolate this step):
+
+| setting | tracks | correct name | wrong name (first / at any moment) | no name | time to correct name, median / p90 |
+|---|---|---|---|---|---|
+| H: household of 4 people, 200 sampled days — family on other cameras | 9,313 | **16 %** | 0.1 % / 0.1 % | 84 % | 4.9 s / 19.9 s (tracks last 23 s median) |
+| H: 20 strangers' tracks per day | 4,000 | - | **0.6 %** given a family name | 99.4 % | - |
+| A: ~50 people enrolled per pseudo-day — enrolled people on other cameras | 874 | 14 % | 4.2 % / 4.3 % | 82 % | 4.9 s / 19.6 s |
+| A: people absent that day | 2,262 | - | 1.0 % | 99 % | - |
+
+**End to end (door face x handover), household:** about 0.29 x 0.16 = **~5 % of a family member's appearances on
+another camera carry their name**; the rest stay "unknown" (alerts as for a stranger). Wrong names are rare: 0.1 % of
+family tracks, 0.6 % of strangers' tracks (a stranger could silence a LOW alert; HIGH alerts need a fresh face).
+
+**How this differs from a real home** (plainly):
+- Faces: MEVA cameras are mounted high and far; a doorbell camera sees a face at 1-2 m. Door-face success at home
+  should be much higher than 29 %. Enrolment here used 1-2 check-in photos; at home you enrol several.
+- Clothes and cameras: MEVA's cameras differ a lot (indoor/outdoor, angle, light), which is what makes the body match
+  fall below the 0.80 threshold 84 % of the time; two cameras around one house are usually more alike. But a home has
+  4 family members who may dress alike, and lighting changes over a day more than within MEVA's 5-minute clips.
+- Tracks: ground-truth tracklets, not our detector + tracker; real tracks break and mix people, which would lower
+  both correct and wrong rates' reliability.
+- Timing: chips assumed to be 30 fps; "time to name" counts from the first frame of the other-camera track.
+- Fix ideas (not tried; would need a dev split first): a per-home threshold learned from the first days of approved
+  sightings; more door crops per person; the face step on every camera where faces are big enough.
+- A harness bug was found and fixed during this run: the first face run enrolled nobody (check-in names use "-F.jpg"
+  and "-f.jpg"); only the fixed run is reported.
