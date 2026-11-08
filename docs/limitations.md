@@ -15,9 +15,12 @@ not broken. Last checked: 2026-11-08.
 
 ## Hardware and installation
 
-- **Tested on Linux only** (Ubuntu with an NVIDIA GPU, plus a CPU-only run on the same PC). Windows, macOS, Apple
-  Silicon and Docker are not tested.
-- **The first install downloads about 7 GB** (PyTorch with CUDA) and takes about 6 minutes on a fast connection.
+- **Tested on Linux only** (Ubuntu with an NVIDIA GPU, plus a CPU-only run on the same PC). macOS and Windows are
+  only checked to install (dependency resolver), never run; Windows steps are in docs/windows.md. The Docker image
+  was never built on the development PC (CI builds it).
+- **TensorRT's first start takes about 8 minutes** (it builds engines for your GPU once); later starts take 5 s.
+- **The first install downloads about 7 GB** (PyTorch with CUDA) and takes about 6 minutes on a fast connection;
+  12 GB with the TensorRT extra; 2.6 GB for the CPU-only install (`--extra cpu`).
 - **Without an NVIDIA GPU, the activity alerts are off.** The CPU profiles run detection only: no falls, climbing,
   crouching, fighting or vandalism. People, vehicles, zones, lines and camera tampering still work. On CPU it handles
   about 2 cameras at 6-9 frames per second (measured on a 4-core slice of the lab PC: 5.7 fps per camera).
@@ -51,6 +54,11 @@ not broken. Last checked: 2026-11-08.
 
 ## Known people (optional, off by default)
 
+- **Names rarely follow a person from the door to other cameras.** On public multi-camera footage (MEVID) a face at
+  the door named 29 % of visits, and a named person's clothes carried that name to another camera only 16 % of the
+  time (about 5 % end to end). It is cautious rather than wrong: 0.1 % of family sightings and 0.6 % of strangers got
+  a wrong name. A real doorbell camera sees faces closer, so the door step should do better at home (not measured).
+
 - Tested on public face photos (LFW), **not on real doorbell or CCTV footage**, where faces are smaller and blurrier.
   Expect more "unknown" than you would like.
 - Clothing-based recognition (same day only) wrongly gives a stranger a family member's name in about 1-2 % of tracks.
@@ -63,6 +71,15 @@ not broken. Last checked: 2026-11-08.
 - If the internet is down, alerts wait and are sent later (up to 24 h); after a crash one alert may arrive twice.
 - If the machine itself is off or crashed, nothing tells you, except that the daily summary (21:00) does not arrive.
   There is no outside "heartbeat" check.
+
+## What makes results worse (measured on public street video)
+
+- Something standing in front of a counting line (a pillar, a bush, a parked car): counts fell from 38 to 22 of 40.
+- The camera knocked a few degrees after you drew zones: about a third of line crossings and alerts lost; redraw.
+- Rain and sensor noise: people's tracks break more often (ID switches nearly doubled); counts barely change.
+- A dark scene without IR: about 10 % more people missed. A night-tuned detector was tried three times and rejected
+  each time because it made daytime detection worse.
+- A low-resolution stream (640 px wide) costs little.
 
 ## Storage and reliability
 
