@@ -74,7 +74,10 @@ conflicts = [[{ extra = "cpu" }, { extra = "tensorrt" }]]
 # torchreid/__init__.py, which imports the whole library. None of this is declared as a
 # build dependency, so we list it here (uv reuses the cached wheels, e.g. torch).
 [tool.uv.extra-build-dependencies]
-torchreid = ["numpy", "cython", "scipy", "pillow", "torch", "torchvision", "h5py", "six", "opencv-python",
+# torch / torchvision MATCH THE RUNTIME: otherwise a CPU install (`--extra cpu`) downloads the 7 GB CUDA build just to
+# compile torchreid (found in the CPU fresh-clone test, 2026-11-08: 7.7 GB uv cache for a CPU-only venv).
+torchreid = ["numpy", "cython", "scipy", "pillow", { requirement = "torch", match-runtime = true },
+             { requirement = "torchvision", match-runtime = true }, "h5py", "six", "opencv-python",
              "matplotlib", "tensorboard", "future", "yacs", "gdown", "imageio", "chardet"]
 
 [[tool.uv.index]]
