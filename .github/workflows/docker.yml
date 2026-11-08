@@ -1,0 +1,25 @@
+# Builds the CPU image and runs the checks a new user runs first, inside it. The lab PC cannot run Docker
+# (no root; Ubuntu's AppArmor blocks rootless containers), so this is where the image is actually built and run.
+name: docker
+
+on:
+  push:
+    paths: [Dockerfile, docker/**, pyproject.toml, uv.lock, src/**, configs/**, .github/workflows/docker.yml]
+  workflow_dispatch:
+
+jobs:
+  cpu-image:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build the CPU image (compose, as a user would)
+        run: touch .env && docker compose -f docker/compose.yaml --profile cpu build
+      - name: doctor (GPU hidden, so the CPU profile must be chosen)
+        run: docker run --rm homeguard:cpu doctor --no-cameras | tee doctor.txt && grep -q "Profile: cpu_" doctor.txt
+      - name: selftest --recall
+        run: docker run --rm homeguard:cpu selftest --recall
+      - name: models (download into the data volume)
+        run: docker run --rm -v hgdata:/data homeguard:cpu models
+      - name: image size
+        run: docker image ls homeguard:cpu

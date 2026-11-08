@@ -20,7 +20,7 @@ you need only the driver; CUDA comes with the packages. Windows, macOS and Docke
 ```bash
 git clone https://github.com/MA-jawad/homeguard.git && cd homeguard
 uv sync                                  # NVIDIA GPU or CPU (~6 min and ~7 GB the first time: PyTorch with CUDA)
-uv sync --extra cpu                      # instead, on a machine WITHOUT an NVIDIA GPU: CPU-only PyTorch, much smaller
+uv sync --extra cpu --extra openvino     # instead, on a machine WITHOUT an NVIDIA GPU: CPU-only PyTorch (see below)
 uv sync --extra openvino                 # optional: faster on Intel/AMD CPUs
 uv sync --extra tensorrt                 # optional: fastest on NVIDIA GPUs (proprietary NVIDIA licence)
 
@@ -32,6 +32,18 @@ uv run homeguard doctor                  # now also checks every camera, and lis
 uv run homeguard run --bot-dry-run       # try it without Telegram: alerts are written to the log
 uv run homeguard run                     # start for real (Ctrl-C stops cleanly)
 ```
+
+**CPU-only machines:** after `uv sync --extra cpu --extra openvino`, run the commands below with
+`uv run --no-sync homeguard ...` (or `source .venv/bin/activate` once, then plain `homeguard ...`). A plain `uv run`
+re-syncs to the default packages and silently swaps in the 7 GB CUDA build of PyTorch (found in the platform test,
+2026-11-08).
+
+**Docker (Linux):** `touch .env && docker compose -f docker/compose.yaml --profile cpu up -d` (or `--profile nvidia`
+with the NVIDIA Container Toolkit). Configs stay in `configs/`, models and recordings in a `hg-data` volume. Not
+built on the development PC (no root there); GitHub Actions builds the CPU image and runs doctor + selftest in it
+(`.github/workflows/docker.yml`).
+
+**Windows: untested.** The steps we expect to work are in [`docs/windows.md`](docs/windows.md).
 
 **After `init`, draw your zones.** The shipped rules (driveway, gate line, porch, bike spot) were drawn on a test
 video. `init` points them at your first camera with those example shapes as placeholders, so they can fire, but the

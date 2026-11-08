@@ -1,0 +1,44 @@
+# docker compose -f docker/compose.yaml --profile cpu up -d      # CPU only
+# docker compose -f docker/compose.yaml --profile nvidia up -d   # NVIDIA GPU (NVIDIA Container Toolkit installed)
+# First time: docker compose -f docker/compose.yaml --profile cpu run --rm homeguard-cpu init
+#
+# network_mode host: the cameras are on your LAN, and the dashboard listens on 127.0.0.1:8090 of THIS machine
+# only (the same as without Docker). Linux only; Docker Desktop on Windows/macOS does not support host networking
+# the same way (untested).
+x-common: &common
+  network_mode: host
+  restart: unless-stopped
+  volumes:
+    - hg-data:/data                 # models, database, clips, logs
+    - ../configs:/app/configs       # your cameras, zones, rules (edited by init and the dashboard)
+    - ../.env:/app/.env:ro          # bot token, camera passwords, HG_EMBEDDING_KEY (create it first: touch .env)
+  stop_grace_period: 30s            # Ctrl-C equivalent: lets clips and the database close cleanly
+
+services:
+  homeguard-cpu:
+    <<: *common
+    profiles: [cpu]
+    build:
+      context: ..
+      args:
+        EXTRAS: "--extra cpu --extra openvino"
+    image: homeguard:cpu
+
+  homeguard-nvidia:
+    <<: *common
+    profiles: [nvidia]
+    build:
+      context: ..
+      args:
+        EXTRAS: "--extra tensorrt"
+    image: homeguard:nvidia
+    deploy:
+      resources:
+        reservations:
+          devices:
+            - driver: nvidia
+              count: all
+              capabilities: [gpu]
+
+volumes:
+  hg-data:
