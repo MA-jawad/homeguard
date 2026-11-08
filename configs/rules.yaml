@@ -127,6 +127,13 @@ rules:
     severity: high            # a family member may need help
     debounce_s: 2.0           # lying for 2 s after the fall
     cooldown_s: 600
+    # Beds and sofas: a person lying ON one is resting, not fallen.
+    #   exclude_zones: zones you draw around beds/sofas (dashboard). Safe: you know where the bed is.
+    #   furniture: auto = also skip beds/couches the detector finds by itself. OFF by default: on the held-out fall
+    #   videos it read floor mats as beds and hid 11 of 28 detected real falls, while removing no false alarm
+    #   (docs/metrics.md "Furniture zones"). Turn it on only if a bed or sofa gives you false fall alerts.
+    furniture: off            # off | auto
+    exclude_zones: []
 
   - id: running_at_night
     type: action

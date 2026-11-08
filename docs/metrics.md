@@ -1130,3 +1130,36 @@ What broke before the fixes (commit after a1dac03):
   SHA-256 (the Hugging Face files of yolo26n/m/s-pose were byte-identical to GitHub v8.4.0), and fail in one line.
 - `init` crashed with EOFError when input ended. Now it stops with "setup cancelled; nothing written".
 Not tested on the fresh clone: the TensorRT and OpenVINO extras, a CPU-only machine, Windows, Docker.
+
+## Furniture zones for the fall rule (2026-11-08, batch 3)
+
+Settings fixed in `docs/decisions.md` before any run: COCO bed + couch from the existing seat scan (confidence 0.10,
+whole frame + 4 tiles), body point = hips, inside the box with no margin. Machine: lab PC, GPU idle (1 %).
+Seat map unchanged by adding beds to the scan: 52 of 52 sampled real clips gave identical seat boxes.
+
+**Synthetic** (`draw_all(20)`, 20 draws each, logic only; scenarios written for this feature):
+
+| scenario | rule, off | rule, auto | rule OR GRU, off | rule OR GRU, auto |
+|---|---|---|---|---|
+| fall sideways (event) | 20/20 | 20/20 | 20/20 | 20/20 |
+| fall beside a known bed (event) | 20/20 | 20/20 | 20/20 | 20/20 |
+| fall ONTO a known bed (event) | 20/20 | **0/20** | 20/20 | **0/20** |
+| lie down slowly, no bed found (look-alike) | 0/20 | 0/20 | **10/20** | **10/20** |
+| lie down slowly on a known bed (look-alike) | 0/20 | 0/20 | 6/20 | **0/20** |
+
+The "7/20" GRU risk of the last batch came from seeds 0-19; these draws give 10/20: 17 of 40 slow lie-downs in all.
+
+**Real video** (`uv run python scripts/fall_furniture_eval.py dev|test`, same clips and models, only the setting differs):
+
+| set | clips with a bed/couch found | variant | furniture off | furniture auto |
+|---|---|---|---|---|
+| CAUCAFall (dev) | 4/100 | frozen rule | 7/50 falls, 0/50 false | 7/50, 0/50 |
+| CAUCAFall (dev) | | rule OR GRU (GRU trained on these clips) | 28/50, 0/50 | 28/50, 0/50 |
+| **GMDCSA-24 (test, one run)** | see below | frozen rule | 27/76, 0/81 | **17/76**, 0/81 |
+| **GMDCSA-24 (test, one run)** | | **rule OR GRU (shipped)** | **28/76, 0/81** | **17/76**, 0/81 |
+
+On the held-out set `furniture: auto` hid 11 of 28 alerted real falls and removed no false alarm (0/81 either way,
+"sleeping on the bed" included). Cause, seen on one lost clip (Subject 2, Fall 16): the low-confidence seat scan calls
+the floor mat a bed, and the person lies on that mat after the fall. **Decision: the option ships OFF by default**
+(drawn `exclude_zones` are the safe way to exclude a bed); not re-tuned on this set. A stricter bed detector (higher
+confidence) is the obvious next try, but it needs a dev set with beds (CAUCAFall has 4 clips with any).

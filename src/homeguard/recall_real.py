@@ -89,12 +89,15 @@ def cache_clip(clip: RealClip, pipe_factory) -> tuple[Path, Path]:
     seats = out.with_suffix("").with_suffix(".seats.json")
     if not out.exists():
         build_cache(pipe_factory(), "replay", clip.path, out)
-    if not seats.exists():
+    furniture = out.with_suffix("").with_suffix(".furniture.json")  # beds and couches (fall rule), same scan
+    if not seats.exists() or not furniture.exists():
         cap = cv2.VideoCapture(str(clip.path))
         ok, frame = cap.read()
         cap.release()
-        rows = [[0.0, *map(float, b)] for b in _seat_detector().detect_seats(frame)] if ok else []
-        seats.write_text(json.dumps(rows))
+        found = _seat_detector().scan_room(frame) if ok else ([], [])
+        if not seats.exists():  # kept as it was: the seat map the frozen numbers used
+            seats.write_text(json.dumps([[0.0, *map(float, b)] for b in found[0]]))
+        furniture.write_text(json.dumps([[0.0, *map(float, b)] for b in found[1]]))
     return out, seats
 
 
@@ -110,7 +113,8 @@ def _seat_detector():
     return _detector
 
 
-def score_clip(clip: RealClip, cache_path: Path, seats_path: Path, monitor_args: dict | None = None) -> dict:
+def score_clip(clip: RealClip, cache_path: Path, seats_path: Path, monitor_args: dict | None = None,
+               rules_path: Path | None = None) -> dict:
     from homeguard.vision.actions import ActionMonitor
 
     cache = load_cache(cache_path)
@@ -125,8 +129,10 @@ def score_clip(clip: RealClip, cache_path: Path, seats_path: Path, monitor_args:
         return obs
 
     monitor.update = spy
-    fired = [f for f in replay(cache, "replay", RuleEngine.from_config(RULES, ZONES), monitor, DAY_START,
-                               json.loads(seats_path.read_text())) if f.rule_id == clip.rule]
+    furniture_path = seats_path.with_name(seats_path.name.replace(".seats.json", ".furniture.json"))
+    furniture = json.loads(furniture_path.read_text()) if furniture_path.exists() else None
+    fired = [f for f in replay(cache, "replay", RuleEngine.from_config(rules_path or RULES, ZONES), monitor, DAY_START,
+                               json.loads(seats_path.read_text()), furniture) if f.rule_id == clip.rule]
     lo, hi = (clip.window[0] - 1.0, clip.window[1] + 3.0) if clip.window else (0.0, cache.seconds + 1)
     return {"dataset": clip.dataset, "clip": str(clip.path.relative_to(data_dir() / "datasets")), "rule": clip.rule,
             "positive": clip.positive, "activity": clip.activity, "seconds": round(cache.seconds, 1),

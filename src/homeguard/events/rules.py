@@ -116,6 +116,9 @@ class Rule:
     escalate_after_s: float = 5.0     # ... and a HIGH alert only if it lasts this long
     escalate_zones: tuple[str, ...] = ()  # ... with one of the people in one of these zones
     protected_classes: tuple[str, ...] = ("car", "motorcycle", "bicycle")  # vandalism: parked vehicles
+    # Fall: no alert while the person lies ON a bed or couch the detector found (auto), or in these drawn zones.
+    furniture: str = "off"            # off | auto (off by default: docs/metrics.md "Furniture zones")
+    exclude_zones: tuple[str, ...] = ()
     # Against flicker (chosen after the MOT17 replay test, docs/metrics.md):
     line_margin: float = 0.02    # a track's side of a line counts only when it is this far from the line
     dedupe_s: float = 10.0       # zones/loitering: do not fire again at (nearly) the same place this soon,
@@ -161,6 +164,10 @@ def load_rules(rules_path: Path | None = None, zones_path: Path | None = None
         raw["classes"] = tuple(raw.get("classes") or ())
         if "escalate_zones" in raw:
             raw["escalate_zones"] = tuple(raw["escalate_zones"] or ())
+        if isinstance(raw.get("furniture"), bool):  # YAML reads a bare off / on as false / true
+            raw["furniture"] = "auto" if raw["furniture"] else "off"
+        if "exclude_zones" in raw:
+            raw["exclude_zones"] = tuple(raw["exclude_zones"] or ())
         if "protected_classes" in raw:
             raw["protected_classes"] = tuple(raw["protected_classes"] or ())
         try:
@@ -177,6 +184,8 @@ def load_rules(rules_path: Path | None = None, zones_path: Path | None = None
             raise ConfigError(f"rule {rule.id}: review is only for action rules")
         if rule.type == "action" and rule.action not in ACTIONS:
             raise ConfigError(f"rule {rule.id}: action must be one of {sorted(ACTIONS)}")
+        if rule.furniture not in ("auto", "off"):
+            raise ConfigError(f"rule {rule.id}: furniture must be auto or off")
         if rule.type.startswith("camera_") and rule.severity != "high":
             raise ConfigError(f"rule {rule.id}: tamper/offline rules are always high severity")
         cams = list(geometry) if rule.camera == "*" else [rule.camera]
@@ -186,6 +195,9 @@ def load_rules(rules_path: Path | None = None, zones_path: Path | None = None
                 raise ConfigError(f"rule {rule.id}: camera {cam} has no zone {rule.zone!r}")
             if rule.line and rule.line not in g.lines and rule.camera != "*":
                 raise ConfigError(f"rule {rule.id}: camera {cam} has no line {rule.line!r}")
+            for z in rule.exclude_zones:
+                if z not in g.zones and rule.camera != "*":
+                    raise ConfigError(f"rule {rule.id}: camera {cam} has no zone {z!r} to exclude")
         rules.append(rule)
     if len({r.id for r in rules}) != len(rules):
         raise ConfigError("rule ids must be unique")
@@ -455,6 +467,12 @@ class RuleEngine:
                         polygon = geo.zones.get(rule.zone)
                         if polygon is None or not any(point_in_polygon(unit_point(x, y, width, height), polygon) for x, y in a.points):
                             continue
+                    body = getattr(a, "body", None)  # only fall observations carry these two
+                    if rule.furniture == "auto" and getattr(a, "on_furniture", False):
+                        continue  # lying on a bed or sofa: resting, not a fall (docs/decisions.md)
+                    if body is not None and any(z in geo.zones and point_in_polygon(
+                            unit_point(*body, width, height), geo.zones[z]) for z in rule.exclude_zones):
+                        continue
                     what = f"{rule.action} ({', '.join('#' + str(i) for i in a.track_ids)}, score {a.score:.2f})"
                 else:  # vandalism: fast limb movement ON protected property (a zone or a parked vehicle)
                     if a.kind != "fast_limb" or a.score < rule.min_score:

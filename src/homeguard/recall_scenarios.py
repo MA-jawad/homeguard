@@ -30,6 +30,7 @@ class Scenario:
     window: tuple[float, float] | None       # positives: an alert inside counts as found
     seats: list | None = None                # [time, x1, y1, x2, y2] rows known to the seat map
     note: str = ""
+    furniture: list | None = None            # same rows: beds / couches known to the furniture map
 
 
 def random_view(rng: np.random.Generator, foot_y: float = 600.0) -> View:
@@ -107,6 +108,38 @@ def lie_down_slowly(rng) -> Scenario:
     move(s, v, SIT, lying, 3.0)
     hold(s, v, lying, 10.0)
     return Scenario("lie_down_slowly", "fall", False, s, None, note="someone lying down on purpose (a lawn, a bench); used to design the head-drop condition, so not evidence")
+
+
+def _lying_box(sc: Scenario, seconds: float = 3.0) -> np.ndarray:
+    """Union of the person's boxes over the scene's last `seconds` (they lie still by then)."""
+    end = sc.scene.t - seconds
+    boxes = np.array([box for f in sc.scene.frames if f.t >= end for _, box, _ in (f.people or [])], np.float32)
+    return np.concatenate([boxes[:, :2].min(0), boxes[:, 2:].max(0)])
+
+
+def lie_down_on_bed(rng) -> Scenario:
+    """The slow lie-down, with a bed under the body that the seat scan found (a bed box 30 % larger than the body)."""
+    sc = replace(lie_down_slowly(rng), name="lie_down_on_bed", note="")
+    x1, y1, x2, y2 = _lying_box(sc)
+    mx, my = 0.15 * (x2 - x1), 0.4 * (y2 - y1)
+    return replace(sc, furniture=[[0.0, x1 - mx, y1 - my, x2 + mx, y2 + my]])
+
+
+def fall_beside_bed(rng) -> Scenario:
+    """A real fall onto the floor right next to a known bed: must still alert (the bed ends where the body begins)."""
+    sc = replace(fall(rng), name="fall_beside_bed")
+    x1, y1, x2, y2 = _lying_box(sc)
+    w = x2 - x1
+    bed = [x2 + 0.05 * w, y1 - w * 0.3, x2 + 1.6 * w, y2] if rng.random() < 0.5 else [x1 - 1.6 * w, y1 - w * 0.3, x1 - 0.05 * w, y2]
+    return replace(sc, furniture=[[0.0, *bed]])
+
+
+def fall_onto_bed(rng) -> Scenario:
+    """A fall that ends ON a known bed or sofa (fainting onto it). Not alerted by design: furniture: auto."""
+    sc = replace(fall(rng), name="fall_onto_bed")
+    x1, y1, x2, y2 = _lying_box(sc)
+    mx, my = 0.15 * (x2 - x1), 0.4 * (y2 - y1)
+    return replace(sc, furniture=[[0.0, x1 - mx, y1 - my, x2 + mx, y2 + my]])
 
 
 def sit_down(rng) -> Scenario:
@@ -245,7 +278,9 @@ def bike_occluded(rng, new_id: bool = False) -> Scenario:
 SCENARIOS = [crouch_at_door, tie_shoe, waist_bend, lambda r: sit(r, True), lambda r: sit(r, False),
              fall, lambda r: fall(r, True), lie_down_slowly, sit_down, bend_to_pick_up,
              climb, stairs, reach_up, jump,
-             bike_ridden_off, bike_carried_off_lost, bike_walk_past, bike_occluded, lambda r: bike_occluded(r, True)]
+             bike_ridden_off, bike_carried_off_lost, bike_walk_past, bike_occluded, lambda r: bike_occluded(r, True),
+             # Added 2026-11-08 (furniture zones); at the end so the earlier scenarios keep their random seeds.
+             lie_down_on_bed, fall_beside_bed, fall_onto_bed]
 
 
 def draw_all(variants: int, seed: int = 0) -> list[Scenario]:
@@ -264,7 +299,8 @@ def run_scenario(sc: Scenario, monitor_args: dict | None = None, rules_path=None
     """Alerts of the scenario's rule: the shipped rules, a fresh engine and monitor, the scene starting at noon."""
     from homeguard.vision.actions import ActionMonitor
     engine = RuleEngine.from_config(rules_path or RULES, ZONES)
-    fired = replay(sc.scene.cache(), "replay", engine, ActionMonitor(None, **(monitor_args or {})), DAY_START, sc.seats)
+    fired = replay(sc.scene.cache(), "replay", engine, ActionMonitor(None, **(monitor_args or {})), DAY_START, sc.seats,
+                   sc.furniture)
     return [f for f in fired if f.rule_id == sc.rule]
 
 
@@ -275,7 +311,8 @@ def found(sc: Scenario, fired: list) -> bool:
 
 # ---- homeguard selftest --recall ---------------------------------------------------------------------
 
-KNOWN_LIMITS = {"fall_toward_camera": "a fall along the camera's view axis keeps the box tall: missed by design"}
+KNOWN_LIMITS = {"fall_toward_camera": "a fall along the camera's view axis keeps the box tall: missed by design",
+                "fall_onto_bed": "ends lying ON a bed/sofa: not alerted when the fall rule has furniture: auto"}
 MIN_RECALL = 0.6
 
 
@@ -295,6 +332,12 @@ def selftest(variants: int = 10, seed: int = 0, rules_path=None) -> tuple[bool, 
     data["rules"] = [r for r in data.get("rules", []) if r["id"] in tested]
     for r in data["rules"]:
         r["camera"] = "replay"
+        r.pop("exclude_zones", None)  # the user's zones are not drawn on the test camera
+    # A fall onto a bed is a known limit only when the user turned on furniture: auto; otherwise it must alert.
+    fall_rule = next((r for r in data["rules"] if r["id"] == "fall"), {})
+    limits = dict(KNOWN_LIMITS)
+    if fall_rule.get("furniture") not in ("auto", True):
+        limits.pop("fall_onto_bed")
     with tempfile.NamedTemporaryFile("w", suffix=".yaml", delete=False) as f:
         yaml.safe_dump(data, f)
     copy = Path(f.name)
@@ -313,7 +356,7 @@ def selftest(variants: int = 10, seed: int = 0, rules_path=None) -> tuple[bool, 
     for r in rows.values():
         if "result" in r:
             ok = False
-        elif r["scenario"] in KNOWN_LIMITS:
+        elif r["scenario"] in limits:
             r["result"] = "known limit"
         elif r["kind"] == "event":
             r["result"] = "PASS" if r["fired"] / r["n"] >= MIN_RECALL else "FAIL"

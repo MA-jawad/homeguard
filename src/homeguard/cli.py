@@ -238,7 +238,7 @@ def selftest_recall(variants: int) -> int:
     print(f"Playing {variants} synthetic draws of each scenario through configs/rules.yaml (rules only, no models).")
     ok, rows = selftest(variants)
     for r in rows:
-        note = KNOWN_LIMITS.get(r["scenario"], "")
+        note = KNOWN_LIMITS.get(r["scenario"], "") if r["result"] == "known limit" else ""
         print(f"  {r['result']:11s} {r['rule']:18s} {r['kind']:10s} {r['scenario']:34s} fired {r['fired']}/{r['n']}  {note}")
     print(f"\nEvents must fire in >= {MIN_RECALL:.0%} of draws; look-alikes never. Synthetic evidence only: it proves the "
           "rules and their timing work here, not how well your cameras see people (docs/evidence_map.md).")

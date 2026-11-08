@@ -276,8 +276,8 @@ def test_seat_scan_maps_tile_boxes_back_to_frame_pixels():
     class Model:
         def predict(self, crop, **kw):
             calls.append(crop.shape[:2])
-            box = torch.tensor([[10.0, 20.0, 30.0, 40.0]])  # the same seat at the crop's top-left every time
-            return [SimpleNamespace(boxes=SimpleNamespace(xyxy=box))]
+            box = torch.tensor([[10.0, 20.0, 30.0, 40.0], [50.0, 60.0, 200.0, 150.0]])  # a chair and a bed, every crop
+            return [SimpleNamespace(boxes=SimpleNamespace(xyxy=box, cls=torch.tensor([56.0, 59.0])))]
 
     det = Detector.__new__(Detector)
     det.model, det.half = Model(), False
@@ -286,6 +286,8 @@ def test_seat_scan_maps_tile_boxes_back_to_frame_pixels():
     assert len(calls) == 5 and calls[0] == (900, 1800) and all(h < 900 and w < 1800 for h, w in calls[1:])
     starts = sorted({(float(b[0]) - 10, float(b[1]) - 20) for b in boxes})
     assert starts == [(0.0, 0.0), (0.0, 400.0), (800.0, 0.0), (800.0, 400.0)]
+    seats, furniture = det.scan_room(np.zeros((900, 1800, 3), np.uint8))
+    assert len(seats) == 5 and len(furniture) == 5 and float(furniture[0][2] - furniture[0][0]) == 150.0  # bed: not a seat
 
 
 def test_fall_model_only_judges_people_seen_whole():
@@ -302,3 +304,79 @@ def test_fall_model_only_judges_people_seen_whole():
 def test_monitor_without_fall_model_is_the_rule_alone():
     from homeguard.vision.actions import ActionMonitor
     assert ActionMonitor(None).fall_model is None
+
+
+# ---- furniture zones for the fall rule (2026-11-08) ------------------------------------------------
+
+def _fall_scenario_rules(tmp_path, furniture: str, exclude: list | None = None):
+    import yaml
+
+    from homeguard.recall_scenarios import RULES
+    data = yaml.safe_load(RULES.read_text())
+    for r in data["rules"]:
+        if r["id"] == "fall":
+            r["furniture"] = furniture
+            if exclude is not None:
+                r["exclude_zones"] = exclude
+    path = tmp_path / "rules.yaml"
+    path.write_text(yaml.safe_dump(data))
+    return path
+
+
+def test_furniture_auto_skips_lying_on_a_known_bed_but_not_a_fall_beside_it(tmp_path):
+    from homeguard.recall_scenarios import fall_beside_bed, fall_onto_bed, found, lie_down_on_bed, run_scenario
+    auto, off = _fall_scenario_rules(tmp_path, "auto"), None  # None = the shipped rules (furniture: off)
+    rngs = [np.random.default_rng(i) for i in range(4)]
+    beside = [fall_beside_bed(r) for r in rngs]
+    assert all(found(sc, run_scenario(sc, rules_path=auto)) for sc in beside)
+    onto = fall_onto_bed(np.random.default_rng(7))
+    assert found(onto, run_scenario(onto, rules_path=off))           # shipped default (off): alerted
+    assert not found(onto, run_scenario(onto, rules_path=auto))      # auto: on the bed, skipped
+    lie = lie_down_on_bed(np.random.default_rng(3))
+    assert not found(lie, run_scenario(lie, rules_path=auto))
+
+
+def test_fall_observation_says_whether_the_body_is_on_furniture():
+    from homeguard.recall_scenarios import fall_onto_bed
+    from homeguard.vision.actions import ActionMonitor, Person
+    sc = fall_onto_bed(np.random.default_rng(1))
+    monitor = ActionMonitor(None)
+    monitor.add_furniture("cam", [sc.furniture[0][1:]])
+    falls = []
+    for f in sc.scene.frames:
+        falls += [a for a in monitor.update("cam", f.t, [Person(*p) for p in f.people]) if a.kind == "fall"]
+    assert falls and all(a.on_furniture and a.body is not None for a in falls)
+
+
+def test_drawn_exclude_zone_silences_a_fall_inside_it(tmp_path, monkeypatch):
+    """A fall whose body point lies in a zone listed in exclude_zones never alerts (zone drawn over the whole frame)."""
+    import yaml
+
+    import homeguard.recall_scenarios as R
+    from homeguard.events.rules import RuleEngine
+    zones = yaml.safe_load(R.ZONES.read_text())
+    zones["cameras"]["replay"]["zones"]["bed"] = [[0, 0], [1, 0], [1, 1], [0, 1]]
+    (tmp_path / "zones.yaml").write_text(yaml.safe_dump(zones))
+    monkeypatch.setattr(R, "ZONES", tmp_path / "zones.yaml")
+    (tmp_path / "a").mkdir()
+    (tmp_path / "b").mkdir()
+    excluded = _fall_scenario_rules(tmp_path / "a", "off", exclude=["bed"])
+    plain = _fall_scenario_rules(tmp_path / "b", "off", exclude=[])
+    RuleEngine.from_config(excluded, tmp_path / "zones.yaml")  # validates: the excluded zone exists
+    sc = R.fall(np.random.default_rng(0))
+    assert not R.found(sc, R.run_scenario(sc, rules_path=excluded))
+    assert R.found(sc, R.run_scenario(sc, rules_path=plain))
+
+
+def test_bare_yaml_off_and_bad_values():
+    import pytest
+
+    from homeguard.config import ConfigError
+    from homeguard.events.rules import load_rules
+    d = __import__("pathlib").Path(__import__("tempfile").mkdtemp())
+    (d / "z.yaml").write_text("cameras: {}\n")
+    (d / "r.yaml").write_text("rules:\n  - {id: f, type: action, action: fall, furniture: off}\n")
+    assert load_rules(d / "r.yaml", d / "z.yaml")[0][0].furniture == "off"
+    (d / "r.yaml").write_text("rules:\n  - {id: f, type: action, action: fall, furniture: sometimes}\n")
+    with pytest.raises(ConfigError, match="furniture"):
+        load_rules(d / "r.yaml", d / "z.yaml")

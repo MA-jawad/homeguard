@@ -355,3 +355,25 @@ One entry per choice: what we picked, the alternatives, and why.
 - **Bike gone:** only unseen time with no person box over the parked spot counts toward gone_s. Alternative: a
   longer gone_s (would also delay real "carried off" alerts by the same amount, and still fail for a person who
   stands there longer).
+
+## Furniture zones for the fall rule (2026-11-08, batch 3), fixed BEFORE any measurement
+
+**Problem:** the shipped fall path (frozen rule OR GRU) fires on 7 of 20 synthetic slow lie-downs. Nobody lies down
+slowly on a floor; they lie down on a bed or sofa. The rule path already ignores a drop onto a known chair, bench
+or couch, but the GRU path had no such check, and beds were not scanned at all.
+
+**Choice:** a fall whose body point is over a detected bed or couch is not alerted (`furniture: auto` on the fall rule,
+the default); zones the user draws can be excluded too (`exclude_zones: [...]`), for furniture the detector misses.
+`furniture: off` restores the old behaviour.
+- Furniture = COCO bed (59) and couch (57), found by the seat scan that already runs every 30 s (same call, one more
+  class, so no extra GPU work). Chairs and benches are NOT furniture here: collapsing in a chair can be real.
+- Body point = mean of the hips (if both are seen with confidence >= 0.3), else 60 % down the box: the same point the
+  seat check uses. Inside the furniture box with NO margin, so someone lying on the floor beside a bed still counts.
+- Applies to both paths (rule and GRU) because the check sits in the rule engine, after the action monitor.
+
+**Alternatives:** a learned "lying on furniture" classifier (no labelled data); a time-of-night rule (people nap by
+day); the user drawing every bed by hand (the default should work without drawing).
+
+**Known cost, accepted:** a fall ONTO a bed or sofa (fainting onto the sofa) is no longer alerted, and from a high
+camera the floor right beside a bed can fall inside the bed's box. Measured on CAUCAFall (dev); GMDCSA-24 is checked
+once with these settings, not tuned on.

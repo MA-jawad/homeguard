@@ -309,7 +309,9 @@ class Pipeline:
         frame_t = inp.now.timestamp()  # the frame's own time: replayed footage scans at video speed too
         if self.actions is not None and frame_t - cam.last_seat_scan >= self.cfg.seat_scan_every_s:
             cam.last_seat_scan = frame_t
-            self.actions.add_seats(inp.camera_id, self.detector.detect_seats(inp.frame))
+            seats, furniture = self.detector.scan_room(inp.frame)
+            self.actions.add_seats(inp.camera_id, seats)
+            self.actions.add_furniture(inp.camera_id, furniture)
         if self.pose is not None and self.actions.due(inp.camera_id, inp.now.timestamp()):
             w.pose_due = True
             w.pose_pick = self._pose_candidates(w)

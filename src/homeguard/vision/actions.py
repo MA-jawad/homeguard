@@ -193,13 +193,20 @@ def upright(p: Person) -> bool:
     return legs is not None and legs[2] > 150 and body_height(p) / max(float(p.box[2] - p.box[0]), 1.0) > 2.0
 
 
-def on_seat(p: Person, seats: list[np.ndarray], margin: float = 0.1) -> bool:
-    """Are the hips (or, if hidden, the point 60 % down the box) over a known chair, bench or couch?"""
+def body_point(p: Person) -> tuple[float, float]:
+    """The hips (mean of both, if seen), else the point 60 % down the box: where a person rests their weight."""
     k = p.kps
     if k[HIPS, 2].min() >= 0.3:
         x, y = k[HIPS, :2].mean(0)
     else:
         x, y = (p.box[0] + p.box[2]) / 2, p.box[1] + 0.6 * (p.box[3] - p.box[1])
+    return float(x), float(y)
+
+
+def on_seat(p: Person, seats: list[np.ndarray], margin: float = 0.1) -> bool:
+    """Are the hips (or, if hidden, the point 60 % down the box) over a known chair, bench or couch?
+    With seats = beds and couches and margin 0: is this person lying ON furniture (fall rule)?"""
+    x, y = body_point(p)
     for x1, y1, x2, y2 in seats:
         mx, my = margin * (x2 - x1), margin * (y2 - y1)
         if x1 - mx <= x <= x2 + mx and y1 - my <= y <= y2 + my:
@@ -360,6 +367,8 @@ class ActionObs:
     track_ids: tuple[int, ...]
     score: float
     points: tuple[tuple[float, float], ...] = ()  # pixel points the rule may check against zones (e.g. wrists)
+    body: tuple[float, float] | None = None       # fall: the body point (hips), checked against excluded zones
+    on_furniture: bool = False                    # fall: that point is over a detected bed or couch
 
 
 class ActionMonitor:
@@ -379,6 +388,7 @@ class ActionMonitor:
         self.fight_max_pair_distance = fight_max_pair_distance
         self.last_upright: dict[tuple[str, int], np.ndarray] = {}  # box at each track's last upright moment
         self.seats: dict[str, list[np.ndarray]] = {}  # camera -> chair / bench / couch boxes seen so far
+        self.furniture: dict[str, list[np.ndarray]] = {}  # camera -> bed / couch boxes (people lie down there)
         # Tracks that fell and have not got up. Without this the fall rule could never fire: fell() is true for
         # ~1 s, the rule waits 2 s ("lying for 2 s after the fall"). Found by the recall suite: 0 of 10 falls.
         self.fallen: set[tuple[str, int]] = set()
@@ -408,7 +418,14 @@ class ActionMonitor:
     def add_seats(self, camera: str, boxes) -> None:
         """Remember seats: the map only grows, because a person sitting on a bench can hide it from the
         detector later. Near-duplicates (same seat found again) are not kept twice."""
-        known = self.seats.setdefault(camera, [])
+        self._remember(self.seats.setdefault(camera, []), boxes)
+
+    def add_furniture(self, camera: str, boxes) -> None:
+        """Beds and couches, kept like seats (a person lying on a bed hides much of it from the detector)."""
+        self._remember(self.furniture.setdefault(camera, []), boxes)
+
+    @staticmethod
+    def _remember(known: list, boxes) -> None:
         for box in np.asarray(boxes, np.float32).reshape(-1, 4):
             centre_of = lambda b: ((b[0] + b[2]) / 2, (b[1] + b[3]) / 2)  # noqa: E731
             cx, cy = centre_of(box)
@@ -499,7 +516,10 @@ class ActionMonitor:
             if self.fall_model is not None and self._fall_model_fired(key, t, p):
                 self.fall_until[key] = t + self.fall_hold_s
             if key in self.fallen or t < self.fall_until.get(key, -np.inf):
-                out.append(ActionObs("fall", (p.track_id,), 1.0, (foot,)))
+                # The rule engine decides what to do with "on furniture" (fall rule: furniture auto | off).
+                furniture = self.furniture.get(camera)
+                out.append(ActionObs("fall", (p.track_id,), 1.0, (foot,), body=body_point(p),
+                                     on_furniture=bool(furniture) and on_seat(p, furniture, margin=0.0)))
             speed = speed_heights_per_s(track)
             if speed >= self.run_speed:
                 out.append(ActionObs("run", (p.track_id,), speed, (foot,)))
