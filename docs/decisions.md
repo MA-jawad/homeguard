@@ -377,3 +377,28 @@ day); the user drawing every bed by hand (the default should work without drawin
 **Known cost, accepted:** a fall ONTO a bed or sofa (fainting onto the sofa) is no longer alerted, and from a high
 camera the floor right beside a bed can fall inside the bed's box. Measured on CAUCAFall (dev); GMDCSA-24 is checked
 once with these settings, not tuned on.
+
+## Night detection, attempt 3 (2026-11-08, batch 4), fixed BEFORE any training
+
+**Rule (unchanged from tries 1-2):** a candidate passes only if mAP50-95 for person/bicycle/car/motorcycle on the
+ExDark TEST split (night) rises AND mAP50-95 on 4-class COCO val2017 (day, 5,000 images) drops by at most 0.01.
+Same evaluation as before: conf 0.001, 640 px, FP16, classes 0-3. Base: yolo26m.pt (0.432 night, 0.527 day).
+**Splits (as before, prepare_night_mix.py, seed 0):** training = night_mix train (3,000 ExDark train + 3,000 COCO
+train2017); selection only on ExDark val (1,800, "night val") and the 500 held-out COCO train2017 images ("day val").
+ExDark test and COCO val2017 are each used ONCE per attempt, after its selection is final.
+**Order:** a, then b, then c; the first that passes is kept and later attempts are not run.
+
+- **(a) Head only:** freeze layers 0-22 of YOLO26m (24 modules: backbone 0-10, neck 11-22), train only the Detect
+  head (layer 23); AdamW lr0 0.0001, lrf 0.1, 10 epochs, batch 16, seed 0, night_mix data. Checkpoint: the epoch
+  chosen by rule (b)'s selection below (same per-epoch night/day val), so (a) and (b) differ only in what is trained.
+- **(b) Fewer epochs, early stopping on the combined metric:** as try 2 (freeze backbone 0-9, lr0 0.0002, lrf 0.1)
+  but 5 epochs, a checkpoint every epoch. Per epoch: night val and day val mAP50-95 (classes 0-3). Selection: the
+  epoch with the highest night val among epochs whose day val is within 0.005 of the base model's day val; stop
+  at the first epoch where day val is more than 0.01 below base (later epochs are not considered). If no epoch
+  qualifies, the attempt fails without a test run.
+- **(c) Separate night model, routed by brightness:** the default model by day, a night model when the frame is
+  dark. Router: mean grey level of the frame (0-255), threshold chosen on val as the value that best separates
+  night val (dark) from day val (bright) by accuracy. Night model: the candidate (try 1, try 2, (a), (b)) with the
+  best night val mAP. System scores on the tests: every image goes to the model its brightness picks, predictions
+  pooled, mAP50-95 computed by `training/night_eval.py` (checked against Ultralytics' own val on the default model).
+  Shipped as an optional profile only if it passes; costs reported: extra VRAM, ms per frame.
