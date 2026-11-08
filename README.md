@@ -21,6 +21,7 @@ uv sync --extra openvino                 # optional: faster on Intel/AMD CPUs
 uv sync --extra tensorrt                 # optional: fastest on NVIDIA GPUs (proprietary NVIDIA licence)
 
 uv run homeguard doctor --no-cameras     # what hardware you have and which profile it picked, and why
+uv run homeguard selftest --recall       # ~15 s: synthetic falls, climbs, crouches, bike thefts and look-alikes through your rules
 uv run homeguard init                    # cameras, door camera, Telegram, opt-in recognition -> configs/ and .env
 uv run homeguard doctor                  # now also checks every camera
 uv run homeguard run                     # start (Ctrl-C stops cleanly)

@@ -36,3 +36,20 @@ def test_slow_lie_down_is_not_a_fall_but_a_fast_drop_is():
     slow = tall[:4] + [person(200 + 12 * i, 300 - 12 * i, 100 + 10 * i) for i in range(1, 6)] + \
         [person(260 + 4 * i, 240 - 4 * i, 260) for i in range(1, 8)]  # ratio flips, head drops ~100 px/s
     assert fell(fast) and not fell(slow, standing_height=300)
+
+
+def test_selftest_passes_on_the_shipped_rules_and_catches_an_inert_rule(tmp_path):
+    import yaml
+    ok, rows = R.selftest(variants=2)
+    assert ok, [r for r in rows if r["result"] != "PASS"]
+    data = yaml.safe_load(R.RULES.read_text())
+    for r in data["rules"]:
+        if r["id"] == "fall":
+            r["debounce_s"] = 600          # waits forever: inert
+        if r["id"] == "crouching_at_door":
+            r["camera"] = "front_door"     # a user's own camera id must not break the test
+    path = tmp_path / "rules.yaml"
+    path.write_text(yaml.safe_dump(data))
+    ok, rows = R.selftest(variants=2, rules_path=path)
+    by = {r["scenario"]: r["result"] for r in rows}
+    assert not ok and by["fall_sideways"] == "FAIL" and by["squat_at_door"] == "PASS"

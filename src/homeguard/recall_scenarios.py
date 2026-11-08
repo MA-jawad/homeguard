@@ -10,6 +10,7 @@ Used by scripts/recall_suite.py and tests/test_recall_suite.py.
 from __future__ import annotations
 
 from dataclasses import dataclass, replace
+from pathlib import Path
 
 import numpy as np
 
@@ -259,10 +260,10 @@ RULES = REPO_ROOT / "configs" / "rules.yaml"
 ZONES = REPO_ROOT / "configs" / "eval" / "recall_zones.yaml"
 
 
-def run_scenario(sc: Scenario, monitor_args: dict | None = None) -> list:
+def run_scenario(sc: Scenario, monitor_args: dict | None = None, rules_path=None) -> list:
     """Alerts of the scenario's rule: the shipped rules, a fresh engine and monitor, the scene starting at noon."""
     from homeguard.vision.actions import ActionMonitor
-    engine = RuleEngine.from_config(RULES, ZONES)
+    engine = RuleEngine.from_config(rules_path or RULES, ZONES)
     fired = replay(sc.scene.cache(), "replay", engine, ActionMonitor(None, **(monitor_args or {})), DAY_START, sc.seats)
     return [f for f in fired if f.rule_id == sc.rule]
 
@@ -270,3 +271,51 @@ def run_scenario(sc: Scenario, monitor_args: dict | None = None) -> list:
 def found(sc: Scenario, fired: list) -> bool:
     """Positives: an alert inside the window. Controls: any alert at all (a false alarm)."""
     return any(sc.window[0] <= f.t <= sc.window[1] for f in fired) if sc.positive else bool(fired)
+
+
+# ---- homeguard selftest --recall ---------------------------------------------------------------------
+
+KNOWN_LIMITS = {"fall_toward_camera": "a fall along the camera's view axis keeps the box tall: missed by design"}
+MIN_RECALL = 0.6
+
+
+def selftest(variants: int = 10, seed: int = 0, rules_path=None) -> tuple[bool, list[dict]]:
+    """Synthetic evidence only: the rules in configs/rules.yaml fire on their events and stay quiet on look-alikes.
+    Checks the rule logic and timing on this machine (no camera, no GPU, no learned models); it says nothing about
+    how well the detector and pose model see real people. Runs on a COPY of your rules in which the tested rules
+    watch the test camera, so a rule pointed at your own camera ids is still tested with your thresholds."""
+    import tempfile
+
+    import yaml
+    data = yaml.safe_load(Path(rules_path or RULES).read_text())
+    tested = {sc_rule for sc_rule in ("crouching_at_door", "climbing", "fall", "bike_moved")}
+    present = {r["id"] for r in data.get("rules", [])}
+    for r in data.get("rules", []):
+        if r["id"] in tested:
+            r["camera"] = "replay"
+    with tempfile.NamedTemporaryFile("w", suffix=".yaml", delete=False) as f:
+        yaml.safe_dump(data, f)
+    copy = Path(f.name)
+    rows: dict[str, dict] = {}
+    for rule in sorted(tested - present):
+        rows[rule] = {"rule": rule, "scenario": "-", "kind": "event", "n": 0, "fired": 0, "result": "FAIL (rule missing)"}
+    for sc in draw_all(variants, seed):
+        if sc.rule not in present:
+            continue
+        r = rows.setdefault(sc.name, {"rule": sc.rule, "scenario": sc.name, "kind": "event" if sc.positive else "look-alike",
+                                      "n": 0, "fired": 0})
+        r["n"] += 1
+        r["fired"] += found(sc, run_scenario(sc, rules_path=copy))
+    copy.unlink(missing_ok=True)
+    ok = True
+    for r in rows.values():
+        if "result" in r:
+            ok = False
+        elif r["scenario"] in KNOWN_LIMITS:
+            r["result"] = "known limit"
+        elif r["kind"] == "event":
+            r["result"] = "PASS" if r["fired"] / r["n"] >= MIN_RECALL else "FAIL"
+        else:
+            r["result"] = "PASS" if r["fired"] == 0 else "FAIL"
+        ok &= not r["result"].startswith("FAIL")
+    return ok, list(rows.values())

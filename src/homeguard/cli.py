@@ -199,6 +199,22 @@ def write_env(path: Path, values: dict[str, str]) -> None:
     os.chmod(path, 0o600)
 
 
+# ---- selftest ------------------------------------------------------------------------------------
+
+def selftest_recall(variants: int) -> int:
+    """Print what fired on synthetic events and look-alikes; exit 1 if a rule looks inert or noisy."""
+    from homeguard.recall_scenarios import KNOWN_LIMITS, MIN_RECALL, selftest
+    print(f"Playing {variants} synthetic draws of each scenario through configs/rules.yaml (rules only, no models).")
+    ok, rows = selftest(variants)
+    for r in rows:
+        note = KNOWN_LIMITS.get(r["scenario"], "")
+        print(f"  {r['result']:11s} {r['rule']:18s} {r['kind']:10s} {r['scenario']:34s} fired {r['fired']}/{r['n']}  {note}")
+    print(f"\nEvents must fire in >= {MIN_RECALL:.0%} of draws; look-alikes never. Synthetic evidence only: it proves the "
+          "rules and their timing work here, not how well your cameras see people (docs/evidence_map.md).")
+    print("RESULT:", "PASS" if ok else "FAIL")
+    return 0 if ok else 1
+
+
 # ---- entry point ---------------------------------------------------------------------------------
 
 def main(argv: list[str] | None = None) -> int:
@@ -218,7 +234,12 @@ def main(argv: list[str] | None = None) -> int:
     r.add_argument("--force", action="store_true", help="replace existing files (old ones kept as .before-restore)")
     r.add_argument("--verify-only", action="store_true", help="only check the checksums")
     r.add_argument("--config-dir", type=Path, default=CONFIG_DIR)
+    st = sub.add_parser("selftest", help="check on this machine that the alert rules are not inert (synthetic scenes)")
+    st.add_argument("--recall", action="store_true", required=True, help="play synthetic events and look-alikes")
+    st.add_argument("--variants", type=int, default=10, help="random draws per scenario")
     args, rest = parser.parse_known_args(argv)
+    if args.command == "selftest":
+        return selftest_recall(args.variants)
     if args.command == "backup":
         from homeguard.backup import backup
         out = backup(args.out, configs=args.config_dir)
