@@ -1,0 +1,82 @@
+# Interview pack (2026-11-08)
+
+One page to read before an interview: the numbers I quote, how they were made honest, what failed, and what is
+still weak. Every number links to the run in `docs/metrics.md` (machine, command, date). Lab PC: Ubuntu, RTX 2000
+Ada 16 GB, 36 CPU threads, 64 GB RAM, shared with other users.
+
+## 1. The 30-second version
+
+HomeGuard is a self-hosted AI CCTV that runs on whatever hardware you have: it probes the machine and picks a
+profile (TensorRT > CUDA > OpenVINO / ONNX Runtime on CPU). It detects people and vehicles, tracks them, reads body
+pose for suspicious activity, counts line crossings, optionally recognises family by face (opt-in, encrypted), and
+alerts on Telegram. The interesting part is not the models; it is making alerts trustworthy: on footage it was never
+tuned on, __FRESH_HEADLINE__.
+
+## 2. Headline numbers (the ones to quote)
+
+| What | Number | Data and split | Where |
+|---|---|---|---|
+| False alarm budget, fresh held-out days | __FRESH_ROW__ | MEVA 2018-03-09/11/12/13, 60 clips, 5.0 h, pre-registered, run once | metrics.md "False alarm budget: fresh days" |
+| False alarm budget, first held-out split | 55.9 notifications/h -> 1.87 instant alerts/h, 0.37 false/h | MEVA 2018-03-15, 2.67 h | metrics.md "False alarm budget (2026-11-06)" |
+| Fall recall on real video (held out) | alert 27/76 GMDCSA-24, 7/50 CAUCAFall; 0 false on 131 daily-activity clips | public, CC BY 4.0, never used to design the rule | metrics.md "Recall suite" |
+| Rules not inert (synthetic / semi-synthetic) | fall 20/20 sideways, crouch 19/20, climb 15/20, bike theft 40/40; real skeletons edited: fall 30/30, climb 27/30, bike 12/12 | stick figures; real MEVA dev skeletons | metrics.md "Recall suite" |
+| Detector | YOLO26m FP16: mAP50-95 0.527 on COCO val2017 (4 classes), 4.0 ms inference | COCO val2017 | metrics.md Phase 1 |
+| Tracker | ByteTrack vs IoU baseline: HOTA +5.9, IDF1 +9.9, ID switches 189 -> 106 (static MOT17) | MOT17 train | metrics.md Phase 2 |
+| Face recognition | LFW 99.65 % (10-fold), TAR 0.9987 at FAR 1e-5 | LFW | metrics.md Phase 4 |
+| Body ReID | OSNet-AIN Market-1501 Rank-1 70.0 %, mAP 43.3 % | Market-1501 | metrics.md Phase 5 |
+| Speed, 4 cameras | +32 % fps PyTorch (8.20 -> 10.84 per camera), +77 % TensorRT (8.47 -> ~15.0) from gating and batching ReID/pose | public fake cameras | metrics.md batch 2026-11-03 |
+| CPU only | works end to end (OpenVINO yolo26s, ~9.9 fps detection) | | metrics.md Phase 8 |
+| Line counting | daily total -8 % vs MOT17 truth (35 vs 38); 71 % of crossings found | MOT17 | metrics.md Phase 9 |
+| Hard kill (5 x SIGKILL, real system) | database intact 6/6, 447/447 stored events keep a playable clip; 2 of 449 events lost in the memory queue | public fake cameras | metrics.md crash tests |
+| Power cut (simulated, no root) | __POWER_ROW__ | strace replay | metrics.md "Power cut (simulated)" |
+
+## 3. Methodology: why the numbers can be trusted
+
+- **Pre-registered splits.** The MEVA split was fixed by day and camera (training/make_meva_splits.py) before any
+  rule changed; the fresh days were chosen from S3 file names only and committed (acf39bc) before any download.
+- **Frozen rules.** Rules were tuned on dev (2018-03-07) only, committed, and only then run on test. The fresh run
+  used the system frozen at 370e805.
+- **Reported, not tuned.** When a held-out split showed a bug (a false "bike gone" on G638), the number was reported
+  as it was; the fix was made and checked on dev, and the old split was declared spent. The fresh days measure it.
+- **Three kinds of recall evidence, never mixed**: synthetic (logic and timing), semi-synthetic (real skeleton
+  noise), real public video (detector + pose). Real video was never used to design a rule; an ablation on it is
+  reported but did not change the rule.
+- **Mutation checks.** Key tests were checked to fail when the fix is removed.
+- **Real runs only**: every number in metrics.md has machine, command and date; "GPU shared" when it was.
+
+## 4. Experiments that failed (and were kept out)
+
+- **Night detector, try 1** (ExDark only): night +0.062 mAP but day -0.304. Rejected by the rule written before
+  training (day may drop at most 0.01).
+- **Night detector, try 2** (ExDark + COCO mix): night +0.120, day -0.048. Rejected by the same rule.
+- **Batched detection across cameras**: 8.05 vs 8.54 fps per camera and +240 MB VRAM. Off.
+- **Batched pose crops**: slower than whole-frame pose once more than ~2 people need a skeleton. Off by default.
+- **First crouch rule** (hips near knees): 10 of 10 alerts on MEVA were people sitting. Replaced.
+- **"Pose only for people in a zone"**: changed which pair the fight model saw, created a new false review. Reverted.
+- **Fall rule as first written**: could never fire (true ~1 s, waited 2 s). Found only by the recall suite.
+
+## 5. Open weaknesses (say these before they are asked)
+
+- **No real footage of a climb, a crouch at a lock or a bike theft.** Recall for those is synthetic or
+  semi-synthetic; real numbers need staged clips (docs/recording_guide.md) or NTU RGB+D (agreement needed).
+- **Falls along the camera's view axis are missed** (box gets short, not wide): synthetic 0/20; CAUCAFall forward
+  falls 0/10. Real fall recall is 0.14-0.36.
+- **Crouch needs 5 s low**: CAUCAFall kneeling is seen (state 7/10) but never lasts 5 s.
+- **Fight detection is weak** (GRU F1 ~0.69 on 300 public clips): review list only, never a phone alert.
+  __FIGHT_ROW__
+- **Tamper rules on pan-tilt cameras**: a camera that moves on purpose raises "camera moved" (3 of 5 instant alerts
+  on the first held-out split).
+- **Hard kill**: 2 of 449 events lost in the in-memory queue; restart 12-16 s. Power cut: see section 2.
+- **One shared lab PC**: no home footage, no face of anyone but public datasets. Thresholds for faces at a real door
+  are untested.
+- **My own process failures**: a misleading commit (9e4d875 claims a budget it does not contain), and on
+  2026-11-08 a test script that truncated and deleted real model weights through a link (restored and verified
+  bit-identical; written up in docs/progress.md).
+
+## 6. Questions to expect
+
+1. *Why not train an end-to-end action model?* Too few real labelled clips of the events that matter at a home;
+   explainable rules on pose can be checked, tuned on dev and argued about. The fight GRU shows the limit.
+2. *How do you know the alert rate will hold at my house?* I don't; MEVA is a campus. The held-out numbers show
+   the method generalises across days and cameras it never saw, not across every home.
+3. *Why report a worse number?* Because tuning after seeing a test number turns it into a dev number.

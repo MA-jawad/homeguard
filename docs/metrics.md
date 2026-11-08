@@ -916,6 +916,39 @@ Public fight clips, share with a maximum score ≥ 0.7 (`scripts/eval_fight_clip
 - **Starting is slower after a kill,** by about 4–8 s here, and this test fires events far more often than a home would.
 - **Not measured:** the spool's effect on frame rate during events (it runs on its own thread, and only during events). Spool frames are not fsynced, so a real power cut may lose more.
 
+## False alarm budget: fresh held-out days (2026-11-08) — the number to quote
+
+`uv run python scripts/eval_long_footage.py --split fresh`, 2026-11-08, finished 03:52, lab PC (worker1: Xeon w5-2565X,
+RTX 2000 Ada 16 GB, GPU shared with another user). Full pipeline at 10 fps, including the tamper rules (the replay
+cannot run those). Report: `uv run python scripts/budget_report.py ~/hg-data/logs/eval_long_footage_20261108_035225.json`.
+
+- **Data:** MEVA 2018-03-09, 03-11, 03-12, 03-13 (never looked at before this run): 60 five-minute clips, 5.0 h, the 15
+  cameras that already had zones, chosen from S3 file names only and committed before download (acf39bc).
+- **System:** frozen at 370e805 (recall suite fixes, bike "hidden" fix, tiled seat scan). Run once. After an incident
+  (my power-cut script damaged model files, docs/progress.md) the run was restarted unchanged; the pose model and fight GRU
+  were verified identical, the TensorRT detector engine was rebuilt (same model and settings, not checked bit-identical).
+
+| route (events/policy.py) | count | per hour |
+|---|---|---|
+| all notifications if every event were sent | 65 | 13.0 |
+| **instant (phone)** | **3** | **0.60** |
+| daily digest (59 driveway by day, 1 loitering) | 60 | 12.0 |
+| review list only (fight) | 2 | 0.4 |
+
+Per day, instant/h: 03-09 0.8, 03-11 0.8, 03-12 0.8, 03-13 0.
+
+**Hand check, every instant alert and every review item (contact sheets, `scripts/review_sheet.py`):**
+- 3 instant = `camera_moved` on G339, one per clip on 03-09/11/12: the view really changes in the first 10-25 s (a
+  patrolling pan-tilt camera). **Correct: 0 false instant alerts, 0.0 false/h.** A fixed home camera would not do this.
+- 2 fight review items (G328, 2018-03-12 10:40, t=171.0 and 173.4): two people walking side by side on a footpath.
+  **Both false.**
+- Not checked by eye: the 60 digest events.
+
+**Compared with the first held-out split (2018-03-15, 2.67 h):** instant 1.87/h -> 0.60/h, false instant 0.37/h -> 0/h.
+Not worse. Caveats: the fresh set covers fewer busy indoor scenes per hour than test_unseen (driveway/loitering 12.0/h vs
+48.0/h digest), and 3 alerts in 5 h is a small count: the 95 % interval for the instant rate is roughly 0.12-1.75/h.
+Below 1 instant alert per hour on this set; with no pan-tilt camera, 0.
+
 ### Recall suite: what it shows (2026-11-08, read before the tables below)
 
 Goal: show the crouch, climb, fall and bike-theft rules are not inert, without staged home clips. Three kinds of
