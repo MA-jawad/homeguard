@@ -1193,3 +1193,28 @@ What a user should take from it:
 - Occlusion raised recall slightly while lowering precision; not investigated. Events per hour on these busy streets
   are thousands (every line crossing is an event), so only the relative changes matter, not the rate.
 Limits: synthetic degradations on 72 s of daytime street video; real rain, IR night images and lens dirt differ.
+
+## Night detector, attempt 3: head only, early stop, brightness-routed night model (2026-11-08, batch 4) — all rejected
+
+Plan and rule committed before training (7c9c9f4, docs/decisions.md). Lab PC (RTX 2000 Ada); GPU shared with the
+robustness sweep during (b) and (c), which affects time only. Selection on VAL only: ExDark val (night, 1,800) and
+500 held-out COCO train images (day). Base on val: night 0.424, day 0.590. Rule on TEST: night mAP50-95 up AND
+4-class COCO val2017 down by at most 0.01. Raw: `~/hg-data/logs/night3_{a,b,c}_*.json`.
+
+| attempt | what | val result | test result | verdict |
+|---|---|---|---|---|
+| (a) head only | layers 0-22 frozen, Detect head trained, lr 0.0001, 10 epochs (`training/night_attempt3.py a`) | epoch 1: night 0.483, **day 0.556 (-0.034)** -> early stop | not run (pre-set: no qualifying epoch) | **rejected** |
+| (b) fewer epochs, early stop | backbone frozen, lr 0.0002, 5 epochs, per-epoch night/day val (`... b`) | epoch 1: night 0.509, **day 0.490 (-0.100)** -> early stop | not run | **rejected** |
+| (c) night model by brightness | default by day; try 2 (best night val 0.576 of 25 candidates) when mean grey < 89 (val routing accuracy 0.94) (`training/night_router.py`) | - | night **0.431 -> 0.536 (+0.105)**; day **0.526 -> 0.515 (-0.011)**, 922 of 5,000 day images went to the night model | **rejected by 0.0013** |
+
+- The evaluator for (c) pools predictions of two models; checked against Ultralytics' own val on the default model:
+  0.4306 vs 0.4324 (night), 0.5264 vs 0.5272 (day), within the pre-set 0.005.
+- **Costs of (c), had it passed:** second model +54 MiB VRAM (264 -> 318 MiB for the two in one process), the same
+  5.1 ms per 1080p frame (only one model runs per frame), router 1.3 ms per 1080p frame (grey mean).
+- **Why even the head moves day accuracy:** after one epoch on the mix, each fine-tune lost 0.03-0.10 day val; the
+  warm-up epoch alone (high bias learning rate) does damage. (c) avoids training damage but sends bright-ish daytime
+  images (18 % of day val, 922 of 5,000 day test images) to the night model.
+- **Not re-tuned:** moving the threshold below 89 would very likely pass, but choosing it now would be fitting the test
+  set. The next honest try is a router threshold set on val with a pre-set cap on day images routed (e.g. <= 5 %),
+  measured on a fresh night set (NightOwls, direct download, non-commercial) instead of the used ExDark test.
+- Default detector unchanged. All night weights stay in `~/hg-data/runs/` (ExDark: non-commercial).
