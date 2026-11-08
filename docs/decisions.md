@@ -402,3 +402,25 @@ ExDark test and COCO val2017 are each used ONCE per attempt, after its selection
   best night val mAP. System scores on the tests: every image goes to the model its brightness picks, predictions
   pooled, mAP50-95 computed by `training/night_eval.py` (checked against Ultralytics' own val on the default model).
   Shipped as an optional profile only if it passes; costs reported: extra VRAM, ms per frame.
+
+## Multi-camera identity handover, measured on MEVID (2026-11-08, batch 4), protocol fixed BEFORE scoring
+
+**Data:** MEVID test split (Kitware, WACV 2023; annotation layer on MEVA, published on MEVA's public bucket; MEVA is
+CC BY 4.0, MEVID's own pages state no licence: evaluation only, docs/licenses.md). 54 people, 113 outfits, real
+crops from MEVA's outdoor/indoor cameras. Ground-truth tracklets are used as tracks (our detector/tracker are not in
+this test). Frame rate of the chips assumed to be MEVA's 30 fps (MEVID gives per-tracklet frame numbers only).
+**System under test, frozen:** `IdentityResolver` with configs/identity.yaml (body_threshold 0.80, margin 0.05,
+min_body_crops 3; chosen on Market-1501 in Phase 5), OSNet-AIN as in configs/reid.yaml, the live adaptive schedule
+(10 fps processing; unsettled tracks embedded every 2nd frame, settled every 15th; crops under 64 px skipped).
+Nothing is tuned on MEVID.
+**Protocol:** one outfit = one person's clothes on one day. Per outfit, the "door" track = its tracklet with the
+largest median crop height (the closest view). The door track is named (we give it the true name: "face succeeded"),
+its body crops build the same-day gallery. Every tracklet of that outfit on ANOTHER camera is a query: correct name,
+wrong name, or no name (unknown / ambiguous / pending), and the seconds from the query track's first frame to its
+first name. Strangers: tracklets of people NOT in the gallery; any name on them is a wrong name.
+- Setting H (home-like): a household of 4 random outfits of different people as the day's gallery; 200 random
+  households (seed 0); queries = their other-camera tracklets + all tracklets of 20 random other people (strangers).
+- Setting A (crowded): all test outfits of a pseudo-day in the gallery (outfit k of each person -> pseudo-day k), a
+  stress test with ~50 enrolled people, far more than a home.
+- Separately, face at the door: InsightFace (configs/face.yaml, frozen) on the door tracklet's crops, enrolled from
+  MEVID's actor check-in photos, in memory only (nothing written to disk): how often the door track gets KNOWN.
