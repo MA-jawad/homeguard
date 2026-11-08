@@ -1163,3 +1163,33 @@ On the held-out set `furniture: auto` hid 11 of 28 alerted real falls and remove
 the floor mat a bed, and the person lies on that mat after the fall. **Decision: the option ships OFF by default**
 (drawn `exclude_zones` are the safe way to exclude a bed); not re-tuned on this set. A stricter bed detector (higher
 confidence) is the obvious next try, but it needs a dev set with beds (CAUCAFall has 4 clips with any).
+
+## Robustness sweep: what degrades results (2026-11-08, batch 4)
+
+`uv run python scripts/robustness_sweep.py`, lab PC, 2026-11-08 16:20-17:05, GPU shared with night training (accuracy
+only; no timing reported). Raw: `~/hg-data/logs/robustness_sweep_20261108_*.json`. Footage: MOT17-02/04/09 (static
+cameras, 72.5 s, full ground truth), shipped detector, tracker and the MOT17 test rules/zones, nothing tuned. One
+problem added at a time (scripts/robustness_sweep.py docstring has the exact recipes). Counting and events are always
+compared with what really happened, so a rotated camera's misplaced lines count as errors, as they would at home.
+
+| condition | person recall | precision | HOTA | IDF1 | ID switches | line totals (truth 40) | crossings found | events correct / false (of 60 expected) |
+|---|---|---|---|---|---|---|---|---|
+| clean | 0.622 | 0.806 | 37.4 | 41.4 | 94 | 38 | 0.78 | 49 / 22 |
+| rain + noise | 0.602 | 0.752 | 37.1 | 42.3 | 162 | 36 | 0.78 | 50 / 19 |
+| low light (25 %, noise) | 0.561 | 0.805 | 34.4 | 38.5 | 134 | 40 | 0.80 | 49 / 26 |
+| occlusion (pillar + bush) | 0.641 | 0.715 | 37.8 | 43.9 | 167 | **22** | **0.40** | 33 / 21 |
+| camera rotated 5 degrees | 0.565 | 0.775 | 32.7 | 38.1 | 94 | 34 | 0.63 | 41 / 23 |
+| 640 px wide instead of 1920 | 0.602 | 0.808 | 37.5 | 41.1 | 92 | 34 | 0.78 | 49 / 16 |
+
+What a user should take from it:
+- **An object over a counting line is the worst case:** counts fell from 38 to 22 of 40 and only 40 % of crossings
+  were found, because people vanish exactly where they cross. Draw lines where nothing ever stands in front of them.
+- **A camera knocked a few degrees** costs 25-40 % of crossings and events (the drawn lines no longer sit where they
+  were), more than any image problem here: redraw zones after moving a camera. (Its detection recall is partly
+  understated: the ground-truth box of a rotated person is the box around its rotated corners, a bit too large.)
+- **Rain/noise** mostly breaks tracks (ID switches 94 -> 162) and adds false detections; totals barely move.
+- **Low light** loses ~10 % of people (recall 0.62 -> 0.56) and tracks; counts held on this footage.
+- **A 640 px stream** is almost free here (the detector runs at 640 px anyway); totals 38 -> 34.
+- Occlusion raised recall slightly while lowering precision; not investigated. Events per hour on these busy streets
+  are thousands (every line crossing is an event), so only the relative changes matter, not the rate.
+Limits: synthetic degradations on 72 s of daytime street video; real rain, IR night images and lens dirt differ.
