@@ -1,5 +1,7 @@
 # Interview pack (2026-11-08)
 
+The one-table version, rule by rule: `docs/evidence_map.md`.
+
 One page to read before an interview: the numbers I quote, how they were made honest, what failed, and what is
 still weak. Every number links to the run in `docs/metrics.md` (machine, command, date). Lab PC: Ubuntu, RTX 2000
 Ada 16 GB, 36 CPU threads, 64 GB RAM, shared with other users.
@@ -18,7 +20,7 @@ tuned on, on 5 hours of public footage from four days it had never seen, 0.60 al
 |---|---|---|---|
 | False alarm budget, fresh held-out days | 13.0 notifications/h if all sent -> **0.60 instant/h, 0 false** (3 real pan-tilt moves); digest 12.0/h; review 0.4/h | MEVA 2018-03-09/11/12/13, 60 clips, 5.0 h, pre-registered, run once | metrics.md "False alarm budget: fresh days" |
 | False alarm budget, first held-out split | 55.9 notifications/h -> 1.87 instant alerts/h, 0.37 false/h | MEVA 2018-03-15, 2.67 h | metrics.md "False alarm budget (2026-11-06)" |
-| Fall recall on real video (held out) | alert 27/76 GMDCSA-24, 7/50 CAUCAFall; 0 false on 131 daily-activity clips | public, CC BY 4.0, never used to design the rule | metrics.md "Recall suite" |
+| Fall recall on real video | dev CAUCAFall 7/50 -> 32/50 (rule + skeleton GRU); held-out test GMDCSA-24 27/76 -> **28/76**, 0/81 false on daily clips. The dev gain did not transfer, and I report that | dev/test stated before any change, test run once | metrics.md "Fall recall: dev vs held-out test" |
 | Rules not inert (synthetic / semi-synthetic) | fall 20/20 sideways, crouch 19/20, climb 15/20, bike theft 40/40; real skeletons edited: fall 30/30, climb 27/30, bike 12/12 | stick figures; real MEVA dev skeletons | metrics.md "Recall suite" |
 | Detector | YOLO26m FP16: mAP50-95 0.527 on COCO val2017 (4 classes), 4.0 ms inference | COCO val2017 | metrics.md Phase 1 |
 | Tracker | ByteTrack vs IoU baseline: HOTA +5.9, IDF1 +9.9, ID switches 189 -> 106 (static MOT17) | MOT17 train | metrics.md Phase 2 |
@@ -54,13 +56,15 @@ tuned on, on 5 hours of public footage from four days it had never seen, 0.60 al
 - **First crouch rule** (hips near knees): 10 of 10 alerts on MEVA were people sitting. Replaced.
 - **"Pose only for people in a zone"**: changed which pair the fight model saw, created a new false review. Reverted.
 - **Fall rule as first written**: could never fire (true ~1 s, waited 2 s). Found only by the recall suite.
+- **Fall rule v2** (lower head-drop limit): better on dev, rejected because it fired on synthetic slow lie-downs. It
+  would have scored best on the test set; I did not switch after seeing that.
 
 ## 5. Open weaknesses (say these before they are asked)
 
 - **No real footage of a climb, a crouch at a lock or a bike theft.** Recall for those is synthetic or
   semi-synthetic; real numbers need staged clips (docs/recording_guide.md) or NTU RGB+D (agreement needed).
-- **Falls along the camera's view axis are missed** (box gets short, not wide): synthetic 0/20; CAUCAFall forward
-  falls 0/10. Real fall recall is 0.14-0.36.
+- **Falls along the camera's view axis are missed** by the box rule (the fallen body still looks tall). A skeleton GRU
+  fixed most of them on dev (7 -> 32 of 50) but added 1 fall on the held-out set (27 -> 28 of 76).
 - **Crouch needs 5 s low**: CAUCAFall kneeling is seen (state 7/10) but never lasts 5 s.
 - **Fight detection is weak** (GRU F1 ~0.69 on 300 public clips): review list only, never a phone alert.
   On the fresh days it produced 2 review items in 5 h, both false (two people walking side by side).

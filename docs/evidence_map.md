@@ -1,0 +1,27 @@
+# Evidence map (2026-11-08)
+
+For each alert rule: what evidence exists, the numbers with the data and split they come from, and what is still
+unproven. Details, commands and dates for every number: `docs/metrics.md`. Kinds of evidence:
+**syn** = synthetic stick figures (logic and timing only) · **semi** = real MEVA dev skeletons edited into the event ·
+**real** = real video through the full pipeline · **none**. "Fresh" = MEVA 2018-03-09/11/12/13, 5.0 h, 15 cameras,
+pre-registered and run once with the frozen system (0.60 instant alerts/h overall, 0 false).
+
+| Rule (route) | Recall evidence | False-alarm evidence | Still unproven |
+|---|---|---|---|
+| **fall** (instant) | syn: sideways 20/20, toward camera 0/20 · semi: 30/30 · real **dev** CAUCAFall 32/50 (rule + GRU, GRU by 5-fold CV) · real **test** GMDCSA-24 **28/76** (frozen rule alone 27/76) | real: 0/50 dev + **0/81 test** daily-activity clips · fresh: 0 in 5 h (rule; GRU not yet on fresh) · MEVA test caches: 0 GRU alarms in 2.67 h | falls along the camera axis; outdoor falls; night; the GRU fires on 7/20 synthetic slow lie-downs |
+| **crouching_at_door** (instant) | syn: 19/20 (6-15 s squats) · semi: one real dev squat re-timed, 10/10 · real: CAUCAFall kneeling seen 7/10 but never 5 s long, alert 0/10 | first held-out split: 12 -> 0 alerts after the fix · fresh: 0 · syn look-alikes (tie shoe, bend, sit) 0 · MEVA dev sitting read as crouch 91 -> 0 frames (seat map) | **no real crouch at a lock exists in any public set**: needs staged clips |
+| **climbing** (instant) | syn: 15/20 (slow climbs near 0.3 body heights/s missed) · semi: 27/30 · real: **none** | fresh: 0 · syn look-alikes (stairs, reach up, jump) 0 | everything real: no public climbing video found |
+| **bike_moved** (instant) | syn: 40/40 · semi: 12/12 (one real parked bike) · real: 1/1 ride-off on the first held-out split (G638) | first held-out split: 1 false (bike hidden 5 s), fixed on dev -> syn 10/10 -> 0/20, semi 6/6 -> 0/6 · fresh: 0 | real theft with a lost detection; motorbikes; night |
+| **fight** (review list only) | real: GRU F1 0.69 (5-fold CV, Surveillance Camera Fight, 300 clips); 0 public fight clips lost by the 2.0 body-height pair limit | first held-out split 14.2 review items/h · fresh: 0.4/h, hand-checked **2/2 false** | precision on real CCTV (RWF-2000 needs an agreement); never sent to the phone for this reason |
+| **camera_moved** (instant) | real: 3/3 on fresh and 3/3 on the first held-out split were real pan-tilt moves (by eye) | fresh: 0 false | a fixed camera nudged slightly; thresholds on home cameras |
+| **camera_covered**, **camera_offline** (instant) | unit tests only | fresh: 0 | real covering / power loss of a camera |
+| **vandalism** (instant) | unit tests only (fast wrists ON a vehicle or zone) | fresh: 0 · first held-out split: 0 | **no real evidence**: UCF-Crime not downloaded |
+| **running_at_night** (digest) | unit tests only | not active on daytime MEVA | everything at night |
+| **person_in_driveway_day** / **loitering_at_porch** (digest) | zone logic unit-tested; the events are by definition what happens | fresh: 11.8/h and 0.2/h in the digest (busy campus views; a home drive is quieter) | the right zone size per home |
+| **driveway / gate at night** (instant) | zone and line logic unit-tested | **none at night**: MEVA is daytime; the night detector fine-tunes were rejected | night false alarms (headlights, IR, cats) |
+| **line counting** (daily totals) | real: MOT17, daily total -8 % (35 vs 38), 71 % of crossings found, 77 % of counted correct | same run | real gates at home |
+
+How to read it in an interview: the instant-alert budget on unseen days is measured (0.60/h, 0 false), so the system
+is quiet. Whether it is also **sensitive** is proven on real video only for falls (~0.37 on the held-out set) and for one
+bike ride-off; crouch, climb and vandalism are proven not inert (`homeguard selftest --recall`) but not proven on real
+footage. The fix for that is staged clips (docs/recording_guide.md) or NTU RGB+D (agreement needed, docs/data_requests.md).
