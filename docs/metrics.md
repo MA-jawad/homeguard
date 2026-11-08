@@ -949,6 +949,32 @@ Not worse. Caveats: the fresh set covers fewer busy indoor scenes per hour than 
 48.0/h digest), and 3 alerts in 5 h is a small count: the 95 % interval for the instant rate is roughly 0.12-1.75/h.
 Below 1 instant alert per hour on this set; with no pan-tilt camera, 0.
 
+## Power cut (simulated, 2026-11-08): what survives
+
+`uv run python scripts/power_cut_sim.py --rounds 3 --seconds 60`, finished 2026-11-08 12:03, lab PC (GPU shared), 4 public
+fake cameras, profile nvidia_tensorrt. Raw: `~/hg-data/logs/power_cut_sim_20261108_120343.json`.
+
+**The gap:** a real power cut was not made. Emptying the page cache needs root (`echo 3 > /proc/sys/vm/drop_caches`),
+which this shared PC does not give, and it would not reproduce a cut anyway (it only drops clean pages). Instead the
+system ran under `strace`, was SIGKILLed after 60 s, and the disk was rebuilt as a power cut could leave it: worst case =
+only fsynced data and names whose folder was fsynced survive; typical ext4 = also data and names older than the
+writeback deadline (35 s here). Then the real system was restarted on that disk (its start-up recovery ran) and counted.
+Not modelled: torn sectors, disks that lie about fsync.
+
+| round | events logged before the cut | process kill: stored / with playable clip | typical power cut | worst-case power cut |
+|---|---|---|---|---|
+| 0 (TensorRT engines being built, short run) | 17 | 17 / 17 | 16 / 5 | 16 / 5 |
+| 1 | 152 | 152 / 152 | 152 / 114 | 152 / 75 |
+| 2 | 157 | 156 / 156 | 155 / 89 | 155 / 64 |
+
+- **Database:** integrity ok on all 9 rebuilt disks (SQLite WAL with fsync on commit). At most 1 stored event lost per cut.
+- **Clips:** a power cut loses many: worst case 31-49 % of stored events keep a playable clip (100 % after a process kill).
+  The trace shows why: of ~1,000 files written per run only 4 names had their folder fsynced after creation; clips are
+  fsynced before the rename (storage/atomic.py) but the rename itself is not made durable, and the frame spool is never
+  fsynced, so start-up cannot rebuild what it lost.
+- **Fix, not done in this batch (not yet measured):** fsync the folder after each atomic rename, and fsync spool frames
+  in batches (a cost in disk writes to measure first).
+
 ### Recall suite: what it shows (2026-11-08, read before the tables below)
 
 Goal: show the crouch, climb, fall and bike-theft rules are not inert, without staged home clips. Three kinds of

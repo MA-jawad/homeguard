@@ -10,13 +10,13 @@ HomeGuard is a self-hosted AI CCTV that runs on whatever hardware you have: it p
 profile (TensorRT > CUDA > OpenVINO / ONNX Runtime on CPU). It detects people and vehicles, tracks them, reads body
 pose for suspicious activity, counts line crossings, optionally recognises family by face (opt-in, encrypted), and
 alerts on Telegram. The interesting part is not the models; it is making alerts trustworthy: on footage it was never
-tuned on, __FRESH_HEADLINE__.
+tuned on, on 5 hours of public footage from four days it had never seen, 0.60 alerts per hour reached the phone, and none of them was false (all three were a pan-tilt camera really moving).
 
 ## 2. Headline numbers (the ones to quote)
 
 | What | Number | Data and split | Where |
 |---|---|---|---|
-| False alarm budget, fresh held-out days | __FRESH_ROW__ | MEVA 2018-03-09/11/12/13, 60 clips, 5.0 h, pre-registered, run once | metrics.md "False alarm budget: fresh days" |
+| False alarm budget, fresh held-out days | 13.0 notifications/h if all sent -> **0.60 instant/h, 0 false** (3 real pan-tilt moves); digest 12.0/h; review 0.4/h | MEVA 2018-03-09/11/12/13, 60 clips, 5.0 h, pre-registered, run once | metrics.md "False alarm budget: fresh days" |
 | False alarm budget, first held-out split | 55.9 notifications/h -> 1.87 instant alerts/h, 0.37 false/h | MEVA 2018-03-15, 2.67 h | metrics.md "False alarm budget (2026-11-06)" |
 | Fall recall on real video (held out) | alert 27/76 GMDCSA-24, 7/50 CAUCAFall; 0 false on 131 daily-activity clips | public, CC BY 4.0, never used to design the rule | metrics.md "Recall suite" |
 | Rules not inert (synthetic / semi-synthetic) | fall 20/20 sideways, crouch 19/20, climb 15/20, bike theft 40/40; real skeletons edited: fall 30/30, climb 27/30, bike 12/12 | stick figures; real MEVA dev skeletons | metrics.md "Recall suite" |
@@ -28,7 +28,7 @@ tuned on, __FRESH_HEADLINE__.
 | CPU only | works end to end (OpenVINO yolo26s, ~9.9 fps detection) | | metrics.md Phase 8 |
 | Line counting | daily total -8 % vs MOT17 truth (35 vs 38); 71 % of crossings found | MOT17 | metrics.md Phase 9 |
 | Hard kill (5 x SIGKILL, real system) | database intact 6/6, 447/447 stored events keep a playable clip; 2 of 449 events lost in the memory queue | public fake cameras | metrics.md crash tests |
-| Power cut (simulated, no root) | __POWER_ROW__ | strace replay | metrics.md "Power cut (simulated)" |
+| Power cut (simulated, no root) | database intact on 9/9 simulated disks, at most 1 event lost; but only 31-49 % of events keep a playable clip in the worst case (folder not fsynced after renames) | strace replay | metrics.md "Power cut (simulated)" |
 
 ## 3. Methodology: why the numbers can be trusted
 
@@ -63,10 +63,11 @@ tuned on, __FRESH_HEADLINE__.
   falls 0/10. Real fall recall is 0.14-0.36.
 - **Crouch needs 5 s low**: CAUCAFall kneeling is seen (state 7/10) but never lasts 5 s.
 - **Fight detection is weak** (GRU F1 ~0.69 on 300 public clips): review list only, never a phone alert.
-  __FIGHT_ROW__
+  On the fresh days it produced 2 review items in 5 h, both false (two people walking side by side).
 - **Tamper rules on pan-tilt cameras**: a camera that moves on purpose raises "camera moved" (3 of 5 instant alerts
   on the first held-out split).
-- **Hard kill**: 2 of 449 events lost in the in-memory queue; restart 12-16 s. Power cut: see section 2.
+- **Hard kill**: 2 of 449 events lost in the in-memory queue; restart 12-16 s.
+- **Power cut**: simulated only (no root on the lab PC); clips are the weak point, fix designed but not measured.
 - **One shared lab PC**: no home footage, no face of anyone but public datasets. Thresholds for faces at a real door
   are untested.
 - **My own process failures**: a misleading commit (9e4d875 claims a budget it does not contain), and on
