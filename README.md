@@ -88,6 +88,26 @@ A hard kill or power cut should cost a few seconds of work, not your data. `home
 | `scripts/eval_long_footage.py`, `scripts/eval_events.py` | **Start over** from the first clip (results are written at the end) |
 | `scripts/bench_*.py` | Start over; each result file is written when its run ends |
 
+## What to back up
+
+```bash
+uv run homeguard backup                       # -> ~/hg-data/backups/homeguard_<stamp>.tar (local only, never uploaded)
+uv run homeguard restore <file>.tar --verify-only
+uv run homeguard restore <file>.tar           # on a new machine; --force replaces existing files
+```
+
+| Back up | Why | In `homeguard backup` |
+|---|---|---|
+| database (`~/hg-data/db/homeguard.sqlite`) | events, people, guests, encrypted face/body vectors | yes (consistent snapshot, safe while running) |
+| `configs/*.yaml` | your cameras, drawn zones and lines, rules | yes |
+| `~/hg-data/private/` | the enrolled face gallery | yes |
+| `~/hg-data/weights/actions/` | models trained on this machine | yes |
+| **`.env`** | bot token and **HG_EMBEDDING_KEY** | **no, on purpose**: keep the key in a password manager. Without it the backed-up vectors cannot be read; with it, anyone holding the archive could read them |
+| public models, TensorRT/ONNX/OpenVINO exports, clips | downloaded again / rebuilt per machine / large | no |
+
+Every archive starts with `MANIFEST.json`: each file's path, size and SHA-256. Restore checks all of them before writing
+anything, refuses paths outside its folders, and keeps any replaced file as `<name>.before-restore`.
+
 ## Development
 
 ```bash

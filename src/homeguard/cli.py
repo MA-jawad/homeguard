@@ -210,7 +210,33 @@ def main(argv: list[str] | None = None) -> int:
     d.add_argument("--camera-seconds", type=float, default=3.0)
     sub.add_parser("init", help="write the configs with a few questions")
     sub.add_parser("run", help="start HomeGuard (options as in python -m homeguard.main --help)", add_help=False)
+    b = sub.add_parser("backup", help="database, configs, enrolled galleries and trained weights -> one local .tar")
+    b.add_argument("--out", type=Path, help="default: <data>/backups/homeguard_<stamp>.tar")
+    b.add_argument("--config-dir", type=Path, default=CONFIG_DIR)
+    r = sub.add_parser("restore", help="check a backup's checksums, then put its files back")
+    r.add_argument("archive", type=Path)
+    r.add_argument("--force", action="store_true", help="replace existing files (old ones kept as .before-restore)")
+    r.add_argument("--verify-only", action="store_true", help="only check the checksums")
+    r.add_argument("--config-dir", type=Path, default=CONFIG_DIR)
     args, rest = parser.parse_known_args(argv)
+    if args.command == "backup":
+        from homeguard.backup import backup
+        out = backup(args.out, configs=args.config_dir)
+        print(f"backup written: {out}\nNot included: .env. Keep HG_EMBEDDING_KEY safe separately, or the "
+              "enrolled embeddings in this backup cannot be read.")
+        return 0
+    if args.command == "restore":
+        from homeguard.backup import restore, verify
+        try:
+            if args.verify_only:
+                print(f"ok: {len(verify(args.archive)['files'])} files, all checksums match")
+                return 0
+            written = restore(args.archive, configs=args.config_dir, force=args.force)
+        except (ValueError, FileExistsError) as e:
+            print(f"restore refused: {e}")
+            return 2
+        print(f"restored {len(written)} files. Put your .env back (HG_EMBEDDING_KEY), then: uv run homeguard doctor")
+        return 0
     if args.command == "doctor":
         return doctor(not args.no_cameras, args.camera_seconds)
     if args.command == "init":

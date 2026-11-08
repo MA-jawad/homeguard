@@ -2,7 +2,10 @@
 
 Short status for reading on a phone. Detailed numbers: `docs/metrics.md`; choices: `docs/decisions.md`.
 
-_Last update: 2026-11-08 (recall suite, fresh MEVA days, power cut, interview pack)_
+_Last update: 2026-11-08 (batch 2: durable writes, backup, fall recall, selftest, evidence map)_
+
+## Batch 2026-11-08 (2): durable writes, backup, fall recall, selftest, evidence map
+  - [x] 2 `homeguard backup` / `homeguard restore`: one local .tar (database snapshot via SQLite backup, configs, private gallery, trained weights) with MANIFEST.json (path, kind, size, SHA-256). Restore checks every checksum before writing, refuses unsafe paths and overwrites without --force. .env deliberately not included (README "What to back up"). tests/test_backup.py restores into an empty data + config folder and decrypts the same vectors with the same key.
 
 ## Batch 2026-11-08: recall proof, two bug fixes, fresh held-out days
   - Next: make clip names durable (fsync the folder after atomic renames, spool frames in batches) and re-run the power-cut simulation; staged clips for crouch/climb/bike recall; NTU RGB+D request.
