@@ -29,6 +29,7 @@ from pathlib import Path
 import cv2
 import numpy as np
 
+from homeguard import eval_models
 from homeguard.config import REPO_ROOT, data_dir
 from homeguard.events.geometry import anchor
 from homeguard.events.rules import RuleEngine, TrackObs
@@ -180,12 +181,14 @@ def main() -> None:
               "sequences": {}}
     for cam, seq in SEQUENCES.items():
         # A fresh pipeline per sequence: trackers and rule state start empty.
-        pipe = Pipeline(cfg, engine=RuleEngine.from_config(RULES, ZONES), with_face=False, with_reid=False)
+        pipe = Pipeline(cfg, engine=RuleEngine.from_config(RULES, ZONES), with_face=False, with_reid=False,
+                        **eval_models.pipeline_kwargs())
         expected = expected_events(cam, seq, args.min_visibility)
         predicted, ms = pipeline_events(pipe, cam, seq)
         result["sequences"][seq] = {"per_rule": match(expected, predicted), "pipeline_ms_p50": ms}
         print(seq, json.dumps(result["sequences"][seq], indent=1))
-    zones_figure(args.figure)
+    if str(args.figure) != "-":  # "-" = no figure (re-runs with other models must not overwrite the docs image)
+        zones_figure(args.figure)
     out = data_dir() / "logs" / f"eval_events_mot17_{datetime.now():%Y%m%d_%H%M%S}.json"
     out.write_text(json.dumps(result, indent=1))
     print(f"results -> {out}")

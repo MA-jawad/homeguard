@@ -18,6 +18,7 @@ import yaml
 sys.path.insert(0, str(Path(__file__).parent))
 from eval_fight_policy import CAM, MOT, frames  # noqa: E402
 
+from homeguard import eval_models
 from homeguard.config import CONFIG_DIR, REPO_ROOT, data_dir, load_yaml  # noqa: E402
 from homeguard.evaluation import Fired, per_rule_table, rule_kinds  # noqa: E402
 from homeguard.events.policy import DASHBOARD, DIGEST, INSTANT, route  # noqa: E402
@@ -40,7 +41,8 @@ def main() -> None:
     for cam, source in sources:
         cfg = load_pipeline_config(cameras=[cam], snapshots=False, event_dir=str(tmp / "events"))
         engine = RuleEngine.from_config(rules, tmp / "zones.yaml")
-        pipe = Pipeline(cfg, engine=engine, with_face=False, with_reid=False, with_actions=True, zones_path=tmp / "zones.yaml")
+        pipe = Pipeline(cfg, engine=engine, with_face=False, with_reid=False, with_actions=True, zones_path=tmp / "zones.yaml",
+                        **eval_models.pipeline_kwargs())
         kinds, t = rule_kinds(engine), 0.0
         for t, frame in frames(source):
             for r in pipe.process(cam, frame, datetime(2026, 11, 6, 12, 0) + timedelta(seconds=t))[0]:

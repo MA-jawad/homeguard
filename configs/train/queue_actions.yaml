@@ -12,3 +12,5 @@ jobs:
     cmd: env HG_EVAL_MODELS=pose_x uv run --no-sync python scripts/recall_suite.py real
   - name: posex_recall_semi
     cmd: env HG_EVAL_MODELS=pose_x uv run --no-sync python scripts/recall_suite.py semi
+  - name: track_stock_x960
+    cmd: uv run --no-sync python scripts/eval_tracking.py --experiments bytetrack_yolo26x_960

@@ -38,3 +38,10 @@ def detector_overrides() -> dict:
 
 def pose_model() -> str:
     return current()["pose_model"]
+
+
+def pipeline_kwargs() -> dict:
+    """Keyword arguments for Pipeline(...): nothing for the baseline, else this set's detector and pose model."""
+    if name() == "baseline":
+        return {}
+    return {"detector_overrides": detector_overrides(), "model_overrides": {"pose_model": pose_model()}}

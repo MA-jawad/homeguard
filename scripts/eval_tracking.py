@@ -76,6 +76,11 @@ EXPERIMENTS = [
     Experiment("iou_baseline_stride2", "greedy IoU, every 2nd frame", stride=2, tracker={"tracker": "iou"}),
     Experiment("bytetrack_relink_pos", "ByteTrack + re-link lost tracks by position/size (<= 3 s)",
                relink={"max_gap_s": 3.0}),
+    # Accuracy batch (2026-11-10): stock yolo26x at 960 and the accuracy-profile detector (training/decide_day.py).
+    Experiment("bytetrack_yolo26x_960", "ByteTrack + re-link by position on stock yolo26x@960", det_model="yolo26x",
+               det_imgsz=960, relink={"max_gap_s": 3.0}),
+    Experiment("bytetrack_accuracy_960", "ByteTrack + re-link by position on the accuracy detector (accuracy_day.pt@960)",
+               det_model="accuracy_day", det_imgsz=960, relink={"max_gap_s": 3.0}),
     Experiment("bytetrack_relink_reid", "ByteTrack + re-link by position/size AND OSNet appearance (cos >= 0.75)",
                relink={"max_gap_s": 3.0, "min_similarity": 0.75}),
 ]

@@ -21,6 +21,7 @@ import cv2
 import numpy as np
 
 from eval_events_mot17 import SEQUENCES, T0, ZONES, gt_tracks, seq_info
+from homeguard import eval_models
 from homeguard.config import data_dir
 from homeguard.events.counting import LineCounter, load_count_lines
 from homeguard.events.geometry import anchor
@@ -66,7 +67,8 @@ def main() -> None:
         gt = gt_tracks(folder)
         gt_cross = count(cam, seq, lambda f: [(o.track_id, "person", o.box) for o in gt.get(f, [])])
 
-        pipe = Pipeline(cfg, with_face=False, with_reid=False)
+        pipe = Pipeline(cfg, with_face=False, with_reid=False,
+                        **eval_models.pipeline_kwargs())
         pipe.camera(cam, fps=fps)
 
         def pipeline_tracks(f):

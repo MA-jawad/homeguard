@@ -4,3 +4,20 @@ jobs:
   - name: osnet_ain_market_rp
     after: osnet_ain_market
     cmd: uv run --no-sync python training/train_osnet.py --name osnet_ain_market_rp --epochs 30 --randperson
+  # Task 1 follow-up: re-run tracking, counting and the event replay with the detector that decide_day shipped.
+  - name: track_accuracy
+    after: decide_day
+    cmd: uv run --no-sync python scripts/eval_tracking.py --experiments bytetrack_accuracy_960
+  - name: count_accuracy
+    after: decide_day
+    cmd: env HG_EVAL_MODELS=accuracy uv run --no-sync python scripts/eval_counting_mot17.py
+  - name: events_accuracy
+    after: decide_day
+    cmd: env HG_EVAL_MODELS=accuracy uv run --no-sync python scripts/eval_events_mot17.py --figure -
+  # Task 5: the MEVA budget with the accuracy profile (dev first, then the already-seen test splits, comparison only).
+  - name: meva_cache_accuracy
+    after: decide_day
+    cmd: env HG_EVAL_MODELS=accuracy uv run --no-sync python scripts/meva_cache.py dev_seen dev_labelled test_unseen test_seen_cameras
+  - name: meva_seats_accuracy
+    after: decide_day
+    cmd: env HG_EVAL_MODELS=accuracy uv run --no-sync python scripts/meva_seats.py dev_seen dev_labelled test_unseen test_seen_cameras
