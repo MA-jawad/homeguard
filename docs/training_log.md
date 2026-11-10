@@ -7,5 +7,5 @@ and are for selection only; test numbers are in `docs/metrics.md`.
 
 | Run | Status | Epoch | Updated | Latest | Best so far | Notes |
 |---|---|---|---|---|---|---|
-| osnet_ain_market | running | 70/80 | 2026-11-10 16:03 | val R1 0.972 mAP 0.942 | mAP 0.942 @ ep 70 (ep 0 = MSMT17 weights: 0.711) | 2.06 h this session |
+| osnet_ain_market | running | 75/80 | 2026-11-10 16:09 | val R1 0.980 mAP 0.946 | mAP 0.946 @ ep 75 (ep 0 = MSMT17 weights: 0.711) | 2.16 h this session |
 | day_x960 | started |  | 2026-11-10 15:15 |  |  | yolo26x@960, COCO(80 cls)+CrowdHuman+MOT20 |
