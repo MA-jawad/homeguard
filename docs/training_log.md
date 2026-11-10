@@ -7,4 +7,4 @@ and are for selection only; test numbers are in `docs/metrics.md`.
 
 | Run | Status | Epoch | Updated | Latest | Best so far | Notes |
 |---|---|---|---|---|---|---|
-| osnet_ain_market | running | 15/80 | 2026-11-10 14:20 | val R1 0.904 mAP 0.847 | mAP 0.847 @ ep 15 (ep 0 = MSMT17 weights: 0.711) | 0.33 h this session |
+| osnet_ain_market | running | 20/80 | 2026-11-10 14:35 | val R1 0.932 mAP 0.877 | mAP 0.877 @ ep 20 (ep 0 = MSMT17 weights: 0.711) | 0.59 h this session |
