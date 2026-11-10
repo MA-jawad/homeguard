@@ -8,4 +8,4 @@ and are for selection only; test numbers are in `docs/metrics.md`.
 | Run | Status | Epoch | Updated | Latest | Best so far | Notes |
 |---|---|---|---|---|---|---|
 | osnet_ain_market | done | 80/80 | 2026-11-10 16:15 |  | {"val_rank1": 0.9800000190734863, "val_map": 0.945908784866333, "epoch": 75} |  |
-| day_x960 | started |  | 2026-11-10 15:15 |  |  | yolo26x@960, COCO(80 cls)+CrowdHuman+MOT20 |
+| day_x960 | started |  | 2026-11-10 16:16 |  |  | yolo26x@960, COCO(80 cls)+CrowdHuman+MOT20 |
