@@ -1,0 +1,14 @@
+# Task 4 Stage A: feature caching per backbone (inference only, ~2 GB), then the linear-head evaluation on dev.
+jobs:
+  - name: feats_timesformer
+    cmd: uv run --no-sync python training/video_actions.py features --backbone timesformer
+  - name: feats_mvit
+    cmd: uv run --no-sync python training/video_actions.py features --backbone mvit
+  # Task 3, pose: same detector (m@640), yolo26x-pose instead of s-pose (HG_EVAL_MODELS=pose_x). Seat maps copied
+  # from the baseline (same detector, so identical). Dev first; the already-seen test splits only after the dev look.
+  - name: posex_meva_cache_dev
+    cmd: env HG_EVAL_MODELS=pose_x uv run --no-sync python scripts/meva_cache.py dev_seen dev_labelled
+  - name: posex_recall_real
+    cmd: env HG_EVAL_MODELS=pose_x uv run --no-sync python scripts/recall_suite.py real
+  - name: posex_recall_semi
+    cmd: env HG_EVAL_MODELS=pose_x uv run --no-sync python scripts/recall_suite.py semi

@@ -30,6 +30,7 @@ import numpy as np
 import torch
 from torch import nn
 
+from homeguard import eval_models
 from homeguard.config import data_dir
 from homeguard.recall_real import cache_clip, caucafall_clips, gmdcsa_clips, pipe_factory
 from homeguard.replay import load_cache
@@ -148,7 +149,7 @@ def meva_negatives(max_windows: int = 20000) -> np.ndarray:
     rng = np.random.default_rng(SEED)
     out = []
     for stem in dev_stems():
-        out += [w for _, _, w in track_windows(load_cache(data_dir() / "cache" / "meva" / f"{stem}.pkl.gz"))]
+        out += [w for _, _, w in track_windows(load_cache(eval_models.cache_dir("meva") / f"{stem}.pkl.gz"))]
     out = np.stack(out)
     return out[rng.choice(len(out), min(max_windows, len(out)), replace=False)]
 
@@ -157,7 +158,9 @@ def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("--test", action="store_true", help="evaluate the saved final model on GMDCSA-24, once")
     args = parser.parse_args()
-    weights = data_dir() / "weights" / "actions" / "fall_gru.pt"
+    # Another model set (HG_EVAL_MODELS) never overwrites the shipped GRU or its window cache.
+    tag = "" if eval_models.name() == "baseline" else f"_{eval_models.name()}"
+    weights = data_dir() / "weights" / "actions" / f"fall_gru{tag}.pt"
     result_path = data_dir() / "logs" / f"train_fall_gru_{datetime.now():%Y%m%d_%H%M%S}.json"
     if args.test:
         chosen = json.loads((weights.with_suffix(".json")).read_text())
@@ -172,7 +175,7 @@ def main() -> None:
         result_path.write_text(json.dumps(res, indent=1))
         print(json.dumps(res, indent=1))
         return
-    cache = data_dir() / "cache" / "fall_dev_windows.pkl"
+    cache = data_dir() / "cache" / f"fall_dev_windows{tag}.pkl"
     if cache.exists():
         dev, neg = pickle.loads(cache.read_bytes())
     else:

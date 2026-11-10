@@ -22,6 +22,7 @@ import re
 from dataclasses import dataclass
 from pathlib import Path
 
+from homeguard import eval_models
 from homeguard.config import data_dir
 from homeguard.evaluation import DAY_START
 from homeguard.events.rules import RuleEngine
@@ -85,7 +86,7 @@ def cache_clip(clip: RealClip, pipe_factory) -> tuple[Path, Path]:
     import cv2
 
     stem = f"{clip.dataset}_{clip.path.parent.parent.name}_{clip.path.parent.name}_{clip.path.stem}".replace(" ", "_")
-    out = data_dir() / "cache" / "recall" / f"{stem}.pkl.gz"
+    out = eval_models.cache_dir("recall") / f"{stem}.pkl.gz"
     seats = out.with_suffix("").with_suffix(".seats.json")
     if not out.exists():
         build_cache(pipe_factory(), "replay", clip.path, out)
@@ -109,7 +110,7 @@ def _seat_detector():
     global _detector
     if _detector is None:
         from homeguard.vision.detect import Detector, load_detector_config
-        _detector = Detector(load_detector_config())
+        _detector = Detector(load_detector_config(**eval_models.detector_overrides()))
     return _detector
 
 
@@ -143,8 +144,8 @@ def score_clip(clip: RealClip, cache_path: Path, seats_path: Path, monitor_args:
 def pipe_factory():
     from homeguard.pipeline import Pipeline, load_pipeline_config
     cfg = load_pipeline_config(cameras=["replay"], snapshots=False, pose_scope="all",
-                               event_dir=str(data_dir() / "tmp" / "recall_cache"))
-    return Pipeline(cfg, with_face=False, with_reid=False, with_actions=True, detector_overrides={"backend": "torch"})
+                               event_dir=str(data_dir() / "tmp" / "recall_cache"), pose_model=eval_models.pose_model())
+    return Pipeline(cfg, with_face=False, with_reid=False, with_actions=True, detector_overrides=eval_models.detector_overrides() or {"backend": "torch"})
 
 
 def real_videos() -> list[dict]:

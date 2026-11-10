@@ -1,0 +1,13 @@
+# Model sets for re-running the cached evaluations (MEVA budget, recall suite, falls) with other models (accuracy batch).
+# Pick one with the environment variable HG_EVAL_MODELS (default: baseline). Each set gets its own cache folders
+# (cache/meva_<set>, cache/recall_<set>), so the frozen baseline caches are never overwritten.
+sets:
+  baseline:   # what every number before 2026-11-10 used
+    detector: {model: yolo26m.pt, imgsz: 640}
+    pose_model: yolo26s-pose.pt
+  pose_x:     # task 3: only the pose model changes, so its effect is isolated
+    detector: {model: yolo26m.pt, imgsz: 640}
+    pose_model: yolo26x-pose.pt
+  accuracy:   # the accuracy profile (detector = the one that ships from the pre-registered rule)
+    detector: {model: accuracy_day.pt, imgsz: 960}
+    pose_model: yolo26x-pose.pt

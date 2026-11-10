@@ -18,6 +18,7 @@ from dataclasses import dataclass
 
 import numpy as np
 
+from homeguard import eval_models
 from homeguard.config import CONFIG_DIR, data_dir, load_yaml
 from homeguard.recall_scenarios import BIKE_ID, Scenario, found, run_scenario
 from homeguard.replay import load_cache
@@ -45,7 +46,7 @@ def find_sources(max_walkers: int = 30) -> tuple[list[Walker], list[tuple], list
     """Upright people (3 s, mostly upright, >= 80 px tall), parked bicycles (still for 40 s), the real squat."""
     walkers, bikes, crouch = [], [], []
     for stem in dev_stems():
-        cache = load_cache(data_dir() / "cache" / "meva" / f"{stem}.pkl.gz")
+        cache = load_cache(eval_models.cache_dir("meva") / f"{stem}.pkl.gz")
         per_track: dict[int, list] = {}
         for f in cache.frames:
             for tid, box, kps in f.people or []:

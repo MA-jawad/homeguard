@@ -18,6 +18,7 @@ from pathlib import Path
 
 import yaml
 
+from homeguard import eval_models
 from homeguard.config import CONFIG_DIR, REPO_ROOT, data_dir, load_yaml
 from homeguard.evaluation import Fired, per_rule_table
 from homeguard.events.policy import DASHBOARD, DIGEST, INSTANT, route
@@ -39,9 +40,9 @@ def run_split(split: str, rules: Path, zones: Path, monitor_args: dict, use_seat
     weights = data_dir() / "weights" / "actions" / "fight_gru_hardneg.pt"
     fired, seconds = [], 0.0
     for c in clips:
-        cache = load_cache(data_dir() / "cache" / "meva" / f"{c['stem']}.pkl.gz")
+        cache = load_cache(eval_models.cache_dir("meva") / f"{c['stem']}.pkl.gz")
         engine = RuleEngine.from_config(rules, zones)
-        seat_file = data_dir() / "cache" / "meva" / f"{c['stem']}.seats.json"
+        seat_file = eval_models.cache_dir("meva") / f"{c['stem']}.seats.json"
         seats = json.loads(seat_file.read_text()) if use_seats and seat_file.exists() else None
         fired += replay(cache, c["stem"].split(".")[-1], engine, ActionMonitor(weights, **monitor_args), clip_start(c["stem"]), seats)
         seconds += cache.seconds

@@ -13,6 +13,7 @@ from pathlib import Path
 
 import cv2
 
+from homeguard import eval_models
 from homeguard.config import CONFIG_DIR, data_dir, load_yaml
 from homeguard.logging_setup import setup_logging
 from homeguard.storage import atomic
@@ -28,13 +29,15 @@ def main() -> None:
     parser.add_argument("--suffix", default=".seats.json", help="output file suffix, to compare scan settings")
     args = parser.parse_args()
     setup_logging(level="WARNING")
-    detector = Detector(load_detector_config())
+    detector = Detector(load_detector_config(**eval_models.detector_overrides()))
+    defaults = (args.every_s, args.conf, args.tiles, args.suffix) == (30.0, 0.10, 2, ".seats.json")
     splits = load_yaml(CONFIG_DIR / "eval" / "meva_splits.yaml")
     for split in args.splits:
         for c in splits[split]:
-            if split.startswith("test") or split.startswith("fresh"):
+            # Held-out splits only with the frozen scan settings (another model set may scan them, unchanged).
+            if (split.startswith("test") or split.startswith("fresh")) and not (defaults and eval_models.name() != "baseline"):
                 raise SystemExit("seat scans are compared on dev only; run held-out splits with the frozen settings")
-            out = data_dir() / "cache" / "meva" / f"{c['stem']}{args.suffix}"
+            out = eval_models.cache_dir("meva") / f"{c['stem']}{args.suffix}"
             if out.exists():
                 continue
             cap = cv2.VideoCapture(str(data_dir() / "datasets" / "meva" / Path(c["key"]).name))
