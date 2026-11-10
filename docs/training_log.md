@@ -10,4 +10,4 @@ and are for selection only; test numbers are in `docs/metrics.md`.
 | osnet_ain_market | done | 80/80 | 2026-11-10 16:15 |  | {"val_rank1": 0.9800000190734863, "val_map": 0.945908784866333, "epoch": 75} |  |
 | day_x960 | started |  | 2026-11-10 16:16 |  |  | yolo26x@960, COCO(80 cls)+CrowdHuman+MOT20 |
 | video_fight_videomae | done |  | 2026-11-10 19:59 | {"precision": 0.789, "recall": 0.9, "f1": 0.841, "tp": 135, "fp": 36, "fn": 15} | MEVA dev {'alarms': 1, 'hours': 1.334, 'per_hour': 0.75} | 1.68 h (GPU shared) |
-| video_fall_videomae | running | fold 3/5 | 2026-11-10 21:19 |  |  | 1.33 h |
+| video_fall_videomae | running | fold 4/5 | 2026-11-10 21:45 |  |  | 1.77 h |
