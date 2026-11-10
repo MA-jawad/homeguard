@@ -1312,3 +1312,30 @@ Reading:
   (PyTorch FP16), so ~4 cameras at 10 fps each, before TensorRT.
 - Choice for the fine-tune: **yolo26x at 960** (docs/decisions.md). This pick looked at COCO val and MOT17 (the task asked for
   this benchmark); the fine-tune itself is judged on the pre-registered val split, and COCO val / MOT17 stay its test.
+
+## Accuracy batch: pretrained video action models, Stage A (frozen backbone + linear head), DEV only (2026-11-10)
+
+Protocol pre-registered in `configs/eval/accuracy_splits.yaml` (amendment 2026-11-10 14:20) before any run.
+`uv run --no-sync python training/video_actions.py features --backbone <b>` then `... stage_a`, 2026-11-10 14:07-14:52,
+lab PC RTX 2000 Ada (**GPU shared** with OSNet training and other jobs: no speed numbers here). Raw: `/home/jawad/hg-data/logs/video_actions_stage_a_20261110_145326.json`.
+Whole frame at 224x224, 2 s windows (16 frames at 8 fps), Kinetics-400 weights, frozen; a logistic-regression head per fold.
+Fight = Surveillance Camera Fight, the GRU's 5 stratified folds by clip (clip = mean window probability >= 0.5).
+Fall = CAUCAFall, the fall GRU's 5 folds by actor (2 consecutive windows >= 0.5 within [onset - 1 s, onset + 3 s]).
+False alarms = a head trained on all dev clips, run over MEVA dev_seen (1.33 h of normal CCTV, 2018-03-07).
+
+| Model | Fight zero-shot AUC (Kinetics fight classes) | Fight CV P / R / F1 | Fight alarms/h, MEVA dev | Fall CV found | Fall CV daily-activity false | Fall alarms/h, MEVA dev |
+|---|---|---|---|---|---|---|
+| Shipped fight GRU + hard negatives (skeletons, 2026-11-01) | - | 0.694 / 0.680 / 0.687 | (review-only; see budget) | - | - | - |
+| Shipped fall rule OR GRU (2026-11-08) | - | - | - | 32/50 | 0/50 | 0 (instant alerts, dev) |
+| VideoMAE-base | 0.784 | 0.906 / 0.773 / **0.835** | **0** | 49/50 | 11/50 | 90.7 |
+| TimeSformer-base | 0.616 | 0.796 / 0.753 / 0.774 | 1.5 | 42/50 | 24/50 | 54.7 |
+| MViT-v2-S | 0.716 | 0.871 / 0.807 / 0.837 | 1.5 | 47/50 | 13/50 | 53.2 |
+
+Reading:
+- **Fight:** every frozen video model beats the skeleton GRU on the same folds (F1 0.77-0.84 vs 0.69). Caveat: several
+  Surveillance Camera Fight clips are cut from the same YouTube videos, so a fold can contain near-twins of training clips;
+  this flatters every model here equally (the GRU too), but the absolute F1 is optimistic.
+- **Fall:** the video models find more falls (up to 49/50 vs 32/50) but flag 11-24 of 50 daily activities and fire
+  50-90 times an hour on outdoor CCTV. Trained only on indoor rooms, a whole-frame model has no idea what normal outdoor
+  footage looks like. Not usable as is; Stage B adds normal MEVA windows as negatives (pre-registered 14:30).
+- VideoMAE goes to Stage B (fight F1 equal to MViT within noise, with 0 instead of 1.5 alarms/h).

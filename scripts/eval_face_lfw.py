@@ -367,7 +367,11 @@ def evaluate_pack(pack: str, pairs: Pairs, degrade_too: bool) -> tuple[dict, Roc
                         "embed_p95": float(np.nanpercentile(data.embed_ms[found], 95))}
     if degrade_too:
         log.info("degradation runs for %s", pack)
-        res["degradation"] = run_degradation(analyzer, data, pairs, cfg.match_threshold, cfg.quality)
+        # Each pack at its OWN FAR 1e-5 point on clean LFW (buffalo_l's is the configured 0.33); one shared threshold
+        # would compare a strict pack against a loose one.
+        thr = cfg.match_threshold if pack == load_face_config().pack else res["all_pairs"]["at_far"]["1e-05"]["threshold"]
+        res["degradation_threshold"] = thr
+        res["degradation"] = run_degradation(analyzer, data, pairs, thr, cfg.quality)
     return res, roc
 
 

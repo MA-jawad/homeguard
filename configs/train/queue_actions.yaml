@@ -19,3 +19,14 @@ jobs:
     cmd: env HG_EVAL_MODELS=pose_x uv run --no-sync python scripts/meva_rules_eval.py dev_seen dev_labelled
   - name: baseline_meva_rules_dev
     cmd: uv run --no-sync python scripts/meva_rules_eval.py dev_seen dev_labelled
+  # Task 4 Stage B (pre-registered 2026-11-10 14:30): VideoMAE won Stage A on dev (fight F1 0.835 at 0 alarms/h).
+  - name: video_window_cache
+    cmd: uv run --no-sync python training/video_finetune.py cache
+  - name: vft_fight
+    cmd: uv run --no-sync python training/video_finetune.py run --task fight --backbone videomae
+  - name: vft_fall
+    cmd: uv run --no-sync python training/video_finetune.py run --task fall --backbone videomae
+  - name: vft_fight_hmdb
+    cmd: uv run --no-sync python training/video_finetune.py run --task fight --backbone videomae --hmdb
+  - name: vft_fall_hmdb
+    cmd: uv run --no-sync python training/video_finetune.py run --task fall --backbone videomae --hmdb
