@@ -42,8 +42,15 @@ SEED = 0
 
 
 # ------------------------------------------------------------------------------------------- window cache
+def _paths(out: Path) -> tuple[Path, Path]:
+    """(times file, windows file). Plain string concatenation: names like "Subject.10__Fall" or MEVA's
+    "...bus.G331" contain dots, and Path.with_suffix would cut them (a first version made clips overwrite each other)."""
+    return Path(f"{out}.t.npy"), Path(f"{out}.w.npy")
+
+
 def cache_video(video: Path, out: Path, stride_s: float) -> None:
-    if out.with_suffix(".t.npy").exists():
+    t_file, w_file = _paths(out)
+    if t_file.exists():
         return
     out.parent.mkdir(parents=True, exist_ok=True)
     ts, ws = [], []
@@ -51,12 +58,13 @@ def cache_video(video: Path, out: Path, stride_s: float) -> None:
         ts.append(t)
         ws.append(w)
     arr = np.stack(ws) if ws else np.zeros((0, 16, 224, 224, 3), np.uint8)
-    np.save(out.with_suffix(".w.npy"), arr)
-    np.save(out.with_suffix(".t.npy"), np.array(ts))  # written last: it marks the clip as complete
+    np.save(w_file, arr)
+    np.save(t_file, np.array(ts))  # written last: it marks the clip as complete
 
 
 def load_windows(out: Path) -> tuple[np.ndarray, np.ndarray]:
-    return np.load(out.with_suffix(".t.npy")), np.load(out.with_suffix(".w.npy"), mmap_mode="r")
+    t_file, w_file = _paths(out)
+    return np.load(t_file), np.load(w_file, mmap_mode="r")
 
 
 def fall_key(c: dict) -> str:
@@ -164,7 +172,7 @@ def hmdb_items(task: str) -> list[tuple[np.ndarray, int]]:
     items = []
     for cls in pos + HMDB_NORMAL:
         for t_file in sorted((WIN / "hmdb" / cls).glob("*.t.npy")):
-            _, w = load_windows(t_file.with_name(t_file.name.replace(".t.npy", "")))
+            _, w = load_windows(t_file.with_name(t_file.name[: -len(".t.npy")]))
             items += [(w[k], int(cls in pos)) for k in range(len(w))]
     return items
 

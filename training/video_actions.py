@@ -106,7 +106,7 @@ class Backbone:
         self.model.eval().to(device)
 
     def _tensor(self, batch: np.ndarray) -> torch.Tensor:
-        x = torch.from_numpy(batch).to(self.device)              # B, T, H, W, C  uint8
+        x = (batch if isinstance(batch, torch.Tensor) else torch.from_numpy(batch)).to(self.device)  # B, T, H, W, C uint8
         if self.frames != T:
             x = x[:, :: T // self.frames]
         x = x.permute(0, 1, 4, 2, 3).float() / 255.0              # B, T, C, H, W
