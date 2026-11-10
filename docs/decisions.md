@@ -454,3 +454,9 @@ first name. Strangers: tracklets of people NOT in the gallery; any name on them 
   image is byte-identical (checked on val). NightOwls frames without people (every 30th) are the only pure negatives.
 - **Video backbones:** X3D would load through torch.hub, which runs code from GitHub; this machine's permission policy blocks
   that, so torchvision's MViT-v2-S (packaged weights) stands in as the efficient backbone next to VideoMAE and TimeSformer.
+
+### 2026-11-10: Face pack for the accuracy profile: buffalo_l (not the larger antelopev2)
+- **Choice:** keep buffalo_l. **Alternative:** antelopev2 (ArcFace R100, Glint360K), the largest public InsightFace pack.
+- **Why:** same LFW accuracy and TAR at FAR 1e-5 on clean faces, but at equal false-accept rate it accepts far fewer genuine
+  pairs once the face is small or blurred (16 px: 0.783 vs 0.932; blur σ 4: 0.648 vs 0.876), and costs 2-4x the time.
+  "Strongest" on clean benchmarks is not strongest on CCTV faces. Both are non-commercial (InsightFace terms).

@@ -1339,3 +1339,22 @@ Reading:
   50-90 times an hour on outdoor CCTV. Trained only on indoor rooms, a whole-frame model has no idea what normal outdoor
   footage looks like. Not usable as is; Stage B adds normal MEVA windows as negatives (pre-registered 14:30).
 - VideoMAE goes to Stage B (fight F1 equal to MViT within noise, with 0 instead of 1.5 alarms/h).
+
+## Accuracy batch: strongest InsightFace pack vs buffalo_l on LFW (2026-11-10)
+
+`uv run --no-sync python scripts/eval_face_lfw.py --packs buffalo_l antelopev2 --degrade` (2026-11-10 14:02-14:35) and
+`--packs antelopev2 --degrade` (14:37-15:07, after fixing the degradation threshold, see below). Lab PC, **GPU shared**
+with training jobs (times are upper bounds). Raw: `~/hg-data/logs/eval_face_lfw_20261110_143538.json`, `..._150740.json`.
+antelopev2 = SCRFD-10G + ArcFace **R100 trained on Glint360K** (InsightFace's largest public pack); buffalo_l = SCRFD-10G +
+ArcFace R50 (WebFace600K), the current one. Degraded = one image of each official pair shrunk / blurred; each pack scored
+at ITS OWN threshold for FAR 1e-5 on clean LFW (buffalo_l 0.33, antelopev2 0.41).
+
+| Pack | LFW 10-fold acc. | TAR @ FAR 1e-5 (all 87M impostor pairs) | TAR, face 24 px | 16 px | 12 px | blur σ 3 | blur σ 4 | detect / embed ms p50 (shared GPU) |
+|---|---|---|---|---|---|---|---|---|
+| buffalo_l | 99.65 % ± 0.26 | 0.99868 | 0.982 | **0.932** | **0.700** | **0.962** | **0.876** | 9.1 / 4.0 |
+| antelopev2 | 99.63 % ± 0.26 | 0.99863 | 0.969 | 0.783 | 0.308 | 0.912 | 0.648 | 20.9 / 17.6 |
+
+Reading: on clean photos the two are the same (LFW is saturated). On small or blurred faces, which is what a door camera
+sees, the larger model is clearly WORSE at the same false-accept rate (16 px: 78 % vs 93 % of genuine pairs accepted) and 2-4x
+slower. **buffalo_l stays, also in the accuracy profile.** The first degradation run had used buffalo_l's 0.33 for both packs
+(antelopev2's FAR there is 3e-5, so the comparison was unfair); the table uses the corrected run.
