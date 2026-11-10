@@ -7,7 +7,7 @@ train:
   imgsz: 960
   epochs: 30
   patience: 6          # early stop: 6 epochs without val fitness improvement
-  batch: 6             # probe: batch 8 reserved 15.6 GB of 16 (too tight on a shared GPU), batch 6 14.8 GB, ~9 img/s
+  batch: 4             # probe: batch 8 reserved 15.6 GB, batch 6 14.8 GB; 4 leaves ~6 GB for evaluation jobs during the multi-day run (gradients still accumulate to a nominal 64)
   optimizer: MuSGD
   lr0: 0.002
   lrf: 0.05

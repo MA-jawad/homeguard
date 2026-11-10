@@ -440,5 +440,5 @@ first name. Strangers: tracklets of people NOT in the gallery; any name on them 
   but MOT20 is only ~2 % of the images. Cost: a person half hidden behind a car gets a box of the visible half, so the "feet"
   anchor for zones is the visible bottom.
 - **Recipe (not searched):** MuSGD (YOLO26's default optimiser for long runs), lr0 0.002 (a fifth of the from-scratch value,
-  since we start from converged weights), cosine to lrf 0.05, 1 warm-up epoch, up to 30 epochs (~4.3 h each at batch 6, 9 img/s), early stop after 6 epochs
+  since we start from converged weights), cosine to lrf 0.05, 1 warm-up epoch, up to 30 epochs (batch 4 so that ~6 GB stay free for evaluation jobs; ~9 img/s measured at batch 6), early stop after 6 epochs
   without val improvement, standard YOLO augmentation (mosaic, HSV, flip, scale 0.5) with mosaic off for the last 5 epochs.

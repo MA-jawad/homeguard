@@ -85,3 +85,23 @@ meva:
 #    every 30th frame without one (night negatives), read straight out of the remote zip with HTTP range requests.
 # 3. Labels: pedestrian / bicycledriver / motorbikedriver -> person (the riders' bikes are not boxed in NightOwls, so it adds
 #    nothing for bicycle / motorcycle); "ignore" boxes are dropped.
+
+# ---- Amendment 2026-11-10 14:20: video action models (task 4), BEFORE any video model was run on these data ----
+# Backbones (Kinetics-400 weights, no remote code): VideoMAE-base (MCG-NJU, CC BY-NC 4.0), TimeSformer-base (facebook,
+# CC BY-NC 4.0), MViT-v2-S (torchvision). X3D was planned but needs torch.hub to run code from GitHub, which this machine's
+# permission policy blocks; MViT-v2-S is the efficient-backbone stand-in. MMAction2 skeleton models: see decisions.md.
+# Input: whole frame resized to 224x224, 2 s windows (16 frames at 8 fps; TimeSformer takes every 2nd), one every 0.5 s.
+# Stage A (all backbones): frozen features + a linear head, same folds as the GRUs:
+#   fight = Surveillance Camera Fight, 5 stratified folds by clip (rng seed 0, as train_fight_gru.py); clip score = mean
+#           window probability; clip = fight if score >= 0.5.
+#   fall  = CAUCAFall, 5 folds by actor (actors[i::5], as train_fall_gru.py); window positive if the onset lies in its last
+#           1.5 s; clip = fall if 2 consecutive windows >= threshold within [onset - 1 s, onset + 3 s]; daily-activity clip =
+#           false alarm if that happens anywhere. Threshold fixed at 0.5 (not tuned).
+#   false alarms/h on normal footage: MEVA dev_seen (2018-03-07), head trained on all dev clips, windows every 1 s,
+#           alarm = 2 consecutive windows >= 0.5, merged while it lasts.
+# Stage B: full fine-tune of the backbone with the best Stage-A dev result (fight F1 and fall recall at <= the shipped
+#   false alarms/h), same folds; with and without HMDB-51 extra windows (fall_floor -> fall; punch, kick, hit, push -> fight;
+#   walk, sit, stand, pick, turn, run, climb_stairs -> normal).
+# Ship rule: a video model replaces the shipped GRU/rule for an action only if, on DEV, it has the higher F1 (fight) or
+#   recall (fall) at the same or fewer false alarms/h on MEVA dev. Test, run once and reported either way:
+#   fight -> MEVA test_unseen + test_seen_cameras (ALREADY SEEN); fall -> GMDCSA-24 (ALREADY SEEN) + the same MEVA test.
