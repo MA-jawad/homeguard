@@ -76,3 +76,12 @@ actions:
 meva:
   already_seen: [test_unseen, test_seen_cameras, fresh]
   untouched_final_test: "every MEVA day from 2018-03-14 onward that is not already in meva_splits.yaml: not downloaded, not run"
+
+# ---- Amendment 2026-11-10 14:00, from the NightOwls JSON metadata only, BEFORE any NightOwls image was downloaded ----
+# 1. NightOwls has no video_id. A "sequence" = a run of frames (sorted by id) with timestamp gaps <= 10 s; the val/test
+#    halves use hash_pct(str(first image id of the sequence)) < 50 -> val, else test (47 validation sequences).
+# 2. Frames: the Oxford server gives us ~0.3 MB/s in total (measured), so the full 185 GB is out of reach. Per split we take
+#    every 3rd frame (in id order) that has a person-class box (pedestrian, bicycledriver, motorbikedriver; ignore=0), plus
+#    every 30th frame without one (night negatives), read straight out of the remote zip with HTTP range requests.
+# 3. Labels: pedestrian / bicycledriver / motorbikedriver -> person (the riders' bikes are not boxed in NightOwls, so it adds
+#    nothing for bicycle / motorcycle); "ignore" boxes are dropped.

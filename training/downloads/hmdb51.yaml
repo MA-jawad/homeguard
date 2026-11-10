@@ -1,0 +1,11 @@
+# HMDB-51 (CC BY 4.0, serre.lab.brown.edu/hmdb51.html). The official page lists this ZIP repack (MichiganNLP/hmdb);
+# its Google Drive links were quota-blocked on 2026-11-10. sha256 = the repo LFS ids.
+items:
+  - url: https://huggingface.co/datasets/MichiganNLP/hmdb/resolve/main/hmdb51_org.zip
+    dest: datasets/hmdb51/downloads/hmdb51_org.zip
+    sha256: 2d652f386debd04ae8f83508faacb959c03c9cbf1176fc76848b73cda4d52e57
+    extract_to: datasets/hmdb51/raw
+  - url: https://huggingface.co/datasets/MichiganNLP/hmdb/resolve/main/test_train_splits.zip
+    dest: datasets/hmdb51/downloads/test_train_splits.zip
+    sha256: 12df0053bd9d570817edb10d2299030f43646969d5d42ff40200249b45ab2efa
+    extract_to: datasets/hmdb51/raw

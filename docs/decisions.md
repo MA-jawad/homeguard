@@ -424,3 +424,21 @@ first name. Strangers: tracklets of people NOT in the gallery; any name on them 
   stress test with ~50 enrolled people, far more than a home.
 - Separately, face at the door: InsightFace (configs/face.yaml, frozen) on the door tracklet's crops, enrolled from
   MEVID's actor check-in photos, in memory only (nothing written to disk): how often the door track gets KNOWN.
+
+### 2026-11-10: Accuracy detector: yolo26x, fine-tuned at 960 on COCO + CrowdHuman + MOT20, all 80 classes
+- **Choice:** fully fine-tune yolo26x at imgsz 960, from the COCO weights, on COCO train2017 (all 80 classes, minus a 4 % val
+  hold-out), CrowdHuman (visible person boxes) and MOT20 (CCTV-angle crowds). Splits and the ship rule were committed first
+  (`configs/eval/accuracy_splits.yaml`, commit c8dced3).
+- **Alternatives:** x@640 (best stock COCO, but MOT17 0.370 vs 0.410); x@1280 (best stock MOT17, +0.013 over 960, but ~1.8x the
+  training time and COCO images are at most 640 px, so most of the data would only be upscaled); l@960 (half the cost, -0.004
+  COCO / -0.010 MOT17 stock). Training only the 4 classes was rejected: the fall and crouch rules use the detector's chairs,
+  couches, beds and benches (seat map), so a 4-class model would silently switch that off.
+- **Why 960:** stock models lose COCO accuracy at 960 only because they never saw that scale; training at 960 should give back
+  the COCO loss while keeping most of the gain on small CCTV people. Largest model that trains on 16 GB at that size (asked for).
+- **Box style:** CrowdHuman gives full-body (incl. hidden parts), visible and head boxes. We use VISIBLE boxes, which is how COCO
+  (~88 % of the images) draws people; mixing full-body boxes in would teach two conventions. MOT20/MOT17 boxes are full-body,
+  but MOT20 is only ~2 % of the images. Cost: a person half hidden behind a car gets a box of the visible half, so the "feet"
+  anchor for zones is the visible bottom.
+- **Recipe (not searched):** MuSGD (YOLO26's default optimiser for long runs), lr0 0.002 (a fifth of the from-scratch value,
+  since we start from converged weights), cosine to lrf 0.05, 1 warm-up epoch, up to 30 epochs (~4.3 h each at batch 6, 9 img/s), early stop after 6 epochs
+  without val improvement, standard YOLO augmentation (mosaic, HSV, flip, scale 0.5) with mosaic off for the last 5 epochs.

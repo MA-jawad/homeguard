@@ -27,28 +27,13 @@ import yaml
 from homeguard.config import data_dir
 from homeguard.logging_setup import setup_logging
 import progress_log
+from mlflow_setup import start_run
 
 log = logging.getLogger("train_detector")
 
 
 def run_dir(name: str) -> Path:
     return data_dir() / "runs" / "train" / name
-
-
-def _mlflow_run(name: str, cfg: dict):
-    """Start a new MLflow run, or re-open the one this job used before a shutdown."""
-    import mlflow
-
-    mlflow.set_tracking_uri((data_dir() / "mlruns").as_uri())
-    mlflow.set_experiment("homeguard-accuracy")
-    id_file = run_dir(name) / "mlflow_run_id.txt"
-    if id_file.exists():
-        return mlflow.start_run(run_id=id_file.read_text().strip())
-    run = mlflow.start_run(run_name=name)
-    id_file.parent.mkdir(parents=True, exist_ok=True)
-    id_file.write_text(run.info.run_id)
-    mlflow.log_params({k: str(v)[:250] for k, v in cfg["train"].items()} | {"start_model": cfg["model"]})
-    return run
 
 
 def main() -> None:
@@ -58,13 +43,16 @@ def main() -> None:
     args = ap.parse_args()
     cfg = yaml.safe_load(args.config.read_text())
     name = cfg["name"]
+    data = Path(cfg["train"]["data"])
+    cfg["train"]["data"] = str(data if data.is_absolute() else data_dir() / data)  # no hard-coded home paths
     out = run_dir(name)
     if (out / "DONE").exists():
         log.info("%s already finished: %s", name, (out / "DONE").read_text().strip())
         return
 
     # Ultralytics' own MLflow hook would open a new MLflow run on every resume; we log ourselves instead.
-    os.environ.setdefault("MLFLOW_DISABLE_AGENT_HINT", "1")
+    # Fewer fragmented blocks: batch 6 at 960 reserves ~14.8 of 16 GB, and the GPU is shared.
+    os.environ.setdefault("PYTORCH_CUDA_ALLOC_CONF", "expandable_segments:True")
     from ultralytics import YOLO, settings
 
     settings.update({"mlflow": False, "tensorboard": False, "wandb": False})
@@ -91,7 +79,7 @@ def main() -> None:
             notes=f"{cfg.get('notes', '')} ({hours:.1f} h this session)")
 
     model.add_callback("on_fit_epoch_end", on_fit_epoch_end)
-    with _mlflow_run(name, cfg):
+    with start_run(name, out, cfg["train"] | {"start_model": cfg["model"]}):
         progress_log.update(name, "resumed" if resuming else "started", notes=cfg.get("notes", ""))
         if resuming:
             log.info("resuming %s from %s", name, last)

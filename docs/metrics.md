@@ -1279,3 +1279,36 @@ family tracks, 0.6 % of strangers' tracks (a stranger could silence a LOW alert;
   sightings; more door crops per person; the face step on every camera where faces are big enough.
 - A harness bug was found and fixed during this run: the first face run enrolled nobody (check-in names use "-F.jpg"
   and "-f.jpg"); only the fixed run is reported.
+
+## Accuracy batch: stock detector sweep, size x input size (2026-11-10)
+
+Machine: lab PC (`worker1`), RTX 2000 Ada 16 GB, torch 2.15.0+cu132, PyTorch FP16, batch 1. Command:
+`uv run python scripts/benchmark_detect.py --models yolo26m yolo26l yolo26x --precisions fp16 --imgsz 640 960 1280 --mot17`,
+2026-11-10 13:16 to 13:37. Raw: `~/hg-data/logs/benchmark_detect_20261110_131647.json`. No other GPU job ran;
+**CPU shared** (four dataset downloads and one test-suite run were going), which can add to the batch-1 times, not to mAP.
+COCO = val2017, 5,000 images, our 4 classes, conf 0.001. MOT17 = `training/prepare_mot17_det.py` (533 frames, every 10th
+of the 7 train sequences, person only; distractors/reflections unlabelled, so not comparable to MOTChallenge scores).
+Speed = the synthetic COCO video (1280x720) at that input size.
+
+| Model | imgsz | FPS | infer p50 ms | process VRAM MB | COCO 4-cls mAP50-95 | person / bicycle / car / motorcycle | MOT17 person mAP50-95 | MOT17 mAP50 | MOT17 recall |
+|---|---|---|---|---|---|---|---|---|---|
+| yolo26m | 640 | 162.3 | 4.6 | 266 | 0.527 | 0.630 / 0.410 / 0.520 / 0.548 | 0.365 | 0.624 | 0.560 |
+| yolo26m | 960 | 107.6 | 7.2 | 304 | 0.514 | 0.611 / 0.419 / 0.549 / 0.477 | 0.407 | 0.679 | 0.611 |
+| yolo26m | 1280 | 66.8 | 13.0 | 346 | 0.438 | 0.530 / 0.358 / 0.536 / 0.330 | 0.418 | 0.698 | 0.637 |
+| yolo26l | 640 | 146.5 | 5.3 | 294 | 0.540 | 0.643 / 0.417 / 0.539 / 0.562 | 0.364 | 0.613 | 0.541 |
+| yolo26l | 960 | 85.7 | 9.5 | 332 | 0.528 | 0.628 / 0.427 / 0.564 / 0.492 | 0.400 | 0.664 | 0.597 |
+| yolo26l | 1280 | 54.3 | 16.6 | 388 | 0.460 | 0.547 / 0.378 / 0.552 / 0.362 | 0.416 | 0.693 | 0.620 |
+| yolo26x | 640 | 90.4 | 9.4 | 464 | 0.563 | 0.657 / 0.452 / 0.564 / 0.580 | 0.370 | 0.624 | 0.557 |
+| yolo26x | 960 | 48.6 | 18.3 | 490 | 0.532 | 0.629 / 0.439 / 0.582 / 0.478 | 0.410 | 0.676 | 0.617 |
+| yolo26x | 1280 | 30.9 | 30.4 | 574 | 0.452 | 0.534 / 0.383 / 0.566 / 0.326 | 0.423 | 0.706 | 0.644 |
+
+Reading:
+- **COCO falls at larger inputs for every size** (x: 0.563 / 0.532 / 0.452). COCO photos are at most 640 px, and the stock
+  models were trained at 640, so a 1280 input blows objects up past the sizes the model learned; motorcycle suffers most.
+- **MOT17 rises with input size for every model** (x: 0.370 / 0.410 / 0.423): small, distant people become findable.
+  Model size matters much less there than input size (at 1280: m 0.418, l 0.416, x 0.423).
+- Best stock COCO: yolo26x@640 (0.563, +0.036 over today's yolo26m@640). Best stock MOT17: yolo26x@1280 (+0.058).
+- Hardware needed at runtime: all fit easily (largest process 574 MB). yolo26x@960 runs 48.6 fps batch 1 on this GPU
+  (PyTorch FP16), so ~4 cameras at 10 fps each, before TensorRT.
+- Choice for the fine-tune: **yolo26x at 960** (docs/decisions.md). This pick looked at COCO val and MOT17 (the task asked for
+  this benchmark); the fine-tune itself is judged on the pre-registered val split, and COCO val / MOT17 stay its test.

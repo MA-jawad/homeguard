@@ -1,0 +1,31 @@
+# Accuracy detector, day (task 1). Pre-registered: configs/eval/accuracy_splits.yaml (detector_day). Recipe: docs/decisions.md.
+name: day_x960
+model: yolo26x.pt
+notes: "yolo26x@960, COCO(80 cls)+CrowdHuman+MOT20"
+train:
+  data: datasets/accuracy_det/day.yaml   # relative to the data folder; written by training/make_accuracy_splits.py day
+  imgsz: 960
+  epochs: 30
+  patience: 6          # early stop: 6 epochs without val fitness improvement
+  batch: 6             # probe: batch 8 reserved 15.6 GB of 16 (too tight on a shared GPU), batch 6 14.8 GB, ~9 img/s
+  optimizer: MuSGD
+  lr0: 0.002
+  lrf: 0.05
+  cos_lr: true
+  warmup_epochs: 1
+  close_mosaic: 5
+  mosaic: 1.0
+  mixup: 0.0
+  scale: 0.5
+  fliplr: 0.5
+  hsv_h: 0.015
+  hsv_s: 0.7
+  hsv_v: 0.4
+  workers: 12
+  amp: true
+  cache: false         # ~140k images do not fit in RAM at 960
+  seed: 0
+  deterministic: false # cudnn benchmark is much faster; runs are still seeded
+  plots: false
+  save_period: 5       # extra checkpoint every 5 epochs (resume always uses last.pt)
+  val: true

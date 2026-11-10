@@ -1,0 +1,11 @@
+# GPU job queue for the accuracy batch (training/run_queue.py runs them in order; each is resumable).
+# Appending jobs while the queue runs is fine: the file is re-read before every job.
+jobs:
+  - name: osnet_ain_market
+    cmd: uv run --no-sync python training/train_osnet.py --name osnet_ain_market --epochs 80
+  - name: osnet_ain_market_rp
+    cmd: uv run --no-sync python training/train_osnet.py --name osnet_ain_market_rp --epochs 30 --randperson
+  - name: prep_day
+    cmd: uv run --no-sync python training/make_accuracy_splits.py day
+  - name: day_x960
+    cmd: uv run --no-sync python training/train_detector.py configs/train/day_x960.yaml

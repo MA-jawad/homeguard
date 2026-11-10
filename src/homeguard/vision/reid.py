@@ -42,15 +42,18 @@ class ReidConfig:
     batch_size: int = 32
     flip: bool = False
     backend: str = "auto"   # auto = follow the detector's backend (hardware profile) | torch | tensorrt | onnx | openvino
+    weights: str | None = None  # file in <weights_dir>/osnet/; None = the public <model>_msmt17.pth
 
     @property
     def weights_path(self) -> Path:
-        return self.weights_dir / "osnet" / f"{self.model}_msmt17.pth"
+        return self.weights_dir / "osnet" / (self.weights or f"{self.model}_msmt17.pth")
 
     def export_path(self, backend: str) -> Path:
         """Per-machine export (never committed), next to the weights like the YOLO exports."""
         folder = self.weights_dir / "osnet" / "exports"
-        stem = f"{self.model}_{self.height}x{self.width}_dyn{self.batch_size}"
+        # The weights file is part of the name, so an export of the public weights is never reused for fine-tuned ones.
+        name = self.model if self.weights is None else Path(self.weights).stem  # default keeps the old export names
+        stem = f"{name}_{self.height}x{self.width}_dyn{self.batch_size}"
         if backend == "tensorrt":
             return folder / "tensorrt" / f"{stem}_{'fp16' if self.half else 'fp32'}.engine"
         return folder / "onnx" / f"{stem}.onnx"  # ONNX Runtime and OpenVINO both read the ONNX file

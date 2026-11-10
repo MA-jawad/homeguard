@@ -29,6 +29,14 @@ their own rows to `docs/training_log.md` (committed by the job after every epoch
     `training/run_queue.py` (one GPU job after another, retries = resumes), MOT17 detection test set
     (`training/prepare_mot17_det.py`, 533 frames), detector sweep over sizes x input sizes (`scripts/benchmark_detect.py --imgsz ... --mot17`).
     MLflow (`mlflow-skinny`, group `train`); uv needed torchreid's static metadata declared to re-lock.
+  - [x] Stock detector sweep (m/l/x x 640/960/1280, FP16, metrics.md): COCO 4-class best x@640 0.563 (today's m@640 0.527);
+    MOT17 person best x@1280 0.423 (m@640 0.365). Larger input hurts COCO, helps MOT17. Chosen to fine-tune: yolo26x@960.
+  - [x] Pose sweep (COCO val keypoints, OKS mAP50-95): s 0.627, m 0.685, l 0.700, x 0.714 (11.0 ms, 464 MB).
+  - [x] Data routes that worked: COCO train from the HF parquet copy (original JPEG bytes, val shard byte-identical
+    2,476/2,476) because images.cocodataset.org gave ~20 KB/s; NightOwls read frame by frame out of the remote zips
+    (server ~0.3 MB/s total) with a dated pre-registered frame rule; CrowdHuman/HMDB-51 from HF copies (Drive quota).
+  - [ ] GPU queue running (`configs/train/queue.yaml`): OSNet-AIN fine-tune (Market), + RandPerson, then the day detector
+    (yolo26x@960, batch 6, ~4.3 h/epoch, up to 30 epochs). Live rows: `docs/training_log.md`.
 
 ## Batch 2026-11-08 (4): night attempt 3, platforms, multi-camera identity, robustness, data requests
   - [x] 2a Install check per platform with uv's resolver (`uv pip compile --python-platform`, the locked requirements): Windows x86_64 resolves; **macOS could not install at all** (nvidia-curand and onnxruntime-gpu have no macOS wheels; torch 2.15 needs macOS 14+); Linux aarch64 needs glibc >= 2.34 (onnxruntime-gpu). Fixed: both GPU-only packages are skipped on macOS, CPU onnxruntime used there; macOS 14 arm64 now resolves (107 packages). Linux environment unchanged. Not run on a Mac.

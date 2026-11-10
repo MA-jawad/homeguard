@@ -4,6 +4,7 @@ docs/decisions.md before scoring: "Multi-camera identity handover").
     uv run python scripts/eval_handover_mevid.py embed     # OSNet embeddings of every processed frame (cached)
     uv run python scripts/eval_handover_mevid.py score     # settings H (home-like) and A (crowded)
     uv run python scripts/eval_handover_mevid.py face      # face at the door: check-in photos vs door tracklets
+    HG_REID_WEIGHTS=osnet_ain_market.pth uv run python scripts/eval_handover_mevid.py embed   # other OSNet weights
 
 MEVID test split: 1,754 ground-truth tracklets of 54 people in 113 outfits on MEVA cameras. Chip frame rate taken
 as MEVA's 30 fps; the live pipeline processes 10 fps, so every 3rd chip is a processed frame. The live adaptive
@@ -15,6 +16,7 @@ runs every processed frame. Thresholds: configs/identity.yaml, unchanged.
 from __future__ import annotations
 
 import json
+import os
 import pickle
 import sys
 from datetime import datetime, timedelta
@@ -28,7 +30,10 @@ from homeguard.vision.identity import IdentityResolver, Status, load_identity_co
 
 ROOT = data_dir() / "datasets" / "mevid"
 ANN = ROOT / "ann" / "mevid-v1-annotation-data"
-CACHE = data_dir() / "cache" / "mevid_test_embeddings.pkl"
+# Other ReID weights (file in <data>/weights/osnet/) get their own embedding cache; unset = the public MSMT17 weights.
+REID_WEIGHTS = os.environ.get("HG_REID_WEIGHTS") or None
+CACHE = data_dir() / "cache" / (f"mevid_test_embeddings_{Path(REID_WEIGHTS).stem}.pkl" if REID_WEIGHTS
+                                else "mevid_test_embeddings.pkl")
 CHIP_FPS, PROC_FPS = 30.0, 10.0
 STEP = int(CHIP_FPS / PROC_FPS)          # every 3rd chip is a processed frame
 FAST, SLOW, MIN_PX = 2, 15, 64           # pipeline.yaml reid_new_every_n, reid_every_n, min_reid_height_px
@@ -53,7 +58,7 @@ def embed() -> None:
     import cv2
 
     from homeguard.vision.reid import ReidEncoder, load_reid_config
-    enc = ReidEncoder(load_reid_config())
+    enc = ReidEncoder(load_reid_config(weights=REID_WEIGHTS))
     result = {}
     for i, t in enumerate(tracklets()):
         crops, idx, heights = [], [], []

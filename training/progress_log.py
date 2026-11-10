@@ -10,6 +10,7 @@ from __future__ import annotations
 
 import fcntl
 import logging
+import os
 import re
 import subprocess
 import time
@@ -40,6 +41,8 @@ def update(name: str, status: str, epoch: str = "", latest: str = "", best: str 
            push: bool = True) -> None:
     """Replace (or add) the row for `name`, then commit and push the file. Never raises: a failed push must not
     kill a training run that has been going for two days."""
+    if os.environ.get("HG_TRAINING_LOG") == "0":  # smoke tests: do not write or commit anything
+        return
     lock_path = REPO / ".git" / "training_log.lock"
     try:
         with lock_path.open("w") as lock:

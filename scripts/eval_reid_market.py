@@ -116,6 +116,7 @@ def ranked_figure(q_paths, g_paths, qf, gf, q_pids, g_pids, q_cams, g_cams, out:
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("--model", help="override reid.yaml, e.g. osnet_x0_25")
+    parser.add_argument("--weights", help="weights file in <data>/weights/osnet/ (default: the public MSMT17 one)")
     parser.add_argument("--fp32", action="store_true")
     parser.add_argument("--flip", action="store_true", help="test-time flip averaging")
     parser.add_argument("--backend", default="torch", choices=["torch", "tensorrt", "onnx", "openvino"])
@@ -124,7 +125,7 @@ def main() -> None:
     args = parser.parse_args()
     setup_logging()
 
-    cfg = load_reid_config(model=args.model, half=False if args.fp32 else None, flip=True if args.flip else None,
+    cfg = load_reid_config(model=args.model, weights=args.weights, half=False if args.fp32 else None, flip=True if args.flip else None,
                            backend=args.backend, device=args.device)
     enc = ReidEncoder(cfg)
     q_paths, q_pids, q_cams = load_split("query", drop_junk=False)

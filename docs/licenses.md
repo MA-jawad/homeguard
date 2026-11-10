@@ -31,6 +31,7 @@ Libraries: from the installed packages' metadata (`importlib.metadata`, versions
 | starlette (1.10.0), uvicorn (0.54.0) | BSD-3-Clause | Dashboard server. |
 | nncf (3.4.0) | Apache-2.0 | OpenVINO INT8 quantisation (optional `openvino` extra). |
 | huggingface_hub CLI (1.0.1, run with `uvx`, not a project dependency) | Apache-2.0 | Only to download the ExDark copy. |
+| mlflow-skinny (3.18.0), pyarrow (26.0.1) | Apache-2.0 | `train` dependency group only (experiment tracking, reading the COCO parquet copy). |
 
 ## Models
 
@@ -39,6 +40,9 @@ Libraries: from the installed packages' metadata (`importlib.metadata`, versions
 | YOLO26 n/s/m (+ pose) weights, Ultralytics | AGPL-3.0 (or Enterprise) | detection, pose | Same as the library. |
 | InsightFace buffalo_l / buffalo_s (SCRFD + ArcFace) | **Non-commercial research use only** (InsightFace README) | optional face recognition | **Blocks commercial use.** Optional feature, off by default. |
 | OSNet weights (huggingface.co/kaiyangzhou/osnet) | Repo licence MIT, but trained on **MSMT17**, whose terms are research-only via a signed agreement | optional body ReID | **verify** whether the weights inherit MSMT17's terms. Treat as non-commercial. |
+| YOLO26 l / x and m / l / x-pose (accuracy batch, 2026-11-10) | AGPL-3.0 (or Enterprise), same as n/s/m | accuracy profile candidates | From Ultralytics' Hugging Face copy; SHA-256 = the LFS ids, in `src/homeguard/models.py`. |
+| InsightFace antelopev2 (SCRFD-10G + ArcFace R100 Glint360K) | **Non-commercial research use only** (same terms as buffalo_l) | accuracy-profile face candidate | Optional feature, off by default. |
+| Detector / OSNet fine-tuned by us in the accuracy batch | Ours, but trained on CrowdHuman, MOT20, NightOwls, ExDark (non-commercial terms) | accuracy profile | **Non-commercial**; not distributed (weights stay out of Git and the download). |
 | Fight GRU (ours, `~/hg-data/weights/actions/fight_gru.pt`) | Ours, but trained on Surveillance Camera Fight (YouTube footage; see below) | fight detection | Don't ship the trained weights in a commercial product without clearing the training data. |
 
 ## Datasets (used on the lab PC; none are in the repo)
@@ -58,6 +62,13 @@ Libraries: from the installed packages' metadata (`importlib.metadata`, versions
 | COCO train2017 (3,500-image subset) | Annotations CC BY 4.0; images under Flickr licences (COCO terms of use) | day images in the night fine-tune mix and its validation (2026-11-03) | No. Downloaded one by one from images.cocodataset.org. |
 | Surveillance Camera Fight (Aktı et al., 2019) | See the repo's LICENSE (already used in Phase 9) | consistency check of the pose stage (2026-11-03) | No. |
 | Surveillance Camera Fight, MOT17 (hard negatives) | see above | fight GRU training | No. |
+| COCO train2017 (full, 118,287 images) (2026-11-10) | Annotations CC BY 4.0; images under Flickr licences (COCO terms) | accuracy detector training (all 80 classes) | No. Images taken from the Hugging Face copy `detection-datasets/coco` (parquet holding the original JPEG bytes: its val shard was checked byte-identical to our official val2017, 2,476/2,476) because images.cocodataset.org throttled us to ~20 KB/s. Labels from the official `instances_train2017.json`. |
+| CrowdHuman (Megvii, 2018) | **Non-commercial research and education only; do not distribute the images** (crowdhuman.org download page, read 2026-11-10; HF card: CC BY-NC 4.0). No form or account | person detector training (official train) + val/test (official val split in two) | No. From the first author's Hugging Face repo `sshao0516/CrowdHuman` (same file names; the official Google Drive links were quota-blocked), SHA-256 checked. Weights trained on it are non-commercial. |
+| MOT20 (MOTChallenge) | **CC BY-NC-SA 3.0** | person detector training (MOT20-01/03/05) and val (MOT20-02) | No. Direct download from motchallenge.net. |
+| NightOwls (University of Oxford) | **Non-commercial use only, no redistribution, cite the dataset**; derivative works allowed only as abstract representations (nightowls-dataset.org/download, read 2026-11-10). No registration | night detector training (official training) + val/test (official validation split in two by video) | No. Direct links on thor.robots.ox.ac.uk. Trained weights are non-commercial. |
+| RandPerson (Wang et al., ACM MM 2020) | Repo licence Apache-2.0; the dataset's own terms are not stated separately. **Synthetic people** (no real person) | extra ReID training source | No. Google Drive subset (132,145 images) linked from github.com/VideoObjectSearch/RandPerson. |
+| HMDB-51 (Kuehne et al., ICCV 2011) | **CC BY 4.0** (official page serre.lab.brown.edu/hmdb51.html, read 2026-11-10) | action-model fine-tune (fall_floor, punch, kick, hit, push, normal actions) | No. Official Google Drive file; the official page also lists the ZIP repack `MichiganNLP/hmdb`. Credit "HMDB51, H. Kuehne et al., CC BY 4.0". |
+| BDD100K, LLVIP, Roboflow Universe | Account or request form | **Not used** (docs/data_requests.md) | — |
 | DukeMTMC-reID | Withdrawn by its authors over privacy | **Not used** | — |
 | RWF-2000, UCF-Crime, Hockey/Movies Fight, NTU RGB+D | See `docs/data_requests.md` | not used yet | — |
 
