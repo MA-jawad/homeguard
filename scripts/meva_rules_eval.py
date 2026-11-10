@@ -76,8 +76,11 @@ def main() -> None:
         for r in table:
             if r["alerts_high"] or r["alerts_low"] or r["review"]:
                 print(f"   {r['rule']:28s} high {r['alerts_high']:3d}  low {r['alerts_low']:3d}  review {r['review']:3d}")
-    if args.json:
-        args.json.write_text(json.dumps({"date": datetime.now().isoformat(timespec="seconds"), **out}, indent=1))
+    # Always kept (the fired list is what the hand check of instant alerts reads), tagged with the model set.
+    path = args.json or data_dir() / "logs" / f"meva_rules_{eval_models.name()}_{datetime.now():%Y%m%d_%H%M%S}.json"
+    path.write_text(json.dumps({"date": datetime.now().isoformat(timespec="seconds"), "models": eval_models.name(),
+                                **out}, indent=1))
+    print("result ->", path)
 
 
 if __name__ == "__main__":

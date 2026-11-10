@@ -14,3 +14,8 @@ jobs:
     cmd: env HG_EVAL_MODELS=pose_x uv run --no-sync python scripts/recall_suite.py semi
   - name: track_stock_x960
     cmd: uv run --no-sync python scripts/eval_tracking.py --experiments bytetrack_yolo26x_960
+  - name: posex_meva_rules_dev
+    after: posex_meva_cache_dev
+    cmd: env HG_EVAL_MODELS=pose_x uv run --no-sync python scripts/meva_rules_eval.py dev_seen dev_labelled
+  - name: baseline_meva_rules_dev
+    cmd: uv run --no-sync python scripts/meva_rules_eval.py dev_seen dev_labelled
