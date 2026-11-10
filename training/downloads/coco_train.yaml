@@ -1,0 +1,6 @@
+# COCO 2017 train images (118,287 images). Annotations CC BY 4.0, images under Flickr licences (COCO terms).
+# The annotations zip is already in ~/hg-data/datasets/coco_val2017/downloads (it holds train and val).
+items:
+  - url: http://images.cocodataset.org/zips/train2017.zip
+    dest: datasets/coco_train2017/downloads/train2017.zip
+    extract_to: datasets/coco_train2017/images

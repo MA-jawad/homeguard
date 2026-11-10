@@ -1,0 +1,6 @@
+# MOT20 (MOTChallenge): 4 train sequences of dense crowds from fixed, elevated cameras (CCTV angle). CC BY-NC-SA 3.0.
+# Used as extra person TRAINING data for the accuracy detector. MOT17 (the test set) is a different set of scenes.
+items:
+  - url: https://motchallenge.net/data/MOT20.zip
+    dest: datasets/mot20/downloads/MOT20.zip
+    extract_to: datasets/mot20

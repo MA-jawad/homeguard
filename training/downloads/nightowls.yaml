@@ -1,0 +1,12 @@
+# NightOwls (University of Oxford): night pedestrians from a car camera. Non-commercial use only, no redistribution,
+# cite the dataset (terms on https://www.nightowls-dataset.org/download/, no registration). We keep the zips and read
+# a subsample of frames straight out of them (the frames come from video, so neighbours are near-duplicates).
+items:
+  - url: http://thor.robots.ox.ac.uk/~vgg/data/nightowls/python/nightowls_training.json
+    dest: datasets/nightowls/downloads/nightowls_training.json
+  - url: http://thor.robots.ox.ac.uk/~vgg/data/nightowls/python/nightowls_validation.json
+    dest: datasets/nightowls/downloads/nightowls_validation.json
+  - url: http://thor.robots.ox.ac.uk/~vgg/data/nightowls/python/nightowls_validation.zip
+    dest: datasets/nightowls/downloads/nightowls_validation.zip
+  - url: http://thor.robots.ox.ac.uk/~vgg/data/nightowls/python/nightowls_training.zip
+    dest: datasets/nightowls/downloads/nightowls_training.zip

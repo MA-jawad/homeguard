@@ -11,6 +11,7 @@ HomeGuard is a personal, non-commercial project; a commercial product would need
 
     uv run python training/download_face_models.py                 # buffalo_l (default)
     uv run python training/download_face_models.py --pack buffalo_s
+    uv run python training/download_face_models.py --pack antelopev2   # SCRFD-10G + ArcFace R100 (Glint360K)
 """
 
 from __future__ import annotations
@@ -28,12 +29,12 @@ from homeguard.logging_setup import setup_logging
 log = logging.getLogger("download_face_models")
 
 URL = "https://github.com/deepinsight/insightface/releases/download/v0.7/{pack}.zip"
-KEEP_PREFIXES = ("det_", "w600k_")
+KEEP_PREFIXES = ("det_", "w600k_", "scrfd_", "glintr")  # antelopev2: scrfd_10g_bnkps + glintr100
 
 
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    parser.add_argument("--pack", default="buffalo_l", choices=["buffalo_l", "buffalo_s"])
+    parser.add_argument("--pack", default="buffalo_l", choices=["buffalo_l", "buffalo_s", "antelopev2"])
     args = parser.parse_args()
     setup_logging(log_file=data_dir() / "logs" / "download_face_models.log")
 

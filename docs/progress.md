@@ -2,7 +2,7 @@
 
 Short status for reading on a phone. Detailed numbers: `docs/metrics.md`; choices: `docs/decisions.md`.
 
-_Last update: 2026-11-08 (batch 4: night attempt 3, platforms, multi-camera identity, robustness, data requests)_
+_Last update: 2026-11-10 (accuracy batch, in progress: long downloads and trainings; live numbers in `docs/training_log.md`)_
 
 ## Reading the git log: commits whose message is not the whole story
 
@@ -14,6 +14,21 @@ Pushed history is never rewritten (other clones would break), so the corrections
 | `c835684` (2026-11-08 03:24) | "Power-cut simulator (strace replay), guarded after it damaged real model weights" | **Incident, my fault.** At ~03:10 the first, never-committed version of the simulator followed the test folder's link to `~/hg-data/weights` and truncated or deleted the files the system had open: `yolo26s-pose.pt`, `actions/fight_gru_hardneg.pt` and the TensorRT engines. It also broke the fresh-days run going on at that moment (stopped at clip 11; that partial output was thrown away). | Same commit: the simulator only touches files really inside its folder (`inside()` + symlink checks, `tests/test_power_cut_sim.py`). Restored: pose model re-downloaded and bit-identical on a dev clip (6,120 skeletons, 0.0 px difference); fight GRU retrained with its seeded script, identical training results and dev counts; engines rebuilt on first use. Since then the weights' checksums are compared after every simulation. The fresh run was restarted unchanged: results in `60496ad`. No data outside the weights folder was touched; nothing private exists on this PC. |
 | `20e040b` (2026-11-08) | "Power cut (simulated): database survives, clips mostly do not" | **Its clip numbers were wrong** ("31-49 % of events keep a clip"). The simulator dropped every file call that strace splits over two lines (common with several threads), so it under-counted losses; with the parser fixed, the same code keeps 0 % in the worst case (67-81 of ~160 events in the typical ext4 case). | `5ef49c3`: parser fixed and tested, before/after re-run with the same simulator (0/157 -> 146/146), correction noted in `docs/metrics.md`. |
 | `6a7cd8d` (2026-11-08) | "Fall recall on the held-out set ... 27/76 -> shipped 28/76" | Correct, but the shipped fall model is NOT in the repository or the download (weights stay out of git), so a fresh install uses the rule alone (27/76). | `docs/limitations.md`, start-up log line (`182106f`). |
+
+## Batch 2026-11-10: accuracy first (in progress)
+New priority from you: accuracy over speed, an `accuracy` profile on a good GPU, long trainings allowed. Long jobs write
+their own rows to `docs/training_log.md` (committed by the job after every epoch), so a shutdown never loses a result.
+  - [x] Splits and ship rules PRE-REGISTERED before any training: `configs/eval/accuracy_splits.yaml` (detector day,
+    night, router, pose, ReID, actions, MEVA). The ExDark test split and the MEVA test/fresh days are marked "already seen";
+    the clean night test is a NightOwls half nobody has looked at; MEVA days from 2018-03-14 not yet used stay untouched.
+  - [x] Downloads started (resumable, SHA-256 recorded, `training/fetch.py`): COCO train2017 (18 GB), CrowdHuman (from the
+    first author's Hugging Face copy; the official Google Drive links were quota-blocked), MOT20, NightOwls (185 GB),
+    InsightFace antelopev2, RandPerson (synthetic ReID). Gated, so NOT used: BDD100K, LLVIP, Roboflow Universe (account key):
+    added to data_requests.md.
+  - [x] Tooling: `training/train_detector.py` (resume from last.pt, one MLflow run per job across resumes, per-epoch log),
+    `training/run_queue.py` (one GPU job after another, retries = resumes), MOT17 detection test set
+    (`training/prepare_mot17_det.py`, 533 frames), detector sweep over sizes x input sizes (`scripts/benchmark_detect.py --imgsz ... --mot17`).
+    MLflow (`mlflow-skinny`, group `train`); uv needed torchreid's static metadata declared to re-lock.
 
 ## Batch 2026-11-08 (4): night attempt 3, platforms, multi-camera identity, robustness, data requests
   - [x] 2a Install check per platform with uv's resolver (`uv pip compile --python-platform`, the locked requirements): Windows x86_64 resolves; **macOS could not install at all** (nvidia-curand and onnxruntime-gpu have no macOS wheels; torch 2.15 needs macOS 14+); Linux aarch64 needs glibc >= 2.34 (onnxruntime-gpu). Fixed: both GPU-only packages are skipped on macOS, CPU onnxruntime used there; macOS 14 arm64 now resolves (107 packages). Linux environment unchanged. Not run on a Mac.

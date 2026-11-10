@@ -211,8 +211,9 @@ class FaceTimes:
 class FaceAnalyzer:
     def __init__(self, cfg: FaceConfig) -> None:
         self.cfg = cfg
-        det_file = next(cfg.pack_dir.glob("det_*.onnx"), None)
-        rec_file = next(cfg.pack_dir.glob("w600k_*.onnx"), None)
+        # buffalo_* packs name them det_*.onnx / w600k_*.onnx; antelopev2 uses scrfd_*.onnx / glintr100.onnx.
+        det_file = next((f for pat in ("det_*.onnx", "scrfd_*.onnx") for f in sorted(cfg.pack_dir.glob(pat))), None)
+        rec_file = next((f for pat in ("w600k_*.onnx", "glintr*.onnx") for f in sorted(cfg.pack_dir.glob(pat))), None)
         if det_file is None or rec_file is None:
             raise FileNotFoundError(f"face models missing in {cfg.pack_dir}; "
                                     f"run training/download_face_models.py --pack {cfg.pack}")

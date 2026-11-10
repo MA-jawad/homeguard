@@ -5,32 +5,32 @@ resolution-markers = [
     "python_full_version >= '3.14' and sys_platform == 'win32' and extra != 'extra-9-homeguard-cpu' and extra == 'extra-9-homeguard-tensorrt'",
     "python_full_version >= '3.14' and sys_platform != 'darwin' and sys_platform != 'win32' and extra != 'extra-9-homeguard-cpu' and extra == 'extra-9-homeguard-tensorrt'",
     "python_full_version >= '3.14' and sys_platform == 'darwin' and extra != 'extra-9-homeguard-cpu' and extra == 'extra-9-homeguard-tensorrt'",
-    "python_full_version == '3.13.*' and sys_platform == 'win32' and extra != 'extra-9-homeguard-cpu' and extra == 'extra-9-homeguard-tensorrt'",
-    "python_full_version < '3.13' and sys_platform == 'win32' and extra != 'extra-9-homeguard-cpu' and extra == 'extra-9-homeguard-tensorrt'",
-    "python_full_version == '3.13.*' and sys_platform != 'darwin' and sys_platform != 'win32' and extra != 'extra-9-homeguard-cpu' and extra == 'extra-9-homeguard-tensorrt'",
-    "python_full_version < '3.13' and sys_platform != 'darwin' and sys_platform != 'win32' and extra != 'extra-9-homeguard-cpu' and extra == 'extra-9-homeguard-tensorrt'",
-    "python_full_version == '3.13.*' and sys_platform == 'darwin' and extra != 'extra-9-homeguard-cpu' and extra == 'extra-9-homeguard-tensorrt'",
-    "python_full_version < '3.13' and sys_platform == 'darwin' and extra != 'extra-9-homeguard-cpu' and extra == 'extra-9-homeguard-tensorrt'",
     "python_full_version >= '3.14' and sys_platform == 'win32' and extra == 'extra-9-homeguard-cpu' and extra != 'extra-9-homeguard-tensorrt'",
     "python_full_version >= '3.14' and sys_platform == 'linux' and extra == 'extra-9-homeguard-cpu' and extra != 'extra-9-homeguard-tensorrt'",
-    "python_full_version == '3.13.*' and sys_platform == 'win32' and extra == 'extra-9-homeguard-cpu' and extra != 'extra-9-homeguard-tensorrt'",
-    "python_full_version < '3.13' and sys_platform == 'win32' and extra == 'extra-9-homeguard-cpu' and extra != 'extra-9-homeguard-tensorrt'",
-    "python_full_version == '3.13.*' and sys_platform == 'linux' and extra == 'extra-9-homeguard-cpu' and extra != 'extra-9-homeguard-tensorrt'",
-    "python_full_version < '3.13' and sys_platform == 'linux' and extra == 'extra-9-homeguard-cpu' and extra != 'extra-9-homeguard-tensorrt'",
     "python_full_version >= '3.14' and sys_platform != 'darwin' and sys_platform != 'linux' and sys_platform != 'win32' and extra == 'extra-9-homeguard-cpu' and extra != 'extra-9-homeguard-tensorrt'",
     "python_full_version >= '3.14' and sys_platform == 'darwin' and extra == 'extra-9-homeguard-cpu' and extra != 'extra-9-homeguard-tensorrt'",
-    "python_full_version == '3.13.*' and sys_platform != 'darwin' and sys_platform != 'linux' and sys_platform != 'win32' and extra == 'extra-9-homeguard-cpu' and extra != 'extra-9-homeguard-tensorrt'",
-    "python_full_version < '3.13' and sys_platform != 'darwin' and sys_platform != 'linux' and sys_platform != 'win32' and extra == 'extra-9-homeguard-cpu' and extra != 'extra-9-homeguard-tensorrt'",
-    "python_full_version == '3.13.*' and sys_platform == 'darwin' and extra == 'extra-9-homeguard-cpu' and extra != 'extra-9-homeguard-tensorrt'",
-    "python_full_version < '3.13' and sys_platform == 'darwin' and extra == 'extra-9-homeguard-cpu' and extra != 'extra-9-homeguard-tensorrt'",
     "python_full_version >= '3.14' and sys_platform == 'win32' and extra != 'extra-9-homeguard-cpu' and extra != 'extra-9-homeguard-tensorrt'",
     "python_full_version >= '3.14' and sys_platform != 'darwin' and sys_platform != 'win32' and extra != 'extra-9-homeguard-cpu' and extra != 'extra-9-homeguard-tensorrt'",
     "python_full_version >= '3.14' and sys_platform == 'darwin' and extra != 'extra-9-homeguard-cpu' and extra != 'extra-9-homeguard-tensorrt'",
+    "python_full_version == '3.13.*' and sys_platform == 'win32' and extra != 'extra-9-homeguard-cpu' and extra == 'extra-9-homeguard-tensorrt'",
+    "python_full_version == '3.13.*' and sys_platform != 'darwin' and sys_platform != 'win32' and extra != 'extra-9-homeguard-cpu' and extra == 'extra-9-homeguard-tensorrt'",
+    "python_full_version == '3.13.*' and sys_platform == 'darwin' and extra != 'extra-9-homeguard-cpu' and extra == 'extra-9-homeguard-tensorrt'",
+    "python_full_version == '3.13.*' and sys_platform == 'win32' and extra == 'extra-9-homeguard-cpu' and extra != 'extra-9-homeguard-tensorrt'",
+    "python_full_version == '3.13.*' and sys_platform == 'linux' and extra == 'extra-9-homeguard-cpu' and extra != 'extra-9-homeguard-tensorrt'",
+    "python_full_version == '3.13.*' and sys_platform != 'darwin' and sys_platform != 'linux' and sys_platform != 'win32' and extra == 'extra-9-homeguard-cpu' and extra != 'extra-9-homeguard-tensorrt'",
+    "python_full_version == '3.13.*' and sys_platform == 'darwin' and extra == 'extra-9-homeguard-cpu' and extra != 'extra-9-homeguard-tensorrt'",
     "python_full_version == '3.13.*' and sys_platform == 'win32' and extra != 'extra-9-homeguard-cpu' and extra != 'extra-9-homeguard-tensorrt'",
-    "python_full_version < '3.13' and sys_platform == 'win32' and extra != 'extra-9-homeguard-cpu' and extra != 'extra-9-homeguard-tensorrt'",
     "python_full_version == '3.13.*' and sys_platform != 'darwin' and sys_platform != 'win32' and extra != 'extra-9-homeguard-cpu' and extra != 'extra-9-homeguard-tensorrt'",
-    "python_full_version < '3.13' and sys_platform != 'darwin' and sys_platform != 'win32' and extra != 'extra-9-homeguard-cpu' and extra != 'extra-9-homeguard-tensorrt'",
     "python_full_version == '3.13.*' and sys_platform == 'darwin' and extra != 'extra-9-homeguard-cpu' and extra != 'extra-9-homeguard-tensorrt'",
+    "python_full_version < '3.13' and sys_platform == 'win32' and extra != 'extra-9-homeguard-cpu' and extra == 'extra-9-homeguard-tensorrt'",
+    "python_full_version < '3.13' and sys_platform != 'darwin' and sys_platform != 'win32' and extra != 'extra-9-homeguard-cpu' and extra == 'extra-9-homeguard-tensorrt'",
+    "python_full_version < '3.13' and sys_platform == 'darwin' and extra != 'extra-9-homeguard-cpu' and extra == 'extra-9-homeguard-tensorrt'",
+    "python_full_version < '3.13' and sys_platform == 'win32' and extra == 'extra-9-homeguard-cpu' and extra != 'extra-9-homeguard-tensorrt'",
+    "python_full_version < '3.13' and sys_platform == 'linux' and extra == 'extra-9-homeguard-cpu' and extra != 'extra-9-homeguard-tensorrt'",
+    "python_full_version < '3.13' and sys_platform != 'darwin' and sys_platform != 'linux' and sys_platform != 'win32' and extra == 'extra-9-homeguard-cpu' and extra != 'extra-9-homeguard-tensorrt'",
+    "python_full_version < '3.13' and sys_platform == 'darwin' and extra == 'extra-9-homeguard-cpu' and extra != 'extra-9-homeguard-tensorrt'",
+    "python_full_version < '3.13' and sys_platform == 'win32' and extra != 'extra-9-homeguard-cpu' and extra != 'extra-9-homeguard-tensorrt'",
+    "python_full_version < '3.13' and sys_platform != 'darwin' and sys_platform != 'win32' and extra != 'extra-9-homeguard-cpu' and extra != 'extra-9-homeguard-tensorrt'",
     "python_full_version < '3.13' and sys_platform == 'darwin' and extra != 'extra-9-homeguard-cpu' and extra != 'extra-9-homeguard-tensorrt'",
 ]
 conflicts = [[
@@ -40,6 +40,11 @@ conflicts = [[
 
 [manifest]
 overrides = [{ name = "onnxruntime", marker = "sys_platform == 'darwin'", specifier = ">=1.31.1" }]
+
+[[manifest.dependency-metadata]]
+name = "torchreid"
+version = "1.4.0"
+requires-dist = ["chardet", "cython", "flake8", "future", "gdown", "h5py", "imageio", "isort", "matplotlib", "numpy", "opencv-python", "pillow", "scipy", "six", "tb-nightly", "yacs", "yapf"]
 
 [[package]]
 name = "absl-py"
@@ -118,6 +123,15 @@ dependencies = [
 sdist = { url = "https://files.pythonhosted.org/packages/43/65/318323f98dbee45d42dff61d8f047181bc6f2268a9068cfad035a46be5af/beautifulsoup4-4.15.0.tar.gz", hash = "sha256:288e3ca7d54b06f2ac191970bc275c1939cb46d450b255bf6718b04aa37ab4f7", size = 632571, upload-time = "2026-06-07T16:44:20.453Z" }
 wheels = [
     { url = "https://files.pythonhosted.org/packages/88/c6/92fcd42f1ba33e1184263f25bfabf3d27c383410470f169e4b8163bf9c17/beautifulsoup4-4.15.0-py3-none-any.whl", hash = "sha256:d6f88de62e1d4e38ecb1077eb9724cd0eff29d2a08ca16a401e9b9e93f117cf9", size = 109924, upload-time = "2026-06-07T16:44:21.566Z" },
+]
+
+[[package]]
+name = "cachetools"
+version = "7.3.0"
+source = { registry = "https://pypi.org/simple" }
+sdist = { url = "https://files.pythonhosted.org/packages/5f/6b/6c1553e1e8f672f9423344a1915aad1537439ad3d14a3fbc1a02159cfd94/cachetools-7.3.0.tar.gz", hash = "sha256:3f63fc208410f0c3a3b37883c4903ecdacd6f0b259134e6d2e82debd5b2e01de", size = 48563, upload-time = "2026-11-05T20:38:46.434Z" }
+wheels = [
+    { url = "https://files.pythonhosted.org/packages/29/aa/e54a49d0927b2fa7b86bc94dbde57125e38e8cfca7a31b6764e8dbf35e9f/cachetools-7.3.0-py3-none-any.whl", hash = "sha256:2105787c94619bde7072624fec0fe7b8a08bb7bf6c757c318f8925573c6f07c9", size = 19575, upload-time = "2026-11-05T20:38:44.928Z" },
 ]
 
 [[package]]
@@ -561,7 +575,7 @@ name = "cuda-bindings"
 version = "13.4.4"
 source = { registry = "https://pypi.org/simple" }
 dependencies = [
-    { name = "cuda-pathfinder", marker = "extra != 'extra-9-homeguard-cpu' or extra == 'extra-9-homeguard-tensorrt'" },
+    { name = "cuda-pathfinder", marker = "(sys_platform != 'darwin' and sys_platform != 'win32' and extra != 'extra-9-homeguard-cpu') or (extra == 'extra-9-homeguard-cpu' and extra == 'extra-9-homeguard-tensorrt')" },
 ]
 wheels = [
     { url = "https://files.pythonhosted.org/packages/d7/38/87909f62598d02d9e5c536326aed1755f6bfa190285507b962bb601e0005/cuda_bindings-13.4.4-cp312-cp312-manylinux_2_24_aarch64.manylinux_2_28_aarch64.whl", hash = "sha256:b346bfe1dda49537537c06cc4727b2210d949d8aee883cb591bca46581629d00", size = 6488222, upload-time = "2026-10-14T12:35:20.703Z" },
@@ -608,40 +622,40 @@ wheels = [
 
 [package.optional-dependencies]
 cublas = [
-    { name = "nvidia-cublas", marker = "(platform_machine == 'aarch64' and sys_platform == 'linux' and extra != 'extra-9-homeguard-cpu') or (platform_machine == 'x86_64' and sys_platform == 'linux' and extra != 'extra-9-homeguard-cpu') or (platform_machine == 'AMD64' and sys_platform == 'win32' and extra != 'extra-9-homeguard-cpu') or (extra == 'extra-9-homeguard-cpu' and extra == 'extra-9-homeguard-tensorrt')" },
-    { name = "nvidia-cuda-nvrtc", marker = "(platform_machine == 'aarch64' and sys_platform == 'linux' and extra != 'extra-9-homeguard-cpu') or (platform_machine == 'x86_64' and sys_platform == 'linux' and extra != 'extra-9-homeguard-cpu') or (platform_machine == 'AMD64' and sys_platform == 'win32' and extra != 'extra-9-homeguard-cpu') or (extra == 'extra-9-homeguard-cpu' and extra == 'extra-9-homeguard-tensorrt')" },
+    { name = "nvidia-cublas", marker = "(platform_machine == 'aarch64' and sys_platform == 'linux' and extra != 'extra-9-homeguard-cpu') or (platform_machine == 'x86_64' and sys_platform == 'linux' and extra != 'extra-9-homeguard-cpu') or (extra == 'extra-9-homeguard-cpu' and extra == 'extra-9-homeguard-tensorrt')" },
+    { name = "nvidia-cuda-nvrtc", marker = "(platform_machine == 'aarch64' and sys_platform == 'linux' and extra != 'extra-9-homeguard-cpu') or (platform_machine == 'x86_64' and sys_platform == 'linux' and extra != 'extra-9-homeguard-cpu') or (extra == 'extra-9-homeguard-cpu' and extra == 'extra-9-homeguard-tensorrt')" },
 ]
 cudart = [
-    { name = "nvidia-cuda-runtime", marker = "(platform_machine == 'aarch64' and sys_platform == 'linux' and extra != 'extra-9-homeguard-cpu') or (platform_machine == 'x86_64' and sys_platform == 'linux' and extra != 'extra-9-homeguard-cpu') or (platform_machine == 'AMD64' and sys_platform == 'win32' and extra != 'extra-9-homeguard-cpu') or (extra == 'extra-9-homeguard-cpu' and extra == 'extra-9-homeguard-tensorrt')" },
+    { name = "nvidia-cuda-runtime", marker = "(platform_machine == 'aarch64' and sys_platform == 'linux' and extra != 'extra-9-homeguard-cpu') or (platform_machine == 'x86_64' and sys_platform == 'linux' and extra != 'extra-9-homeguard-cpu') or (extra == 'extra-9-homeguard-cpu' and extra == 'extra-9-homeguard-tensorrt')" },
 ]
 cufft = [
-    { name = "nvidia-cufft", marker = "(platform_machine == 'aarch64' and sys_platform == 'linux' and extra != 'extra-9-homeguard-cpu') or (platform_machine == 'x86_64' and sys_platform == 'linux' and extra != 'extra-9-homeguard-cpu') or (platform_machine == 'AMD64' and sys_platform == 'win32' and extra != 'extra-9-homeguard-cpu') or (extra == 'extra-9-homeguard-cpu' and extra == 'extra-9-homeguard-tensorrt')" },
-    { name = "nvidia-nvjitlink", marker = "(platform_machine == 'aarch64' and sys_platform == 'linux' and extra != 'extra-9-homeguard-cpu') or (platform_machine == 'x86_64' and sys_platform == 'linux' and extra != 'extra-9-homeguard-cpu') or (platform_machine == 'AMD64' and sys_platform == 'win32' and extra != 'extra-9-homeguard-cpu') or (extra == 'extra-9-homeguard-cpu' and extra == 'extra-9-homeguard-tensorrt')" },
+    { name = "nvidia-cufft", marker = "(platform_machine == 'aarch64' and sys_platform == 'linux' and extra != 'extra-9-homeguard-cpu') or (platform_machine == 'x86_64' and sys_platform == 'linux' and extra != 'extra-9-homeguard-cpu') or (extra == 'extra-9-homeguard-cpu' and extra == 'extra-9-homeguard-tensorrt')" },
+    { name = "nvidia-nvjitlink", marker = "(platform_machine == 'aarch64' and sys_platform == 'linux' and extra != 'extra-9-homeguard-cpu') or (platform_machine == 'x86_64' and sys_platform == 'linux' and extra != 'extra-9-homeguard-cpu') or (extra == 'extra-9-homeguard-cpu' and extra == 'extra-9-homeguard-tensorrt')" },
 ]
 cufile = [
     { name = "nvidia-cufile", marker = "(platform_machine == 'aarch64' and sys_platform == 'linux' and extra != 'extra-9-homeguard-cpu') or (platform_machine == 'x86_64' and sys_platform == 'linux' and extra != 'extra-9-homeguard-cpu') or (extra == 'extra-9-homeguard-cpu' and extra == 'extra-9-homeguard-tensorrt')" },
 ]
 cupti = [
-    { name = "nvidia-cuda-cupti", marker = "(platform_machine == 'aarch64' and sys_platform == 'linux' and extra != 'extra-9-homeguard-cpu') or (platform_machine == 'x86_64' and sys_platform == 'linux' and extra != 'extra-9-homeguard-cpu') or (platform_machine == 'AMD64' and sys_platform == 'win32' and extra != 'extra-9-homeguard-cpu') or (extra == 'extra-9-homeguard-cpu' and extra == 'extra-9-homeguard-tensorrt')" },
+    { name = "nvidia-cuda-cupti", marker = "(platform_machine == 'aarch64' and sys_platform == 'linux' and extra != 'extra-9-homeguard-cpu') or (platform_machine == 'x86_64' and sys_platform == 'linux' and extra != 'extra-9-homeguard-cpu') or (extra == 'extra-9-homeguard-cpu' and extra == 'extra-9-homeguard-tensorrt')" },
 ]
 cusolver = [
-    { name = "nvidia-cublas", marker = "(platform_machine == 'aarch64' and sys_platform == 'linux' and extra != 'extra-9-homeguard-cpu') or (platform_machine == 'x86_64' and sys_platform == 'linux' and extra != 'extra-9-homeguard-cpu') or (platform_machine == 'AMD64' and sys_platform == 'win32' and extra != 'extra-9-homeguard-cpu') or (extra == 'extra-9-homeguard-cpu' and extra == 'extra-9-homeguard-tensorrt')" },
-    { name = "nvidia-cusolver", marker = "(platform_machine == 'aarch64' and sys_platform == 'linux' and extra != 'extra-9-homeguard-cpu') or (platform_machine == 'x86_64' and sys_platform == 'linux' and extra != 'extra-9-homeguard-cpu') or (platform_machine == 'AMD64' and sys_platform == 'win32' and extra != 'extra-9-homeguard-cpu') or (extra == 'extra-9-homeguard-cpu' and extra == 'extra-9-homeguard-tensorrt')" },
-    { name = "nvidia-cusparse", marker = "(platform_machine == 'aarch64' and sys_platform == 'linux' and extra != 'extra-9-homeguard-cpu') or (platform_machine == 'x86_64' and sys_platform == 'linux' and extra != 'extra-9-homeguard-cpu') or (platform_machine == 'AMD64' and sys_platform == 'win32' and extra != 'extra-9-homeguard-cpu') or (extra == 'extra-9-homeguard-cpu' and extra == 'extra-9-homeguard-tensorrt')" },
-    { name = "nvidia-nvjitlink", marker = "(platform_machine == 'aarch64' and sys_platform == 'linux' and extra != 'extra-9-homeguard-cpu') or (platform_machine == 'x86_64' and sys_platform == 'linux' and extra != 'extra-9-homeguard-cpu') or (platform_machine == 'AMD64' and sys_platform == 'win32' and extra != 'extra-9-homeguard-cpu') or (extra == 'extra-9-homeguard-cpu' and extra == 'extra-9-homeguard-tensorrt')" },
+    { name = "nvidia-cublas", marker = "(platform_machine == 'aarch64' and sys_platform == 'linux' and extra != 'extra-9-homeguard-cpu') or (platform_machine == 'x86_64' and sys_platform == 'linux' and extra != 'extra-9-homeguard-cpu') or (extra == 'extra-9-homeguard-cpu' and extra == 'extra-9-homeguard-tensorrt')" },
+    { name = "nvidia-cusolver", marker = "(platform_machine == 'aarch64' and sys_platform == 'linux' and extra != 'extra-9-homeguard-cpu') or (platform_machine == 'x86_64' and sys_platform == 'linux' and extra != 'extra-9-homeguard-cpu') or (extra == 'extra-9-homeguard-cpu' and extra == 'extra-9-homeguard-tensorrt')" },
+    { name = "nvidia-cusparse", marker = "(platform_machine == 'aarch64' and sys_platform == 'linux' and extra != 'extra-9-homeguard-cpu') or (platform_machine == 'x86_64' and sys_platform == 'linux' and extra != 'extra-9-homeguard-cpu') or (extra == 'extra-9-homeguard-cpu' and extra == 'extra-9-homeguard-tensorrt')" },
+    { name = "nvidia-nvjitlink", marker = "(platform_machine == 'aarch64' and sys_platform == 'linux' and extra != 'extra-9-homeguard-cpu') or (platform_machine == 'x86_64' and sys_platform == 'linux' and extra != 'extra-9-homeguard-cpu') or (extra == 'extra-9-homeguard-cpu' and extra == 'extra-9-homeguard-tensorrt')" },
 ]
 cusparse = [
-    { name = "nvidia-cusparse", marker = "(platform_machine == 'aarch64' and sys_platform == 'linux' and extra != 'extra-9-homeguard-cpu') or (platform_machine == 'x86_64' and sys_platform == 'linux' and extra != 'extra-9-homeguard-cpu') or (platform_machine == 'AMD64' and sys_platform == 'win32' and extra != 'extra-9-homeguard-cpu') or (extra == 'extra-9-homeguard-cpu' and extra == 'extra-9-homeguard-tensorrt')" },
-    { name = "nvidia-nvjitlink", marker = "(platform_machine == 'aarch64' and sys_platform == 'linux' and extra != 'extra-9-homeguard-cpu') or (platform_machine == 'x86_64' and sys_platform == 'linux' and extra != 'extra-9-homeguard-cpu') or (platform_machine == 'AMD64' and sys_platform == 'win32' and extra != 'extra-9-homeguard-cpu') or (extra == 'extra-9-homeguard-cpu' and extra == 'extra-9-homeguard-tensorrt')" },
+    { name = "nvidia-cusparse", marker = "(platform_machine == 'aarch64' and sys_platform == 'linux' and extra != 'extra-9-homeguard-cpu') or (platform_machine == 'x86_64' and sys_platform == 'linux' and extra != 'extra-9-homeguard-cpu') or (extra == 'extra-9-homeguard-cpu' and extra == 'extra-9-homeguard-tensorrt')" },
+    { name = "nvidia-nvjitlink", marker = "(platform_machine == 'aarch64' and sys_platform == 'linux' and extra != 'extra-9-homeguard-cpu') or (platform_machine == 'x86_64' and sys_platform == 'linux' and extra != 'extra-9-homeguard-cpu') or (extra == 'extra-9-homeguard-cpu' and extra == 'extra-9-homeguard-tensorrt')" },
 ]
 nvjitlink = [
-    { name = "nvidia-nvjitlink", marker = "(platform_machine == 'aarch64' and sys_platform == 'linux' and extra != 'extra-9-homeguard-cpu') or (platform_machine == 'x86_64' and sys_platform == 'linux' and extra != 'extra-9-homeguard-cpu') or (platform_machine == 'AMD64' and sys_platform == 'win32' and extra != 'extra-9-homeguard-cpu') or (extra == 'extra-9-homeguard-cpu' and extra == 'extra-9-homeguard-tensorrt')" },
+    { name = "nvidia-nvjitlink", marker = "(platform_machine == 'aarch64' and sys_platform == 'linux' and extra != 'extra-9-homeguard-cpu') or (platform_machine == 'x86_64' and sys_platform == 'linux' and extra != 'extra-9-homeguard-cpu') or (extra == 'extra-9-homeguard-cpu' and extra == 'extra-9-homeguard-tensorrt')" },
 ]
 nvrtc = [
-    { name = "nvidia-cuda-nvrtc", marker = "(platform_machine == 'aarch64' and sys_platform == 'linux' and extra != 'extra-9-homeguard-cpu') or (platform_machine == 'x86_64' and sys_platform == 'linux' and extra != 'extra-9-homeguard-cpu') or (platform_machine == 'AMD64' and sys_platform == 'win32' and extra != 'extra-9-homeguard-cpu') or (extra == 'extra-9-homeguard-cpu' and extra == 'extra-9-homeguard-tensorrt')" },
+    { name = "nvidia-cuda-nvrtc", marker = "(platform_machine == 'aarch64' and sys_platform == 'linux' and extra != 'extra-9-homeguard-cpu') or (platform_machine == 'x86_64' and sys_platform == 'linux' and extra != 'extra-9-homeguard-cpu') or (extra == 'extra-9-homeguard-cpu' and extra == 'extra-9-homeguard-tensorrt')" },
 ]
 nvtx = [
-    { name = "nvidia-nvtx", marker = "(platform_machine == 'aarch64' and sys_platform == 'linux' and extra != 'extra-9-homeguard-cpu') or (platform_machine == 'x86_64' and sys_platform == 'linux' and extra != 'extra-9-homeguard-cpu') or (platform_machine == 'AMD64' and sys_platform == 'win32' and extra != 'extra-9-homeguard-cpu') or (extra == 'extra-9-homeguard-cpu' and extra == 'extra-9-homeguard-tensorrt')" },
+    { name = "nvidia-nvtx", marker = "(platform_machine == 'aarch64' and sys_platform == 'linux' and extra != 'extra-9-homeguard-cpu') or (platform_machine == 'x86_64' and sys_platform == 'linux' and extra != 'extra-9-homeguard-cpu') or (extra == 'extra-9-homeguard-cpu' and extra == 'extra-9-homeguard-tensorrt')" },
 ]
 
 [[package]]
@@ -685,6 +699,22 @@ wheels = [
     { url = "https://files.pythonhosted.org/packages/9c/66/37892a8999d6bbd3f92d691a9701cb720c8ddd6171e16f5148eee6e8cb7f/cython-3.3.0-cp39-abi3-win32.whl", hash = "sha256:90869072e50b7c8904fe1dd7810321ae901fd5637a6eec6646ed9c57f9eb1081", size = 2587733, upload-time = "2026-08-22T05:17:54.547Z" },
     { url = "https://files.pythonhosted.org/packages/19/a2/5f4d305cbd4489d21570e5491ad5c483c478cdab032853e2125c280e3bd5/cython-3.3.0-cp39-abi3-win_arm64.whl", hash = "sha256:dce56c26d388f00a19426371b6926bf2f77c5c03b71d5273e4556c68be98c2dd", size = 2608078, upload-time = "2026-08-22T05:17:56.386Z" },
     { url = "https://files.pythonhosted.org/packages/bf/77/67b0b24e45073a699610e50f00c18474ff9b09ea29ecc95083bdf5e60acd/cython-3.3.0-py3-none-any.whl", hash = "sha256:9b24b5c8cd536946b62086fcafee6d5509d3f549f72d553d2336af87ffbe0da1", size = 1349151, upload-time = "2026-08-22T05:16:36.741Z" },
+]
+
+[[package]]
+name = "databricks-sdk"
+version = "0.164.0"
+source = { registry = "https://pypi.org/simple" }
+dependencies = [
+    { name = "certifi" },
+    { name = "google-auth" },
+    { name = "protobuf" },
+    { name = "requests" },
+    { name = "urllib3" },
+]
+sdist = { url = "https://files.pythonhosted.org/packages/72/60/1486361effa6b2005ed4b9e33c120c37b25a4b25f4e49da033514a922ada/databricks_sdk-0.164.0.tar.gz", hash = "sha256:bf5d6000703af299f67c9688c86a7ec2a6e64bdabf106dc031e6f210aa264f74", size = 1257576, upload-time = "2026-11-10T04:23:42.232Z" }
+wheels = [
+    { url = "https://files.pythonhosted.org/packages/9b/d9/208cd28042bc2cd229b45e2c832de9c60660f99d2c198da1be86421fa1c7/databricks_sdk-0.164.0-py3-none-any.whl", hash = "sha256:30ba531acc6c33655ea3c8423661b5d7cdd42fb76eec187714c6924405ebdd58", size = 1199787, upload-time = "2026-11-10T04:23:40.659Z" },
 ]
 
 [[package]]
@@ -842,6 +872,43 @@ wheels = [
 ]
 
 [[package]]
+name = "gitdb"
+version = "4.0.12"
+source = { registry = "https://pypi.org/simple" }
+dependencies = [
+    { name = "smmap" },
+]
+sdist = { url = "https://files.pythonhosted.org/packages/72/94/63b0fc47eb32792c7ba1fe1b694daec9a63620db1e313033d18140c2320a/gitdb-4.0.12.tar.gz", hash = "sha256:5ef71f855d191a3326fcfbc0d5da835f26b13fbcba60c32c21091c349ffdb571", size = 394684, upload-time = "2025-01-02T07:20:46.413Z" }
+wheels = [
+    { url = "https://files.pythonhosted.org/packages/a0/61/5c78b91c3143ed5c14207f463aecfc8f9dbb5092fb2869baf37c273b2705/gitdb-4.0.12-py3-none-any.whl", hash = "sha256:67073e15955400952c6565cc3e707c554a4eea2e428946f7a4c162fab9bd9bcf", size = 62794, upload-time = "2025-01-02T07:20:43.624Z" },
+]
+
+[[package]]
+name = "gitpython"
+version = "3.2.1"
+source = { registry = "https://pypi.org/simple" }
+dependencies = [
+    { name = "gitdb" },
+]
+sdist = { url = "https://files.pythonhosted.org/packages/c0/ff/fee293f1ec3e1b64db6eb270e00964f29c086d769201474cedb8d1608930/gitpython-3.2.1.tar.gz", hash = "sha256:0f1229ec5c057bdabdeeda8bda4f17bda679ab33dbccc00f24e6a480553c8613", size = 241688, upload-time = "2026-10-14T12:20:20.589Z" }
+wheels = [
+    { url = "https://files.pythonhosted.org/packages/6b/50/2a923c4dc02522ff9567f07c67ed1deca6d5fa9474f4708168b8088dfa37/gitpython-3.2.1-py3-none-any.whl", hash = "sha256:d66b0832aa8755c1a84892937282df0befb16c97e5a64aeebd68be9c5e323f53", size = 231548, upload-time = "2026-10-14T12:20:18.844Z" },
+]
+
+[[package]]
+name = "google-auth"
+version = "2.62.1"
+source = { registry = "https://pypi.org/simple" }
+dependencies = [
+    { name = "cryptography" },
+    { name = "pyasn1-modules" },
+]
+sdist = { url = "https://files.pythonhosted.org/packages/c4/38/d79ab09dcfc1e1638d887c8f65657619d3ebc454165c558ef79355971ce3/google_auth-2.62.1.tar.gz", hash = "sha256:3c8e1ce2553784ae17fd220e6f88df3281d86ab98019278f436d06dffab17a9e", size = 398519, upload-time = "2026-11-03T03:06:03.008Z" }
+wheels = [
+    { url = "https://files.pythonhosted.org/packages/14/dd/2e11f0976ecb3ce48ef3f324837460e9ea50071fa4eb01f1e49df87d3cee/google_auth-2.62.1-py3-none-any.whl", hash = "sha256:015399a5abde39033c69404cc1c079e6d4c2de2993e164c9f4eac6e5376ad72b", size = 267975, upload-time = "2026-11-03T03:06:01.422Z" },
+]
+
+[[package]]
 name = "grpcio"
 version = "1.85.1"
 source = { registry = "https://pypi.org/simple" }
@@ -963,12 +1030,10 @@ dependencies = [
     { name = "pyyaml" },
     { name = "sqlalchemy" },
     { name = "supervision" },
-    { name = "torch", version = "2.15.0", source = { registry = "https://download.pytorch.org/whl/cpu" }, marker = "(sys_platform != 'linux' and sys_platform != 'win32' and extra == 'extra-9-homeguard-cpu') or (extra == 'extra-9-homeguard-cpu' and extra == 'extra-9-homeguard-tensorrt')" },
-    { name = "torch", version = "2.15.0", source = { registry = "https://pypi.org/simple" }, marker = "extra != 'extra-9-homeguard-cpu' or extra == 'extra-9-homeguard-tensorrt'" },
+    { name = "torch", version = "2.15.0", source = { registry = "https://pypi.org/simple" }, marker = "(sys_platform != 'linux' and sys_platform != 'win32') or extra != 'extra-9-homeguard-cpu' or extra == 'extra-9-homeguard-tensorrt'" },
     { name = "torch", version = "2.15.0+cpu", source = { registry = "https://download.pytorch.org/whl/cpu" }, marker = "(sys_platform == 'linux' and extra == 'extra-9-homeguard-cpu') or (sys_platform == 'win32' and extra == 'extra-9-homeguard-cpu') or (extra == 'extra-9-homeguard-cpu' and extra == 'extra-9-homeguard-tensorrt')" },
     { name = "torchreid" },
-    { name = "torchvision", version = "0.29.2", source = { registry = "https://download.pytorch.org/whl/cpu" }, marker = "(sys_platform != 'linux' and sys_platform != 'win32' and extra == 'extra-9-homeguard-cpu') or (extra == 'extra-9-homeguard-cpu' and extra == 'extra-9-homeguard-tensorrt')" },
-    { name = "torchvision", version = "0.29.2", source = { registry = "https://pypi.org/simple" }, marker = "extra != 'extra-9-homeguard-cpu' or extra == 'extra-9-homeguard-tensorrt'" },
+    { name = "torchvision", version = "0.29.2", source = { registry = "https://pypi.org/simple" }, marker = "(sys_platform != 'linux' and sys_platform != 'win32') or extra != 'extra-9-homeguard-cpu' or extra == 'extra-9-homeguard-tensorrt'" },
     { name = "torchvision", version = "0.29.2+cpu", source = { registry = "https://download.pytorch.org/whl/cpu" }, marker = "(sys_platform == 'linux' and extra == 'extra-9-homeguard-cpu') or (sys_platform == 'win32' and extra == 'extra-9-homeguard-cpu') or (extra == 'extra-9-homeguard-cpu' and extra == 'extra-9-homeguard-tensorrt')" },
     { name = "trackers" },
     { name = "trackeval" },
@@ -978,9 +1043,9 @@ dependencies = [
 
 [package.optional-dependencies]
 cpu = [
-    { name = "torch", version = "2.15.0", source = { registry = "https://download.pytorch.org/whl/cpu" }, marker = "(sys_platform != 'linux' and sys_platform != 'win32' and extra == 'extra-9-homeguard-cpu') or (extra == 'extra-9-homeguard-cpu' and extra == 'extra-9-homeguard-tensorrt')" },
+    { name = "torch", version = "2.15.0", source = { registry = "https://pypi.org/simple" }, marker = "(sys_platform != 'linux' and sys_platform != 'win32' and extra == 'extra-9-homeguard-cpu') or (extra == 'extra-9-homeguard-cpu' and extra == 'extra-9-homeguard-tensorrt')" },
     { name = "torch", version = "2.15.0+cpu", source = { registry = "https://download.pytorch.org/whl/cpu" }, marker = "(sys_platform == 'linux' and extra == 'extra-9-homeguard-cpu') or (sys_platform == 'win32' and extra == 'extra-9-homeguard-cpu') or (extra == 'extra-9-homeguard-cpu' and extra == 'extra-9-homeguard-tensorrt')" },
-    { name = "torchvision", version = "0.29.2", source = { registry = "https://download.pytorch.org/whl/cpu" }, marker = "(sys_platform != 'linux' and sys_platform != 'win32' and extra == 'extra-9-homeguard-cpu') or (extra == 'extra-9-homeguard-cpu' and extra == 'extra-9-homeguard-tensorrt')" },
+    { name = "torchvision", version = "0.29.2", source = { registry = "https://pypi.org/simple" }, marker = "(sys_platform != 'linux' and sys_platform != 'win32' and extra == 'extra-9-homeguard-cpu') or (extra == 'extra-9-homeguard-cpu' and extra == 'extra-9-homeguard-tensorrt')" },
     { name = "torchvision", version = "0.29.2+cpu", source = { registry = "https://download.pytorch.org/whl/cpu" }, marker = "(sys_platform == 'linux' and extra == 'extra-9-homeguard-cpu') or (sys_platform == 'win32' and extra == 'extra-9-homeguard-cpu') or (extra == 'extra-9-homeguard-cpu' and extra == 'extra-9-homeguard-tensorrt')" },
 ]
 openvino = [
@@ -994,6 +1059,9 @@ tensorrt = [
 [package.dev-dependencies]
 dev = [
     { name = "pytest" },
+]
+train = [
+    { name = "mlflow-skinny" },
 ]
 
 [package.metadata]
@@ -1031,6 +1099,7 @@ provides-extras = ["cpu", "tensorrt", "openvino"]
 
 [package.metadata.requires-dev]
 dev = [{ name = "pytest", specifier = ">=9.2.0" }]
+train = [{ name = "mlflow-skinny", specifier = ">=3.18.0" }]
 
 [[package]]
 name = "httpcore"
@@ -1094,6 +1163,19 @@ wheels = [
     { url = "https://files.pythonhosted.org/packages/04/96/15fe7ef562f7494c358cbd9b521d2da82d7a331b5513703756166478bd5f/imageio_ffmpeg-0.7.0-py3-none-manylinux2014_x86_64.whl", hash = "sha256:4e1f36bef7bedd4bc5dc25f60a8345d88f57133fa1e754f09b411ac61b854408", size = 29498414, upload-time = "2026-10-28T08:49:37.544Z" },
     { url = "https://files.pythonhosted.org/packages/0a/9a/9dccc110e8bdd825b69e3d540e3dba0c29762aaab55530273863e25c91e6/imageio_ffmpeg-0.7.0-py3-none-win32.whl", hash = "sha256:f439dc720813fb7c10aba8c5f7681d4ca4d2aeae4f35e8347d2851b81b7b0a92", size = 19652425, upload-time = "2026-10-28T08:48:15.649Z" },
     { url = "https://files.pythonhosted.org/packages/e5/55/1d50cdd78d862a30c2ce44f01cea387f77b364b21fa2fecf1590258b215b/imageio_ffmpeg-0.7.0-py3-none-win_amd64.whl", hash = "sha256:7a22b45f60321d4172bdf2bc61f716bce4c81b85727bd59c7c7e371055a6a440", size = 31247004, upload-time = "2026-10-28T08:49:09.115Z" },
+]
+
+[[package]]
+name = "importlib-metadata"
+version = "10.2.0"
+source = { registry = "https://pypi.org/simple" }
+dependencies = [
+    { name = "lazy-importer", marker = "python_full_version < '3.15'" },
+    { name = "zipp" },
+]
+sdist = { url = "https://files.pythonhosted.org/packages/a6/91/0ef39e4ef4407de276289a3759977ac3a8cc546f59c55d725750eae3f41b/importlib_metadata-10.2.0.tar.gz", hash = "sha256:9413a2029fd9ca5669d27f1386071bbfe3c7ebca0545692ec975088241fe1d79", size = 72457, upload-time = "2026-11-09T19:09:10.915Z" }
+wheels = [
+    { url = "https://files.pythonhosted.org/packages/7f/61/0c0fae37eb561d8fddb788cbae0f227051628d70d67498a8a116c1f547d7/importlib_metadata-10.2.0-py3-none-any.whl", hash = "sha256:c7a4bf1c7479601f6b8e437cfc14f4f77028ba62a8f34ae95cd93d9774dfba51", size = 34109, upload-time = "2026-11-09T19:09:09.942Z" },
 ]
 
 [[package]]
@@ -1265,6 +1347,15 @@ wheels = [
     { url = "https://files.pythonhosted.org/packages/a9/c4/1407df7512a5b36cc79840e01710dc575733c461b13ab866cae77eaf87f3/kiwisolver-1.5.1-graalpy312-graalpy250_312_native-macosx_11_0_arm64.whl", hash = "sha256:482676e5bd48d70ac99d9fc78863469845421e01184fa83f1f9366dc49f7e974", size = 134002, upload-time = "2026-08-28T10:28:08.881Z" },
     { url = "https://files.pythonhosted.org/packages/16/45/c37a21ad5c0ab581a93c55ad544721aaa1f0ae94edb29c6a678a23d013e6/kiwisolver-1.5.1-graalpy312-graalpy250_312_native-manylinux_2_24_x86_64.manylinux_2_28_x86_64.whl", hash = "sha256:072bdb15a3c19a5b5dbc8f8fb1f4e1884bf4f3507eeb4cc6334401274d37a5c0", size = 194292, upload-time = "2026-08-28T10:28:11.06Z" },
     { url = "https://files.pythonhosted.org/packages/a6/c1/69f00d627949580e43d57af0aa465df46868d7c29801c137a55374101294/kiwisolver-1.5.1-graalpy312-graalpy250_312_native-win_amd64.whl", hash = "sha256:a5a00665d1a0e26763a7338d7e911d4598fbc1d50dd0d6b7919b7dc6c5d6569f", size = 73362, upload-time = "2026-08-28T10:28:12.449Z" },
+]
+
+[[package]]
+name = "lazy-importer"
+version = "0.1.0"
+source = { registry = "https://pypi.org/simple" }
+sdist = { url = "https://files.pythonhosted.org/packages/d9/23/d2c8308466a6831043ac3518e480c2e1a06b21a13e0a8f6542ab29cf592a/lazy_importer-0.1.0.tar.gz", hash = "sha256:b2e296716ce015c0cd80e57b940e52727c5b934b34b8656d5ce06bdd0ee5fbdd", size = 84008, upload-time = "2026-10-20T00:36:58.369Z" }
+wheels = [
+    { url = "https://files.pythonhosted.org/packages/0a/28/7ded071d0975dcc6d5d106ffbf7b3ca420f7caa3b8a235fa604b6e37032a/lazy_importer-0.1.0-py3-none-any.whl", hash = "sha256:bd93fab7bef18e842eea02b839410954d37889140dc64ca4d9680aec6880c739", size = 12580, upload-time = "2026-10-20T00:36:57.176Z" },
 ]
 
 [[package]]
@@ -1534,6 +1625,39 @@ wheels = [
 ]
 
 [[package]]
+name = "mlflow-skinny"
+version = "3.18.0"
+source = { registry = "https://pypi.org/simple" }
+dependencies = [
+    { name = "anyio" },
+    { name = "cachetools" },
+    { name = "click" },
+    { name = "cloudpickle" },
+    { name = "databricks-sdk" },
+    { name = "fastapi" },
+    { name = "gitpython" },
+    { name = "importlib-metadata" },
+    { name = "opentelemetry-api" },
+    { name = "opentelemetry-proto" },
+    { name = "opentelemetry-sdk" },
+    { name = "packaging" },
+    { name = "protobuf" },
+    { name = "pydantic" },
+    { name = "python-dotenv" },
+    { name = "python-multipart" },
+    { name = "pyyaml" },
+    { name = "requests" },
+    { name = "sqlparse" },
+    { name = "starlette" },
+    { name = "typing-extensions" },
+    { name = "uvicorn" },
+]
+sdist = { url = "https://files.pythonhosted.org/packages/9c/c3/8b98f8171346c42eae45af19c979030780ee36021bd835c30427fc4f5928/mlflow_skinny-3.18.0.tar.gz", hash = "sha256:2653292a390d399ee2dd49e81380a89b16265a05747eb5ea0e6c1b7987e398dd", size = 3750581, upload-time = "2026-11-03T23:32:45.613Z" }
+wheels = [
+    { url = "https://files.pythonhosted.org/packages/b9/02/9062e57d6f78ac150c53c8e970275d1e9f4b57aeb11abdb9a24bcb43b10e/mlflow_skinny-3.18.0-py3-none-any.whl", hash = "sha256:93715e152061e0ecabcc9aa70330b296141a806de9da6b2c29cff8703b00608f", size = 4421618, upload-time = "2026-11-03T23:32:43.463Z" },
+]
+
+[[package]]
 name = "mpmath"
 version = "1.3.0"
 source = { registry = "https://pypi.org/simple" }
@@ -1675,7 +1799,7 @@ name = "nvidia-cublas"
 version = "13.4.1.3"
 source = { registry = "https://pypi.org/simple" }
 dependencies = [
-    { name = "nvidia-cuda-nvrtc", marker = "extra != 'extra-9-homeguard-cpu' or extra == 'extra-9-homeguard-tensorrt'" },
+    { name = "nvidia-cuda-nvrtc", marker = "(sys_platform != 'darwin' and sys_platform != 'win32' and extra != 'extra-9-homeguard-cpu') or (extra == 'extra-9-homeguard-cpu' and extra == 'extra-9-homeguard-tensorrt')" },
 ]
 wheels = [
     { url = "https://files.pythonhosted.org/packages/d0/a0/5cd9d4b08a8320f7ca150ee0d66c97e98092922e338336cb4b62da7500c3/nvidia_cublas-13.4.1.3-py3-none-manylinux_2_27_aarch64.whl", hash = "sha256:4eb1472bf92b741e7cf24da7978dde251b58ddec2092d9f6a04f3623eb4e9a15", size = 513048232, upload-time = "2026-07-16T09:45:07.751Z" },
@@ -1729,7 +1853,7 @@ name = "nvidia-cudnn-cu13"
 version = "9.26.0.51"
 source = { registry = "https://pypi.org/simple" }
 dependencies = [
-    { name = "nvidia-cublas", marker = "extra != 'extra-9-homeguard-cpu' or extra == 'extra-9-homeguard-tensorrt'" },
+    { name = "nvidia-cublas", marker = "(sys_platform != 'darwin' and sys_platform != 'win32' and extra != 'extra-9-homeguard-cpu') or (extra == 'extra-9-homeguard-cpu' and extra == 'extra-9-homeguard-tensorrt')" },
 ]
 wheels = [
     { url = "https://files.pythonhosted.org/packages/c5/1c/01e1dd3dec6ffe0baaff7e722b8946d867353d05a01301f128f1730fde0b/nvidia_cudnn_cu13-9.26.0.51-py3-none-manylinux_2_27_aarch64.whl", hash = "sha256:8e5b4f5eccff721416f70ecf4353172fc4d5cdd8ca869fe6f983a4a5b0147b20", size = 595329497, upload-time = "2026-09-10T16:45:39.945Z" },
@@ -1742,7 +1866,7 @@ name = "nvidia-cufft"
 version = "12.2.0.57"
 source = { registry = "https://pypi.org/simple" }
 dependencies = [
-    { name = "nvidia-nvjitlink", marker = "extra != 'extra-9-homeguard-cpu' or extra == 'extra-9-homeguard-tensorrt'" },
+    { name = "nvidia-nvjitlink", marker = "(sys_platform != 'darwin' and sys_platform != 'win32' and extra != 'extra-9-homeguard-cpu') or (extra == 'extra-9-homeguard-cpu' and extra == 'extra-9-homeguard-tensorrt')" },
 ]
 wheels = [
     { url = "https://files.pythonhosted.org/packages/07/8d/f650e6d527f9d22b5ded906c000eaebb037721c06d4ecd906df62f300979/nvidia_cufft-12.2.0.57-py3-none-manylinux2014_aarch64.manylinux_2_17_aarch64.whl", hash = "sha256:1ed438568ae1088ba2c25789d10205d4104b8b140b7bd942e39a787947a0fb74", size = 218244742, upload-time = "2026-07-16T09:47:08.76Z" },
@@ -1775,9 +1899,9 @@ name = "nvidia-cusolver"
 version = "12.2.0.11"
 source = { registry = "https://pypi.org/simple" }
 dependencies = [
-    { name = "nvidia-cublas", marker = "extra != 'extra-9-homeguard-cpu' or extra == 'extra-9-homeguard-tensorrt'" },
-    { name = "nvidia-cusparse", marker = "extra != 'extra-9-homeguard-cpu' or extra == 'extra-9-homeguard-tensorrt'" },
-    { name = "nvidia-nvjitlink", marker = "extra != 'extra-9-homeguard-cpu' or extra == 'extra-9-homeguard-tensorrt'" },
+    { name = "nvidia-cublas", marker = "(sys_platform != 'darwin' and sys_platform != 'win32' and extra != 'extra-9-homeguard-cpu') or (extra == 'extra-9-homeguard-cpu' and extra == 'extra-9-homeguard-tensorrt')" },
+    { name = "nvidia-cusparse", marker = "(sys_platform != 'darwin' and sys_platform != 'win32' and extra != 'extra-9-homeguard-cpu') or (extra == 'extra-9-homeguard-cpu' and extra == 'extra-9-homeguard-tensorrt')" },
+    { name = "nvidia-nvjitlink", marker = "(sys_platform != 'darwin' and sys_platform != 'win32' and extra != 'extra-9-homeguard-cpu') or (extra == 'extra-9-homeguard-cpu' and extra == 'extra-9-homeguard-tensorrt')" },
 ]
 wheels = [
     { url = "https://files.pythonhosted.org/packages/60/df/9e6b603f1d64040ce3e076e9bce1b78e2d588d0aabc9783f351cecd861ab/nvidia_cusolver-12.2.0.11-py3-none-manylinux_2_27_aarch64.whl", hash = "sha256:8be097fca28de6be0990ab216ee9b804dd51077e1d1d83acf6c9850650bdc64d", size = 250383075, upload-time = "2026-07-16T09:50:16.355Z" },
@@ -1790,7 +1914,7 @@ name = "nvidia-cusparse"
 version = "12.7.10.12"
 source = { registry = "https://pypi.org/simple" }
 dependencies = [
-    { name = "nvidia-nvjitlink", marker = "extra != 'extra-9-homeguard-cpu' or extra == 'extra-9-homeguard-tensorrt'" },
+    { name = "nvidia-nvjitlink", marker = "(sys_platform != 'darwin' and sys_platform != 'win32' and extra != 'extra-9-homeguard-cpu') or (extra == 'extra-9-homeguard-cpu' and extra == 'extra-9-homeguard-tensorrt')" },
 ]
 wheels = [
     { url = "https://files.pythonhosted.org/packages/60/35/abbd278fb6d039fcfb5175efa10a21007a11878bec59920d84854b47d766/nvidia_cusparse-12.7.10.12-py3-none-manylinux2014_aarch64.manylinux_2_17_aarch64.whl", hash = "sha256:597eff2cd83e3ab1d1e3a0dce9c9c879d77cf64ec2659bfdb5af6a5d02e7aaa9", size = 169043093, upload-time = "2026-07-16T09:51:37.058Z" },
@@ -1842,7 +1966,7 @@ name = "nvidia-nvshmem-cu13"
 version = "3.7.2"
 source = { registry = "https://pypi.org/simple" }
 dependencies = [
-    { name = "nvidia-cuda-cccl", marker = "extra != 'extra-9-homeguard-cpu' or extra == 'extra-9-homeguard-tensorrt'" },
+    { name = "nvidia-cuda-cccl", marker = "(sys_platform != 'darwin' and sys_platform != 'win32' and extra != 'extra-9-homeguard-cpu') or (extra == 'extra-9-homeguard-cpu' and extra == 'extra-9-homeguard-tensorrt')" },
 ]
 wheels = [
     { url = "https://files.pythonhosted.org/packages/81/11/1767ef120299972822a43aceffbc81ac813aad2089d817e36e4e12aa4c9c/nvidia_nvshmem_cu13-3.7.2-py3-none-manylinux2014_aarch64.manylinux_2_17_aarch64.whl", hash = "sha256:0e748308b9e0a8a8d81859353f3e6c98fbe85a85f652a915a2ba60149a0bd124", size = 135174619, upload-time = "2026-07-17T19:24:15.404Z" },
@@ -1972,6 +2096,45 @@ dependencies = [
 sdist = { url = "https://files.pythonhosted.org/packages/19/14/cf3a6b6448849656e1e5f4e2101f3988dc6789724050096aba1bc5ccf592/opentelemetry_api-1.45.2.tar.gz", hash = "sha256:d7b0008e21e5fd61cbe7a7f34ca3b6905a78ab677d9bc395e299359c75cda6b4", size = 73277, upload-time = "2026-10-29T17:29:37.888Z" }
 wheels = [
     { url = "https://files.pythonhosted.org/packages/a9/2d/610db864d7513158cebb8f36cc88e67e73bd6c7aa1905ef18d89e1281c81/opentelemetry_api-1.45.2-py3-none-any.whl", hash = "sha256:2cbd737377e710ee740d261c94e93fa0f08e6d037c18f17513cc0a2d94479a34", size = 60335, upload-time = "2026-10-29T17:29:06.955Z" },
+]
+
+[[package]]
+name = "opentelemetry-proto"
+version = "1.45.2"
+source = { registry = "https://pypi.org/simple" }
+dependencies = [
+    { name = "protobuf" },
+]
+sdist = { url = "https://files.pythonhosted.org/packages/24/9c/1aa4ce60e9bc72af20dc49c92cc0566825092d92b3d6a277439fb5fb7c01/opentelemetry_proto-1.45.2.tar.gz", hash = "sha256:bd8d23cf770605b0af9b7be2071d26a464fea289d35429abfd2a66226114ad64", size = 46486, upload-time = "2026-10-29T17:29:53.007Z" }
+wheels = [
+    { url = "https://files.pythonhosted.org/packages/7e/0d/a0b8f2b9efe2ec1abdf639d3696db9b1563ebeb11d91aac08ba7341e9122/opentelemetry_proto-1.45.2-py3-none-any.whl", hash = "sha256:03a7ca1b43f89fd5b965d5975902bb2515c0c86e2428b456836e9a6149c6235a", size = 72484, upload-time = "2026-10-29T17:29:31.403Z" },
+]
+
+[[package]]
+name = "opentelemetry-sdk"
+version = "1.45.2"
+source = { registry = "https://pypi.org/simple" }
+dependencies = [
+    { name = "opentelemetry-api" },
+    { name = "opentelemetry-semantic-conventions" },
+    { name = "typing-extensions" },
+]
+sdist = { url = "https://files.pythonhosted.org/packages/7b/1a/74a21d4d6969fb8b432ac397e66112a8167a6deb267ea4559dbaf2fe91ef/opentelemetry_sdk-1.45.2.tar.gz", hash = "sha256:7eec4de13dd21ff3a1670dcb0e02079e692736f94d733dfdce5af461d884248d", size = 221705, upload-time = "2026-10-29T17:29:54.685Z" }
+wheels = [
+    { url = "https://files.pythonhosted.org/packages/9f/a5/9a3b793ef48245f2336a16beb2324c2397dbb3f987cd68942f77cca06156/opentelemetry_sdk-1.45.2-py3-none-any.whl", hash = "sha256:ff974ea70ee4f1d51e2ec152db37c2b626c7bf82bb3f7d86114fd8704e7199c6", size = 141756, upload-time = "2026-10-29T17:29:33.722Z" },
+]
+
+[[package]]
+name = "opentelemetry-semantic-conventions"
+version = "0.66b2"
+source = { registry = "https://pypi.org/simple" }
+dependencies = [
+    { name = "opentelemetry-api" },
+    { name = "typing-extensions" },
+]
+sdist = { url = "https://files.pythonhosted.org/packages/37/3f/50f95972b50e8e353f5b9342034c9cd17730f1956f009ce6a3fbbd89f9ce/opentelemetry_semantic_conventions-0.66b2.tar.gz", hash = "sha256:7da5f1a5dc4383eb66711d4d3d3e71824d9403ac1559fea021cc103c1a4c4976", size = 150246, upload-time = "2026-10-29T17:29:55.682Z" }
+wheels = [
+    { url = "https://files.pythonhosted.org/packages/67/bd/6bf33ed31521c565931c037e9e81bac47c1acb000e850c6e24220e2a0c00/opentelemetry_semantic_conventions-0.66b2-py3-none-any.whl", hash = "sha256:4cbe61e5f9275d57ab31708446e7938ef4291ebbe6a7fca6f7a629c5acae87d8", size = 206280, upload-time = "2026-10-29T17:29:35.062Z" },
 ]
 
 [[package]]
@@ -2182,6 +2345,27 @@ wheels = [
     { url = "https://files.pythonhosted.org/packages/04/78/0acd37ca84ce3ddffaa92ef0f571e073faa6d8ff1f0559ab1272188ea2be/psutil-7.2.2-cp36-abi3-musllinux_1_2_x86_64.whl", hash = "sha256:b58fabe35e80b264a4e3bb23e6b96f9e45a3df7fb7eed419ac0e5947c61e47cc", size = 148266, upload-time = "2026-01-28T18:15:31.597Z" },
     { url = "https://files.pythonhosted.org/packages/b4/90/e2159492b5426be0c1fef7acba807a03511f97c5f86b3caeda6ad92351a7/psutil-7.2.2-cp37-abi3-win_amd64.whl", hash = "sha256:eb7e81434c8d223ec4a219b5fc1c47d0417b12be7ea866e24fb5ad6e84b3d988", size = 137737, upload-time = "2026-01-28T18:15:33.849Z" },
     { url = "https://files.pythonhosted.org/packages/8c/c7/7bb2e321574b10df20cbde462a94e2b71d05f9bbda251ef27d104668306a/psutil-7.2.2-cp37-abi3-win_arm64.whl", hash = "sha256:8c233660f575a5a89e6d4cb65d9f938126312bca76d8fe087b947b3a1aaac9ee", size = 134617, upload-time = "2026-01-28T18:15:36.514Z" },
+]
+
+[[package]]
+name = "pyasn1"
+version = "0.6.5"
+source = { registry = "https://pypi.org/simple" }
+sdist = { url = "https://files.pythonhosted.org/packages/88/7e/3c0da41061a2021cac7cd524fd57092adbe5b515e8bf9005702e366802e2/pyasn1-0.6.5.tar.gz", hash = "sha256:6b11616a6bcf3a40e635f082bb232fa57b5e0dd7f517bd7ddd69ec3794508a47", size = 155152, upload-time = "2026-10-27T06:32:49.125Z" }
+wheels = [
+    { url = "https://files.pythonhosted.org/packages/19/1f/3eefd5c84c35cae44549ce1c7f7e58f7945b34f5a6bce07a135438522073/pyasn1-0.6.5-py3-none-any.whl", hash = "sha256:4017b0fce125096b8573b39c989fdb1a4b19cf761e683398184550fea0e66587", size = 84807, upload-time = "2026-10-27T06:32:48.045Z" },
+]
+
+[[package]]
+name = "pyasn1-modules"
+version = "0.4.2"
+source = { registry = "https://pypi.org/simple" }
+dependencies = [
+    { name = "pyasn1" },
+]
+sdist = { url = "https://files.pythonhosted.org/packages/e9/e6/78ebbb10a8c8e4b61a59249394a4a594c1a7af95593dc933a349c8d00964/pyasn1_modules-0.4.2.tar.gz", hash = "sha256:677091de870a80aae844b1ca6134f54652fa2c8c5a52aa396440ac3106e941e6", size = 307892, upload-time = "2025-03-28T02:41:22.17Z" }
+wheels = [
+    { url = "https://files.pythonhosted.org/packages/47/8d/d529b5d697919ba8c11ad626e835d4039be708a35b0d22de83a269a6682c/pyasn1_modules-0.4.2-py3-none-any.whl", hash = "sha256:29253a9207ce32b64c3ac6600edc75368f98473906e8fd1043bd6b5b1de2c14a", size = 181259, upload-time = "2025-03-28T02:41:19.028Z" },
 ]
 
 [[package]]
@@ -2448,6 +2632,15 @@ source = { registry = "https://pypi.org/simple" }
 sdist = { url = "https://files.pythonhosted.org/packages/74/26/2fbeedb218a787a5eea551c7532cac4e009f83d689dd2faa0d0353473f86/python_dotenv-1.2.4.tar.gz", hash = "sha256:f0d53e69935a851c0dcc78f3ab7aaccd8cabef0b92382b576b824212902873c0", size = 60824, upload-time = "2026-10-01T05:36:10Z" }
 wheels = [
     { url = "https://files.pythonhosted.org/packages/60/d1/38f3a3405989a89ac18390803e70c6ad7c7760da4f9b83cbeca0c44a0c72/python_dotenv-1.2.4-py3-none-any.whl", hash = "sha256:42269a8a5b3fd54ffa6f3d84b18abed50064717576b4ecf03dc4a55d8aa04fdc", size = 23266, upload-time = "2026-10-01T05:36:08.633Z" },
+]
+
+[[package]]
+name = "python-multipart"
+version = "0.0.33"
+source = { registry = "https://pypi.org/simple" }
+sdist = { url = "https://files.pythonhosted.org/packages/9f/b7/15b905f6142a9a8a68f66900788da1a32e4d4254452783b37ad1eccb0506/python_multipart-0.0.33.tar.gz", hash = "sha256:b8112424a6abd162ec08d390565dd113ad699f2fe6fef3c987b8bbcbfe9e390d", size = 50499, upload-time = "2026-10-31T14:23:47.461Z" }
+wheels = [
+    { url = "https://files.pythonhosted.org/packages/dd/1b/6b1b4164ec734cac911460ab599bfbe46afedd42c5c9627fe4235942c314/python_multipart-0.0.33-py3-none-any.whl", hash = "sha256:8f16c07b36add9da6b2ee87d3efcaf0a45a6de9c3d0a5dd94e9ccf7675a7bc45", size = 32253, upload-time = "2026-10-31T14:23:46.33Z" },
 ]
 
 [[package]]
@@ -2765,6 +2958,15 @@ wheels = [
 ]
 
 [[package]]
+name = "smmap"
+version = "5.0.3"
+source = { registry = "https://pypi.org/simple" }
+sdist = { url = "https://files.pythonhosted.org/packages/1f/ea/49c993d6dfdd7338c9b1000a0f36817ed7ec84577ae2e52f890d1a4ff909/smmap-5.0.3.tar.gz", hash = "sha256:4d9debb8b99007ae47165abc08670bd74cb74b5227dda7f643eccc4e9eb5642c", size = 22506, upload-time = "2026-03-09T03:43:26.1Z" }
+wheels = [
+    { url = "https://files.pythonhosted.org/packages/c1/d4/59e74daffcb57a07668852eeeb6035af9f32cbfd7a1d2511f17d2fe6a738/smmap-5.0.3-py3-none-any.whl", hash = "sha256:c106e05d5a61449cf6ba9a1e650227ecfb141590d2a98412103ff35d89fc7b2f", size = 24390, upload-time = "2026-03-09T03:43:24.361Z" },
+]
+
+[[package]]
 name = "soupsieve"
 version = "3.0.4"
 source = { registry = "https://pypi.org/simple" }
@@ -2843,6 +3045,15 @@ wheels = [
     { url = "https://files.pythonhosted.org/packages/66/25/2182431a4955adfeab69a89e7e4e81eaabbfbf1846ff8634b0f9448fd6cd/sqlalchemy-2.1.6-cp315-cp315t-win_amd64.whl", hash = "sha256:a053a9d9c9ccc9b72d90ecdcbabcbe57446defc7e8c52fc9978188f78742ac19", size = 2510428, upload-time = "2026-10-21T18:11:59.23Z" },
     { url = "https://files.pythonhosted.org/packages/b3/69/e290384d311e6e2c495734673bdbd2e358dc6725e7c1525326eb8e34af8d/sqlalchemy-2.1.6-cp315-cp315t-win_arm64.whl", hash = "sha256:61dc3fa488208a2f03e0e25ad32950dc024545291acc7348f2e550ea1bc5abb4", size = 2429115, upload-time = "2026-10-21T18:48:28.987Z" },
     { url = "https://files.pythonhosted.org/packages/c1/69/c75534e336b06b3fd3f76de73d89736510800e60c77c58d4e4ce18389018/sqlalchemy-2.1.6-py3-none-any.whl", hash = "sha256:106878cf3795cd3d357e2e858609f9e44f20f19b2d8e48a3532bef3f90b03fbe", size = 2063055, upload-time = "2026-10-21T18:42:10.234Z" },
+]
+
+[[package]]
+name = "sqlparse"
+version = "0.6.1"
+source = { registry = "https://pypi.org/simple" }
+sdist = { url = "https://files.pythonhosted.org/packages/7e/e0/361c764ea58cc1a75f7b4b424a74b08449db8bfa5e9199c7275999fdd1b9/sqlparse-0.6.1.tar.gz", hash = "sha256:ca722573f848ff2d30e40ea30f53a104b7dea7635ea9285891263eb2c58fb6e7", size = 182236, upload-time = "2026-11-01T18:06:45.951Z" }
+wheels = [
+    { url = "https://files.pythonhosted.org/packages/df/ff/2fee788e82e75be8f210c65c5d103bf44c880e3769c884652a4cd911b8ba/sqlparse-0.6.1-py3-none-any.whl", hash = "sha256:3be5a72d04c873d690d7c6dedd33d6fae2ef82759881ceec02fc2efd0cba564f", size = 51200, upload-time = "2026-11-01T18:06:47.434Z" },
 ]
 
 [[package]]
@@ -2983,63 +3194,48 @@ wheels = [
 [[package]]
 name = "torch"
 version = "2.15.0"
-source = { registry = "https://download.pytorch.org/whl/cpu" }
-resolution-markers = [
-    "python_full_version >= '3.14' and sys_platform != 'darwin' and sys_platform != 'linux' and sys_platform != 'win32'",
-    "python_full_version >= '3.14' and sys_platform == 'darwin'",
-    "python_full_version == '3.13.*' and sys_platform != 'darwin' and sys_platform != 'linux' and sys_platform != 'win32'",
-    "python_full_version < '3.13' and sys_platform != 'darwin' and sys_platform != 'linux' and sys_platform != 'win32'",
-    "python_full_version == '3.13.*' and sys_platform == 'darwin'",
-    "python_full_version < '3.13' and sys_platform == 'darwin'",
-]
-dependencies = [
-    { name = "filelock", marker = "(sys_platform != 'linux' and sys_platform != 'win32' and extra == 'extra-9-homeguard-cpu') or (extra == 'extra-9-homeguard-cpu' and extra == 'extra-9-homeguard-tensorrt')" },
-    { name = "fsspec", marker = "(sys_platform != 'linux' and sys_platform != 'win32' and extra == 'extra-9-homeguard-cpu') or (extra == 'extra-9-homeguard-cpu' and extra == 'extra-9-homeguard-tensorrt')" },
-    { name = "jinja2", marker = "(sys_platform != 'linux' and sys_platform != 'win32' and extra == 'extra-9-homeguard-cpu') or (extra == 'extra-9-homeguard-cpu' and extra == 'extra-9-homeguard-tensorrt')" },
-    { name = "networkx", marker = "(sys_platform != 'linux' and sys_platform != 'win32' and extra == 'extra-9-homeguard-cpu') or (extra == 'extra-9-homeguard-cpu' and extra == 'extra-9-homeguard-tensorrt')" },
-    { name = "setuptools", marker = "(sys_platform != 'linux' and sys_platform != 'win32' and extra == 'extra-9-homeguard-cpu') or (extra == 'extra-9-homeguard-cpu' and extra == 'extra-9-homeguard-tensorrt')" },
-    { name = "sympy", marker = "(sys_platform != 'linux' and sys_platform != 'win32' and extra == 'extra-9-homeguard-cpu') or (extra == 'extra-9-homeguard-cpu' and extra == 'extra-9-homeguard-tensorrt')" },
-    { name = "typing-extensions", marker = "(sys_platform != 'linux' and sys_platform != 'win32' and extra == 'extra-9-homeguard-cpu') or (extra == 'extra-9-homeguard-cpu' and extra == 'extra-9-homeguard-tensorrt')" },
-]
-wheels = [
-    { url = "https://download-r2.pytorch.org/whl/cpu/torch-2.15.0-cp312-cp312-macosx_14_0_arm64.whl", hash = "sha256:593e5fd0c204284890d1c3dff643be34e549e1d24523e13402510f960d4da438", upload-time = "2026-10-28T13:17:02Z" },
-    { url = "https://download-r2.pytorch.org/whl/cpu/torch-2.15.0-cp313-cp313-macosx_14_0_arm64.whl", hash = "sha256:fbefd73b521d3c75c5a1d7c77056b2c6339b81468d14d4e33c55f525418a5855", upload-time = "2026-10-28T13:17:07Z" },
-    { url = "https://download-r2.pytorch.org/whl/cpu/torch-2.15.0-cp314-cp314-macosx_14_0_arm64.whl", hash = "sha256:0d2b2d9674fa0b9b3f50e83231aa6545a0b19e437a52f0af939a224faaa45515", upload-time = "2026-10-28T13:17:13Z" },
-    { url = "https://download-r2.pytorch.org/whl/cpu/torch-2.15.0-cp314-cp314t-macosx_14_0_arm64.whl", hash = "sha256:628f54cb55a2363a5f14471a80c1b6efb63724449d2611ad2772fb5d4c42d19d", upload-time = "2026-10-28T13:17:20Z" },
-    { url = "https://download-r2.pytorch.org/whl/cpu/torch-2.15.0-cp315-cp315-macosx_14_0_arm64.whl", hash = "sha256:06a686eb717cd3d1662363082820be45497318887c596d691af0af0c7649c8f0", upload-time = "2026-10-28T13:17:25Z" },
-    { url = "https://download-r2.pytorch.org/whl/cpu/torch-2.15.0-cp315-cp315t-macosx_14_0_arm64.whl", hash = "sha256:02ac0b22211c1984e5dc002d2e57fdbc13d32116537ea6ae1a0c9d07cafce0c9", upload-time = "2026-10-28T13:17:32Z" },
-]
-
-[[package]]
-name = "torch"
-version = "2.15.0"
 source = { registry = "https://pypi.org/simple" }
 resolution-markers = [
-    "python_full_version >= '3.14' and sys_platform == 'win32'",
-    "python_full_version >= '3.14' and sys_platform != 'darwin' and sys_platform != 'win32'",
-    "python_full_version >= '3.14' and sys_platform == 'darwin'",
-    "python_full_version == '3.13.*' and sys_platform == 'win32'",
-    "python_full_version < '3.13' and sys_platform == 'win32'",
-    "python_full_version == '3.13.*' and sys_platform != 'darwin' and sys_platform != 'win32'",
-    "python_full_version < '3.13' and sys_platform != 'darwin' and sys_platform != 'win32'",
-    "python_full_version == '3.13.*' and sys_platform == 'darwin'",
-    "python_full_version < '3.13' and sys_platform == 'darwin'",
+    "python_full_version >= '3.14' and sys_platform == 'win32' and extra != 'extra-9-homeguard-cpu' and extra == 'extra-9-homeguard-tensorrt'",
+    "python_full_version >= '3.14' and sys_platform != 'darwin' and sys_platform != 'win32' and extra != 'extra-9-homeguard-cpu' and extra == 'extra-9-homeguard-tensorrt'",
+    "python_full_version >= '3.14' and sys_platform == 'darwin' and extra != 'extra-9-homeguard-cpu' and extra == 'extra-9-homeguard-tensorrt'",
+    "python_full_version >= '3.14' and sys_platform != 'darwin' and sys_platform != 'linux' and sys_platform != 'win32' and extra == 'extra-9-homeguard-cpu' and extra != 'extra-9-homeguard-tensorrt'",
+    "python_full_version >= '3.14' and sys_platform == 'darwin' and extra == 'extra-9-homeguard-cpu' and extra != 'extra-9-homeguard-tensorrt'",
+    "python_full_version >= '3.14' and sys_platform == 'win32' and extra != 'extra-9-homeguard-cpu' and extra != 'extra-9-homeguard-tensorrt'",
+    "python_full_version >= '3.14' and sys_platform != 'darwin' and sys_platform != 'win32' and extra != 'extra-9-homeguard-cpu' and extra != 'extra-9-homeguard-tensorrt'",
+    "python_full_version >= '3.14' and sys_platform == 'darwin' and extra != 'extra-9-homeguard-cpu' and extra != 'extra-9-homeguard-tensorrt'",
+    "python_full_version == '3.13.*' and sys_platform == 'win32' and extra != 'extra-9-homeguard-cpu' and extra == 'extra-9-homeguard-tensorrt'",
+    "python_full_version == '3.13.*' and sys_platform != 'darwin' and sys_platform != 'win32' and extra != 'extra-9-homeguard-cpu' and extra == 'extra-9-homeguard-tensorrt'",
+    "python_full_version == '3.13.*' and sys_platform == 'darwin' and extra != 'extra-9-homeguard-cpu' and extra == 'extra-9-homeguard-tensorrt'",
+    "python_full_version == '3.13.*' and sys_platform != 'darwin' and sys_platform != 'linux' and sys_platform != 'win32' and extra == 'extra-9-homeguard-cpu' and extra != 'extra-9-homeguard-tensorrt'",
+    "python_full_version == '3.13.*' and sys_platform == 'darwin' and extra == 'extra-9-homeguard-cpu' and extra != 'extra-9-homeguard-tensorrt'",
+    "python_full_version == '3.13.*' and sys_platform == 'win32' and extra != 'extra-9-homeguard-cpu' and extra != 'extra-9-homeguard-tensorrt'",
+    "python_full_version == '3.13.*' and sys_platform != 'darwin' and sys_platform != 'win32' and extra != 'extra-9-homeguard-cpu' and extra != 'extra-9-homeguard-tensorrt'",
+    "python_full_version == '3.13.*' and sys_platform == 'darwin' and extra != 'extra-9-homeguard-cpu' and extra != 'extra-9-homeguard-tensorrt'",
+    "python_full_version < '3.13' and sys_platform == 'win32' and extra != 'extra-9-homeguard-cpu' and extra == 'extra-9-homeguard-tensorrt'",
+    "python_full_version < '3.13' and sys_platform != 'darwin' and sys_platform != 'win32' and extra != 'extra-9-homeguard-cpu' and extra == 'extra-9-homeguard-tensorrt'",
+    "python_full_version < '3.13' and sys_platform == 'darwin' and extra != 'extra-9-homeguard-cpu' and extra == 'extra-9-homeguard-tensorrt'",
+    "python_full_version < '3.13' and sys_platform != 'darwin' and sys_platform != 'linux' and sys_platform != 'win32' and extra == 'extra-9-homeguard-cpu' and extra != 'extra-9-homeguard-tensorrt'",
+    "python_full_version < '3.13' and sys_platform == 'darwin' and extra == 'extra-9-homeguard-cpu' and extra != 'extra-9-homeguard-tensorrt'",
+    "python_full_version < '3.13' and sys_platform == 'win32' and extra != 'extra-9-homeguard-cpu' and extra != 'extra-9-homeguard-tensorrt'",
+    "python_full_version < '3.13' and sys_platform != 'darwin' and sys_platform != 'win32' and extra != 'extra-9-homeguard-cpu' and extra != 'extra-9-homeguard-tensorrt'",
+    "python_full_version < '3.13' and sys_platform == 'darwin' and extra != 'extra-9-homeguard-cpu' and extra != 'extra-9-homeguard-tensorrt'",
 ]
 dependencies = [
     { name = "cuda-bindings", marker = "(python_full_version < '3.15' and sys_platform == 'linux' and extra != 'extra-9-homeguard-cpu') or (extra == 'extra-9-homeguard-cpu' and extra == 'extra-9-homeguard-tensorrt')" },
     { name = "cuda-toolkit", extra = ["cublas", "cudart", "cufft", "cufile", "cupti", "cusolver", "cusparse", "nvjitlink", "nvrtc", "nvtx"], marker = "(sys_platform == 'linux' and extra != 'extra-9-homeguard-cpu') or (extra == 'extra-9-homeguard-cpu' and extra == 'extra-9-homeguard-tensorrt')" },
-    { name = "filelock", marker = "extra != 'extra-9-homeguard-cpu' or extra == 'extra-9-homeguard-tensorrt'" },
-    { name = "fsspec", marker = "extra != 'extra-9-homeguard-cpu' or extra == 'extra-9-homeguard-tensorrt'" },
-    { name = "jinja2", marker = "extra != 'extra-9-homeguard-cpu' or extra == 'extra-9-homeguard-tensorrt'" },
-    { name = "networkx", marker = "extra != 'extra-9-homeguard-cpu' or extra == 'extra-9-homeguard-tensorrt'" },
+    { name = "filelock", marker = "(sys_platform != 'linux' and sys_platform != 'win32') or extra != 'extra-9-homeguard-cpu' or extra == 'extra-9-homeguard-tensorrt'" },
+    { name = "fsspec", marker = "(sys_platform != 'linux' and sys_platform != 'win32') or extra != 'extra-9-homeguard-cpu' or extra == 'extra-9-homeguard-tensorrt'" },
+    { name = "jinja2", marker = "(sys_platform != 'linux' and sys_platform != 'win32') or extra != 'extra-9-homeguard-cpu' or extra == 'extra-9-homeguard-tensorrt'" },
+    { name = "networkx", marker = "(sys_platform != 'linux' and sys_platform != 'win32') or extra != 'extra-9-homeguard-cpu' or extra == 'extra-9-homeguard-tensorrt'" },
     { name = "nvidia-cudnn-cu13", marker = "(sys_platform == 'linux' and extra != 'extra-9-homeguard-cpu') or (extra == 'extra-9-homeguard-cpu' and extra == 'extra-9-homeguard-tensorrt')" },
     { name = "nvidia-cusparselt-cu13", marker = "(sys_platform == 'linux' and extra != 'extra-9-homeguard-cpu') or (extra == 'extra-9-homeguard-cpu' and extra == 'extra-9-homeguard-tensorrt')" },
     { name = "nvidia-nccl-cu13", marker = "(sys_platform == 'linux' and extra != 'extra-9-homeguard-cpu') or (extra == 'extra-9-homeguard-cpu' and extra == 'extra-9-homeguard-tensorrt')" },
     { name = "nvidia-nvshmem-cu13", marker = "(sys_platform == 'linux' and extra != 'extra-9-homeguard-cpu') or (extra == 'extra-9-homeguard-cpu' and extra == 'extra-9-homeguard-tensorrt')" },
-    { name = "setuptools", marker = "extra != 'extra-9-homeguard-cpu' or extra == 'extra-9-homeguard-tensorrt'" },
-    { name = "sympy", marker = "extra != 'extra-9-homeguard-cpu' or extra == 'extra-9-homeguard-tensorrt'" },
+    { name = "setuptools", marker = "(sys_platform != 'linux' and sys_platform != 'win32') or extra != 'extra-9-homeguard-cpu' or extra == 'extra-9-homeguard-tensorrt'" },
+    { name = "sympy", marker = "(sys_platform != 'linux' and sys_platform != 'win32') or extra != 'extra-9-homeguard-cpu' or extra == 'extra-9-homeguard-tensorrt'" },
     { name = "triton", marker = "(python_full_version < '3.16' and sys_platform == 'linux' and extra != 'extra-9-homeguard-cpu') or (extra == 'extra-9-homeguard-cpu' and extra == 'extra-9-homeguard-tensorrt')" },
-    { name = "typing-extensions", marker = "extra != 'extra-9-homeguard-cpu' or extra == 'extra-9-homeguard-tensorrt'" },
+    { name = "typing-extensions", marker = "(sys_platform != 'linux' and sys_platform != 'win32') or extra != 'extra-9-homeguard-cpu' or extra == 'extra-9-homeguard-tensorrt'" },
 ]
 wheels = [
     { url = "https://files.pythonhosted.org/packages/17/24/7b9b755e8c4dd2395c6a94bab6a4ed8aded1735ff2538bc63cbba8abeddd/torch-2.15.0-cp312-cp312-macosx_14_0_arm64.whl", hash = "sha256:593e5fd0c204284890d1c3dff643be34e549e1d24523e13402510f960d4da438", size = 138558517, upload-time = "2026-10-28T15:16:35.918Z" },
@@ -3076,8 +3272,8 @@ resolution-markers = [
     "python_full_version >= '3.14' and sys_platform == 'win32'",
     "python_full_version >= '3.14' and sys_platform == 'linux'",
     "python_full_version == '3.13.*' and sys_platform == 'win32'",
-    "python_full_version < '3.13' and sys_platform == 'win32'",
     "python_full_version == '3.13.*' and sys_platform == 'linux'",
+    "python_full_version < '3.13' and sys_platform == 'win32'",
     "python_full_version < '3.13' and sys_platform == 'linux'",
 ]
 dependencies = [
@@ -3143,43 +3339,37 @@ dependencies = [
 [[package]]
 name = "torchvision"
 version = "0.29.2"
-source = { registry = "https://download.pytorch.org/whl/cpu" }
-resolution-markers = [
-    "python_full_version >= '3.14' and sys_platform != 'darwin' and sys_platform != 'linux' and sys_platform != 'win32'",
-    "python_full_version >= '3.14' and sys_platform == 'darwin'",
-    "python_full_version == '3.13.*' and sys_platform != 'darwin' and sys_platform != 'linux' and sys_platform != 'win32'",
-    "python_full_version < '3.13' and sys_platform != 'darwin' and sys_platform != 'linux' and sys_platform != 'win32'",
-    "python_full_version == '3.13.*' and sys_platform == 'darwin'",
-    "python_full_version < '3.13' and sys_platform == 'darwin'",
-]
-dependencies = [
-    { name = "numpy", marker = "(sys_platform != 'linux' and sys_platform != 'win32' and extra == 'extra-9-homeguard-cpu') or (extra == 'extra-9-homeguard-cpu' and extra == 'extra-9-homeguard-tensorrt')" },
-    { name = "pillow", marker = "(sys_platform != 'linux' and sys_platform != 'win32' and extra == 'extra-9-homeguard-cpu') or (extra == 'extra-9-homeguard-cpu' and extra == 'extra-9-homeguard-tensorrt')" },
-    { name = "torch", version = "2.15.0", source = { registry = "https://download.pytorch.org/whl/cpu" }, marker = "(sys_platform != 'linux' and sys_platform != 'win32' and extra == 'extra-9-homeguard-cpu') or (extra == 'extra-9-homeguard-cpu' and extra == 'extra-9-homeguard-tensorrt')" },
-]
-wheels = [
-    { url = "https://download-r2.pytorch.org/whl/cpu/torchvision-0.29.2-py3-none-macosx_14_0_arm64.whl", hash = "sha256:d412494ff011f24c884a3cffd33eba1cb45a0299d4e26c1e175113f9d3b3ebc7", upload-time = "2026-10-28T14:18:50Z" },
-]
-
-[[package]]
-name = "torchvision"
-version = "0.29.2"
 source = { registry = "https://pypi.org/simple" }
 resolution-markers = [
-    "python_full_version >= '3.14' and sys_platform == 'win32'",
-    "python_full_version >= '3.14' and sys_platform != 'darwin' and sys_platform != 'win32'",
-    "python_full_version >= '3.14' and sys_platform == 'darwin'",
-    "python_full_version == '3.13.*' and sys_platform == 'win32'",
-    "python_full_version < '3.13' and sys_platform == 'win32'",
-    "python_full_version == '3.13.*' and sys_platform != 'darwin' and sys_platform != 'win32'",
-    "python_full_version < '3.13' and sys_platform != 'darwin' and sys_platform != 'win32'",
-    "python_full_version == '3.13.*' and sys_platform == 'darwin'",
-    "python_full_version < '3.13' and sys_platform == 'darwin'",
+    "python_full_version >= '3.14' and sys_platform == 'win32' and extra != 'extra-9-homeguard-cpu' and extra == 'extra-9-homeguard-tensorrt'",
+    "python_full_version >= '3.14' and sys_platform != 'darwin' and sys_platform != 'win32' and extra != 'extra-9-homeguard-cpu' and extra == 'extra-9-homeguard-tensorrt'",
+    "python_full_version >= '3.14' and sys_platform == 'darwin' and extra != 'extra-9-homeguard-cpu' and extra == 'extra-9-homeguard-tensorrt'",
+    "python_full_version >= '3.14' and sys_platform != 'darwin' and sys_platform != 'linux' and sys_platform != 'win32' and extra == 'extra-9-homeguard-cpu' and extra != 'extra-9-homeguard-tensorrt'",
+    "python_full_version >= '3.14' and sys_platform == 'darwin' and extra == 'extra-9-homeguard-cpu' and extra != 'extra-9-homeguard-tensorrt'",
+    "python_full_version >= '3.14' and sys_platform == 'win32' and extra != 'extra-9-homeguard-cpu' and extra != 'extra-9-homeguard-tensorrt'",
+    "python_full_version >= '3.14' and sys_platform != 'darwin' and sys_platform != 'win32' and extra != 'extra-9-homeguard-cpu' and extra != 'extra-9-homeguard-tensorrt'",
+    "python_full_version >= '3.14' and sys_platform == 'darwin' and extra != 'extra-9-homeguard-cpu' and extra != 'extra-9-homeguard-tensorrt'",
+    "python_full_version == '3.13.*' and sys_platform == 'win32' and extra != 'extra-9-homeguard-cpu' and extra == 'extra-9-homeguard-tensorrt'",
+    "python_full_version == '3.13.*' and sys_platform != 'darwin' and sys_platform != 'win32' and extra != 'extra-9-homeguard-cpu' and extra == 'extra-9-homeguard-tensorrt'",
+    "python_full_version == '3.13.*' and sys_platform == 'darwin' and extra != 'extra-9-homeguard-cpu' and extra == 'extra-9-homeguard-tensorrt'",
+    "python_full_version == '3.13.*' and sys_platform != 'darwin' and sys_platform != 'linux' and sys_platform != 'win32' and extra == 'extra-9-homeguard-cpu' and extra != 'extra-9-homeguard-tensorrt'",
+    "python_full_version == '3.13.*' and sys_platform == 'darwin' and extra == 'extra-9-homeguard-cpu' and extra != 'extra-9-homeguard-tensorrt'",
+    "python_full_version == '3.13.*' and sys_platform == 'win32' and extra != 'extra-9-homeguard-cpu' and extra != 'extra-9-homeguard-tensorrt'",
+    "python_full_version == '3.13.*' and sys_platform != 'darwin' and sys_platform != 'win32' and extra != 'extra-9-homeguard-cpu' and extra != 'extra-9-homeguard-tensorrt'",
+    "python_full_version == '3.13.*' and sys_platform == 'darwin' and extra != 'extra-9-homeguard-cpu' and extra != 'extra-9-homeguard-tensorrt'",
+    "python_full_version < '3.13' and sys_platform == 'win32' and extra != 'extra-9-homeguard-cpu' and extra == 'extra-9-homeguard-tensorrt'",
+    "python_full_version < '3.13' and sys_platform != 'darwin' and sys_platform != 'win32' and extra != 'extra-9-homeguard-cpu' and extra == 'extra-9-homeguard-tensorrt'",
+    "python_full_version < '3.13' and sys_platform == 'darwin' and extra != 'extra-9-homeguard-cpu' and extra == 'extra-9-homeguard-tensorrt'",
+    "python_full_version < '3.13' and sys_platform != 'darwin' and sys_platform != 'linux' and sys_platform != 'win32' and extra == 'extra-9-homeguard-cpu' and extra != 'extra-9-homeguard-tensorrt'",
+    "python_full_version < '3.13' and sys_platform == 'darwin' and extra == 'extra-9-homeguard-cpu' and extra != 'extra-9-homeguard-tensorrt'",
+    "python_full_version < '3.13' and sys_platform == 'win32' and extra != 'extra-9-homeguard-cpu' and extra != 'extra-9-homeguard-tensorrt'",
+    "python_full_version < '3.13' and sys_platform != 'darwin' and sys_platform != 'win32' and extra != 'extra-9-homeguard-cpu' and extra != 'extra-9-homeguard-tensorrt'",
+    "python_full_version < '3.13' and sys_platform == 'darwin' and extra != 'extra-9-homeguard-cpu' and extra != 'extra-9-homeguard-tensorrt'",
 ]
 dependencies = [
-    { name = "numpy", marker = "extra != 'extra-9-homeguard-cpu' or extra == 'extra-9-homeguard-tensorrt'" },
-    { name = "pillow", marker = "extra != 'extra-9-homeguard-cpu' or extra == 'extra-9-homeguard-tensorrt'" },
-    { name = "torch", version = "2.15.0", source = { registry = "https://pypi.org/simple" }, marker = "extra != 'extra-9-homeguard-cpu' or extra == 'extra-9-homeguard-tensorrt'" },
+    { name = "numpy", marker = "(sys_platform != 'linux' and sys_platform != 'win32') or extra != 'extra-9-homeguard-cpu' or extra == 'extra-9-homeguard-tensorrt'" },
+    { name = "pillow", marker = "(sys_platform != 'linux' and sys_platform != 'win32') or extra != 'extra-9-homeguard-cpu' or extra == 'extra-9-homeguard-tensorrt'" },
+    { name = "torch", version = "2.15.0", source = { registry = "https://pypi.org/simple" }, marker = "(sys_platform != 'linux' and sys_platform != 'win32') or extra != 'extra-9-homeguard-cpu' or extra == 'extra-9-homeguard-tensorrt'" },
 ]
 wheels = [
     { url = "https://files.pythonhosted.org/packages/60/ec/ce97c46e5322b588b95be388f2c21878d014ca20838478e7aab59edd128a/torchvision-0.29.2-py3-none-macosx_14_0_arm64.whl", hash = "sha256:d412494ff011f24c884a3cffd33eba1cb45a0299d4e26c1e175113f9d3b3ebc7", size = 1823414, upload-time = "2026-10-28T15:21:31.892Z" },
@@ -3196,8 +3386,8 @@ resolution-markers = [
     "python_full_version >= '3.14' and sys_platform == 'win32'",
     "python_full_version >= '3.14' and sys_platform == 'linux'",
     "python_full_version == '3.13.*' and sys_platform == 'win32'",
-    "python_full_version < '3.13' and sys_platform == 'win32'",
     "python_full_version == '3.13.*' and sys_platform == 'linux'",
+    "python_full_version < '3.13' and sys_platform == 'win32'",
     "python_full_version < '3.13' and sys_platform == 'linux'",
 ]
 dependencies = [
@@ -3316,11 +3506,9 @@ dependencies = [
     { name = "psutil" },
     { name = "pyyaml" },
     { name = "requests" },
-    { name = "torch", version = "2.15.0", source = { registry = "https://download.pytorch.org/whl/cpu" }, marker = "(sys_platform != 'linux' and sys_platform != 'win32' and extra == 'extra-9-homeguard-cpu') or (extra == 'extra-9-homeguard-cpu' and extra == 'extra-9-homeguard-tensorrt')" },
-    { name = "torch", version = "2.15.0", source = { registry = "https://pypi.org/simple" }, marker = "extra != 'extra-9-homeguard-cpu' or extra == 'extra-9-homeguard-tensorrt'" },
+    { name = "torch", version = "2.15.0", source = { registry = "https://pypi.org/simple" }, marker = "(sys_platform != 'linux' and sys_platform != 'win32') or extra != 'extra-9-homeguard-cpu' or extra == 'extra-9-homeguard-tensorrt'" },
     { name = "torch", version = "2.15.0+cpu", source = { registry = "https://download.pytorch.org/whl/cpu" }, marker = "(sys_platform == 'linux' and extra == 'extra-9-homeguard-cpu') or (sys_platform == 'win32' and extra == 'extra-9-homeguard-cpu') or (extra == 'extra-9-homeguard-cpu' and extra == 'extra-9-homeguard-tensorrt')" },
-    { name = "torchvision", version = "0.29.2", source = { registry = "https://download.pytorch.org/whl/cpu" }, marker = "(sys_platform != 'linux' and sys_platform != 'win32' and extra == 'extra-9-homeguard-cpu') or (extra == 'extra-9-homeguard-cpu' and extra == 'extra-9-homeguard-tensorrt')" },
-    { name = "torchvision", version = "0.29.2", source = { registry = "https://pypi.org/simple" }, marker = "extra != 'extra-9-homeguard-cpu' or extra == 'extra-9-homeguard-tensorrt'" },
+    { name = "torchvision", version = "0.29.2", source = { registry = "https://pypi.org/simple" }, marker = "(sys_platform != 'linux' and sys_platform != 'win32') or extra != 'extra-9-homeguard-cpu' or extra == 'extra-9-homeguard-tensorrt'" },
     { name = "torchvision", version = "0.29.2+cpu", source = { registry = "https://download.pytorch.org/whl/cpu" }, marker = "(sys_platform == 'linux' and extra == 'extra-9-homeguard-cpu') or (sys_platform == 'win32' and extra == 'extra-9-homeguard-cpu') or (extra == 'extra-9-homeguard-cpu' and extra == 'extra-9-homeguard-tensorrt')" },
     { name = "ultralytics-platform" },
     { name = "ultralytics-thop" },
@@ -3348,8 +3536,7 @@ version = "2.2.3"
 source = { registry = "https://pypi.org/simple" }
 dependencies = [
     { name = "numpy" },
-    { name = "torch", version = "2.15.0", source = { registry = "https://download.pytorch.org/whl/cpu" }, marker = "(sys_platform != 'linux' and sys_platform != 'win32' and extra == 'extra-9-homeguard-cpu') or (extra == 'extra-9-homeguard-cpu' and extra == 'extra-9-homeguard-tensorrt')" },
-    { name = "torch", version = "2.15.0", source = { registry = "https://pypi.org/simple" }, marker = "extra != 'extra-9-homeguard-cpu' or extra == 'extra-9-homeguard-tensorrt'" },
+    { name = "torch", version = "2.15.0", source = { registry = "https://pypi.org/simple" }, marker = "(sys_platform != 'linux' and sys_platform != 'win32') or extra != 'extra-9-homeguard-cpu' or extra == 'extra-9-homeguard-tensorrt'" },
     { name = "torch", version = "2.15.0+cpu", source = { registry = "https://download.pytorch.org/whl/cpu" }, marker = "(sys_platform == 'linux' and extra == 'extra-9-homeguard-cpu') or (sys_platform == 'win32' and extra == 'extra-9-homeguard-cpu') or (extra == 'extra-9-homeguard-cpu' and extra == 'extra-9-homeguard-tensorrt')" },
 ]
 sdist = { url = "https://files.pythonhosted.org/packages/f9/6f/f7dd1959a3f0d3d7417800f6c54112a0bdc9f0529470bb0558c326cd19f3/ultralytics_thop-2.2.3.tar.gz", hash = "sha256:141cea7d1af7fda04b135b5070d19d84f2272c76c5401de9e47581c23e7c5c60", size = 39816, upload-time = "2026-10-19T20:36:33.461Z" }
@@ -3413,4 +3600,13 @@ dependencies = [
 sdist = { url = "https://files.pythonhosted.org/packages/23/97/b6f296d1e9cc1ec25c7604178b48532fa5901f721bcf1b8d8148b13e5588/yapf-0.43.0.tar.gz", hash = "sha256:00d3aa24bfedff9420b2e0d5d9f5ab6d9d4268e72afbf59bb3fa542781d5218e", size = 254907, upload-time = "2024-11-14T00:11:41.584Z" }
 wheels = [
     { url = "https://files.pythonhosted.org/packages/37/81/6acd6601f61e31cfb8729d3da6d5df966f80f374b78eff83760714487338/yapf-0.43.0-py3-none-any.whl", hash = "sha256:224faffbc39c428cb095818cf6ef5511fdab6f7430a10783fdfb292ccf2852ca", size = 256158, upload-time = "2024-11-14T00:11:39.37Z" },
+]
+
+[[package]]
+name = "zipp"
+version = "4.1.2"
+source = { registry = "https://pypi.org/simple" }
+sdist = { url = "https://files.pythonhosted.org/packages/18/05/ba1458dee0ac485b2a01071c1b88f5199fe878a485df482e10e1ef2205cc/zipp-4.1.2.tar.gz", hash = "sha256:cf474b90b07ea932637e17c6b9479de2b2882900b0d311bdaf4f5c000a15a97f", size = 27864, upload-time = "2026-10-21T18:57:04.743Z" }
+wheels = [
+    { url = "https://files.pythonhosted.org/packages/b8/44/7bd2007260da11cccca29ba2d4c345f1287aa663db38ee7cefeabf6386a5/zipp-4.1.2-py3-none-any.whl", hash = "sha256:b30cb6cd253122169c47de245ca24a86bac2a5d3802ba15bf7ba6414eb9e144d", size = 10581, upload-time = "2026-10-21T18:57:03.79Z" },
 ]

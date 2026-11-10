@@ -56,6 +56,9 @@ build-backend = "uv_build"
 dev = [
     "pytest>=9.2.0",
 ]
+train = [
+    "mlflow-skinny>=3.18.0",
+]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
@@ -79,6 +82,14 @@ conflicts = [[{ extra = "cpu" }, { extra = "tensorrt" }]]
 torchreid = ["numpy", "cython", "scipy", "pillow", { requirement = "torch", match-runtime = true },
              { requirement = "torchvision", match-runtime = true }, "h5py", "six", "opencv-python",
              "matplotlib", "tensorboard", "future", "yacs", "gdown", "imageio", "chardet"]
+
+# Static metadata for torchreid (copied from its locked entry). `match-runtime` above needs it to re-lock: without it
+# `uv add` failed on 2026-11-10 ("torchreid does not declare static metadata"). Update it if the pinned commit changes.
+[[tool.uv.dependency-metadata]]
+name = "torchreid"
+version = "1.4.0"
+requires-dist = ["chardet", "cython", "flake8", "future", "gdown", "h5py", "imageio", "isort", "matplotlib", "numpy",
+                 "opencv-python", "pillow", "scipy", "six", "tb-nightly", "yacs", "yapf"]
 
 [[tool.uv.index]]
 name = "pytorch-cpu"
