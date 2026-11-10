@@ -35,8 +35,14 @@ their own rows to `docs/training_log.md` (committed by the job after every epoch
   - [x] Data routes that worked: COCO train from the HF parquet copy (original JPEG bytes, val shard byte-identical
     2,476/2,476) because images.cocodataset.org gave ~20 KB/s; NightOwls read frame by frame out of the remote zips
     (server ~0.3 MB/s total) with a dated pre-registered frame rule; CrowdHuman/HMDB-51 from HF copies (Drive quota).
-  - [ ] GPU queue running (`configs/train/queue.yaml`): OSNet-AIN fine-tune (Market), + RandPerson, then the day detector
-    (yolo26x@960, batch 6, ~4.3 h/epoch, up to 30 epochs). Live rows: `docs/training_log.md`.
+  - [x] OSNet-AIN fine-tuned on Market-1501 train (minus 10 % of ids held out as val): val Rank-1 0.864 -> 0.980, mAP
+    0.711 -> 0.946 (best epoch 75 of 80, 2.3 h, GPU shared). In-domain now; the test (Market query/gallery, MEVID) is queued.
+  - [x] Face: antelopev2 (R100) ties buffalo_l on clean LFW but is worse on small/blurred faces at equal FAR; buffalo_l stays.
+  - [x] Video actions Stage A (dev): frozen VideoMAE fight F1 0.835 vs GRU 0.687 at 0 alarms/h on MEVA dev; every frozen
+    fall head fires 50-90/h on outdoor CCTV. Stage B (fine-tune with MEVA negatives, +/- HMDB-51) queued.
+  - [ ] Day detector training (yolo26x@960, batch 4, ~10 GB) since 16:20: ~6.4 h/epoch while one small job shares the GPU,
+    up to 30 epochs with early stop. A first start at 15:15 fell back to batch 2 (out of memory next to four jobs) and
+    was stopped before its first epoch. GPU rule now: detector + at most one small job. Live rows: `docs/training_log.md`.
 
 ## Batch 2026-11-08 (4): night attempt 3, platforms, multi-camera identity, robustness, data requests
   - [x] 2a Install check per platform with uv's resolver (`uv pip compile --python-platform`, the locked requirements): Windows x86_64 resolves; **macOS could not install at all** (nvidia-curand and onnxruntime-gpu have no macOS wheels; torch 2.15 needs macOS 14+); Linux aarch64 needs glibc >= 2.34 (onnxruntime-gpu). Fixed: both GPU-only packages are skipped on macOS, CPU onnxruntime used there; macOS 14 arm64 now resolves (107 packages). Linux environment unchanged. Not run on a Mac.

@@ -19,6 +19,14 @@ jobs:
     cmd: env HG_EVAL_MODELS=pose_x uv run --no-sync python scripts/meva_rules_eval.py dev_seen dev_labelled
   - name: baseline_meva_rules_dev
     cmd: uv run --no-sync python scripts/meva_rules_eval.py dev_seen dev_labelled
+  # Test of the fine-tuned OSNet (run once; the val choice is already in its DONE file).
+  - name: reid_market_test_ft
+    after: osnet_ain_market
+    cmd: uv run --no-sync python scripts/eval_reid_market.py --weights osnet_ain_market.pth
+  - name: reid_mevid_embed_ft
+    cmd: env HG_REID_WEIGHTS=osnet_ain_market.pth uv run --no-sync python scripts/eval_handover_mevid.py embed
+  - name: reid_mevid_score_ft
+    cmd: env HG_REID_WEIGHTS=osnet_ain_market.pth uv run --no-sync python scripts/eval_handover_mevid.py score
   # Task 4 Stage B (pre-registered 2026-11-10 14:30): VideoMAE won Stage A on dev (fight F1 0.835 at 0 alarms/h).
   - name: video_window_cache
     cmd: uv run --no-sync python training/video_finetune.py cache
@@ -30,14 +38,6 @@ jobs:
     cmd: uv run --no-sync python training/video_finetune.py run --task fight --backbone videomae --hmdb
   - name: vft_fall_hmdb
     cmd: uv run --no-sync python training/video_finetune.py run --task fall --backbone videomae --hmdb
-  # Test of the fine-tuned OSNet (run once; the val choice is already in its DONE file).
-  - name: reid_market_test_ft
-    after: osnet_ain_market
-    cmd: uv run --no-sync python scripts/eval_reid_market.py --weights osnet_ain_market.pth
-  - name: reid_mevid_embed_ft
-    cmd: env HG_REID_WEIGHTS=osnet_ain_market.pth uv run --no-sync python scripts/eval_handover_mevid.py embed
-  - name: reid_mevid_score_ft
-    cmd: env HG_REID_WEIGHTS=osnet_ain_market.pth uv run --no-sync python scripts/eval_handover_mevid.py score
   - name: osnet_ain_market_rp
     after: osnet_ain_market
     cmd: uv run --no-sync python training/train_osnet.py --name osnet_ain_market_rp --epochs 30 --randperson
