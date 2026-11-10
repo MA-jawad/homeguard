@@ -1378,3 +1378,36 @@ family tracks correctly, but WRONG names rise 12x for the household and 7x for s
 higher overall, so the identity thresholds chosen for the MSMT17 weights become too loose. **Pre-registered rule (wrong-name
 rate must not rise): NOT shipped; the public MSMT17 weights stay.** Re-tuning the thresholds and re-checking MEVID would
 be a second look at the test split, so it is not done here.
+
+## Accuracy batch: larger pose model (2026-11-10)
+
+COCO val2017 keypoints (2,346 images, 6,352 people; `training/prepare_coco_pose_val.py`), `uv run python scripts/benchmark_pose.py`,
+2026-11-10 13:43, lab PC RTX 2000 Ada, GPU otherwise idle, batch 1 FP16 at 640 on the synthetic COCO video. Raw: `/home/jawad/hg-data/logs/benchmark_pose_20261110_134340.json`.
+
+| Pose model | OKS mAP50-95 | OKS mAP50 | person box mAP50-95 | ms p50 / p95 | process VRAM MB |
+|---|---|---|---|---|---|
+| yolo26s-pose (shipped) | 0.627 | 0.861 | 0.717 | 5.1 / 5.1 | 238 |
+| yolo26m-pose | 0.685 | 0.891 | 0.751 | 5.8 / 5.8 | 268 |
+| yolo26l-pose | 0.700 | 0.900 | 0.761 | 7.1 / 7.1 | 298 |
+| yolo26x-pose | **0.714** | **0.910** | 0.774 | 11.0 / 11.2 | 464 |
+
+Pose-driven rules with yolo26x-pose instead of s-pose (model set `pose_x`: detector unchanged m@640, so only the pose
+model differs; same frozen rules, fight GRU and fall GRU, which were trained on s-pose skeletons). 2026-11-10 16:4x-16:58,
+GPU shared (accuracy only). Commands: `HG_EVAL_MODELS=pose_x scripts/meva_cache.py dev_seen dev_labelled`,
+`HG_EVAL_MODELS=pose_x scripts/recall_suite.py real`, `... scripts/meva_rules_eval.py dev_seen dev_labelled`; the baseline
+rows are the same commands without the variable, re-run the same day from the frozen caches.
+
+| Check (split) | s-pose (baseline) | x-pose |
+|---|---|---|
+| CAUCAFall falls, alert (dev) | 7/50 | 8/50 |
+| CAUCAFall daily activities, false (dev) | 0/50 | 0/50 |
+| CAUCAFall kneel: crouch state / alert (dev) | 7/10 / 0/10 | 5/10 / 1/10 |
+| GMDCSA-24 falls, alert (test, ALREADY SEEN) | 27/76 | 30/76 |
+| GMDCSA-24 daily activities, false (test, already seen) | 0/81 | 0/81 |
+| MEVA dev_seen 1.33 h: instant / fight review per hour | 0 / 4.5 | 0 / 6.7 |
+| MEVA dev_labelled 1.50 h: instant / fight review per hour | 0 / 19.3 | 0 / 26.7 |
+
+Reading: better keypoints (+0.087 OKS) give at most a fall or two more and no new instant alerts, but the fight GRU, trained
+on s-pose skeletons, raises ~40 % more review items with x-pose: its inputs changed under it. The rules are limited by their
+logic (falls along the view axis, short clips) more than by keypoint quality. Decision after the video fight model
+(Stage B): if fight moves to video, x-pose has no fight cost left.
