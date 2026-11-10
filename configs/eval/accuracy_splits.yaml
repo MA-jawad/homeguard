@@ -111,3 +111,11 @@ meva:
 # (the model would learn to miss cars in exactly those scenes). So every non-person COCO class on those images is
 # PSEUDO-LABELLED by the stock yolo26x at imgsz 960, confidence >= 0.5; people keep the human labels only. Applies to their
 # train AND val/test lists; person-only scores (classes=[0]) are unaffected. COCO and ExDark keep their own labels.
+
+# ---- Amendment 2026-11-10 14:30: Stage B details, BEFORE any fine-tune ran (Stage A had run on dev: VideoMAE linear
+#      fall head 91 alarms/h on MEVA dev, i.e. a whole-frame fall model trained on rooms alone fires on outdoor CCTV) ----
+# Stage B trains each task with MEVA dev_labelled windows (2018-03-07, every 4 s) as extra NEGATIVES. dev_seen stays the
+# false-alarm check, but it is the same day and partly the same cameras, so its alarms/h becomes OPTIMISTIC; the honest
+# number is MEVA test_unseen (unseen cameras, already seen split, comparison only), reported once for the shipped choice.
+# Recipe (not searched): Kinetics weights, new 1-logit head, AdamW (backbone 5e-5, head 1e-3), 4 epochs, batch 4,
+# fp16, gradient checkpointing, flip + brightness jitter, class-balanced loss. Variants: +/- HMDB-51 windows.

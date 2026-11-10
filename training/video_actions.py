@@ -288,8 +288,8 @@ def cmd_stage_a() -> dict:
     falls = fall_clips()
     actors = sorted({c["actor"] for c in falls})
     for name in BACKBONES:
-        if not (CACHE / name / "meva").exists():
-            log.warning("%s: features missing, skipped", name)
+        if not all((CACHE / name / "meva" / f"{v.stem}.npz").exists() for v in meva_clips("dev_seen")):
+            log.warning("%s: features not complete yet, skipped", name)
             continue
         fd = [dict(np.load(CACHE / name / "fight" / f"{p.stem}.npz")) for p in paths]
         # Zero-shot: sum of the Kinetics fight-like class probabilities, mean over the clip; threshold-free AUC.
