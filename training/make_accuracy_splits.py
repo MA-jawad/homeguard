@@ -12,6 +12,7 @@ Ultralytics finds a label by swapping /images/ for /labels/ in the image path, s
 symlinks under <set>/yolo/images/ and their labels go to <set>/yolo/labels/. COCO labels go next to its images.
 
     uv run python training/make_accuracy_splits.py day
+    uv run python training/make_accuracy_splits.py night     # after prepare_nightowls.py and prepare_exdark.py --all-classes
 """
 
 from __future__ import annotations
@@ -73,14 +74,21 @@ def coco_train() -> tuple[list[str], list[str]]:
     train, val = [], []
     labels_dir = root / "labels" / "train2017"
     labels_dir.mkdir(parents=True, exist_ok=True)
+    skipped_empty = 0
     for image_id, im in images.items():
         img = root / "images" / "train2017" / im["file_name"]
         if not img.exists():
+            # The Hugging Face copy left out COCO's 1,021 train images that have no annotations at all. Missing is only
+            # accepted for images without a usable box (no annotation, or crowd regions only).
+            if image_id not in boxes:
+                skipped_empty += 1
+                continue
             raise SystemExit(f"COCO image missing: {img} (download not finished?)")
         (labels_dir / (Path(im["file_name"]).stem + ".txt")).write_text("\n".join(boxes.get(image_id, [])) + "\n")
         (val if hash_pct(str(image_id)) < 4 else train).append(str(img))
-    log.info("COCO train2017: %d train, %d val (%d images without boxes kept as negatives)",
-             len(train), len(val), sum(1 for i in images if i not in boxes))
+    log.info("COCO train2017: %d train, %d val; %d images without boxes kept as negatives, %d without any "
+             "annotation not in the copy (skipped)", len(train), len(val),
+             sum(1 for i in images if i not in boxes) - skipped_empty, skipped_empty)
     return sorted(train), sorted(val)
 
 
@@ -147,6 +155,32 @@ def mot20() -> tuple[list[str], list[str]]:
     return out["train"], out["val"]
 
 
+def pseudo_label(images: list[str], label_dir_of, conf: float = 0.5) -> None:
+    """Add stock-model boxes for every class except person (pre-registered amendment 2026-11-10 14:40).
+
+    The person-only datasets' cars, bikes, chairs etc. would otherwise be learned as background. No marker is needed:
+    every run first rewrites the human labels from the source annotations, so re-running never duplicates boxes."""
+    from ultralytics import YOLO
+
+    model = YOLO(str(data_dir() / "weights" / "yolo26x.pt"))
+    todo = list(images)
+    log.info("pseudo-labelling %d images (yolo26x@960, conf >= %.2f, non-person classes)", len(todo), conf)
+    for i in range(0, len(todo), 16):
+        batch = todo[i:i + 16]
+        for im, r in zip(batch, model.predict(batch, imgsz=960, conf=conf, half=True, verbose=False, device=0)):
+            extra = [f"{int(c)} {x:.6f} {y:.6f} {w:.6f} {h:.6f}"
+                     for c, (x, y, w, h) in zip(r.boxes.cls.tolist(), r.boxes.xywhn.tolist()) if int(c) != 0]
+            lab = label_dir_of(im)
+            lines = [ln for ln in lab.read_text().splitlines() if ln.strip()]
+            lab.write_text("\n".join(lines + extra) + "\n")
+
+
+def label_of(img: str) -> Path:
+    """Ultralytics' rule: swap the last /images/ for /labels/ and the suffix for .txt."""
+    head, tail = img.rsplit("/images/", 1)
+    return Path(head) / "labels" / (Path(tail).with_suffix(".txt"))
+
+
 def write_lists(lists: dict[str, list[str]]) -> None:
     OUT.mkdir(parents=True, exist_ok=True)
     names = "\n".join(f"  {i}: {n}" for i, n in enumerate(COCO80_NAMES))
@@ -158,14 +192,46 @@ def write_lists(lists: dict[str, list[str]]) -> None:
     (OUT / "day.yaml").write_text(f"path: {OUT}\ntrain: train.txt\nval: val.txt\nnames:\n{names}\n")
 
 
+def night() -> None:
+    """detector_night lists (accuracy_splits.yaml): ExDark (all 12 classes) + NightOwls, and the mixed day+night list."""
+    ex = DS / "exdark" / "yolo12" / "images"
+    no = DS / "nightowls" / "yolo"
+    for part in ("train", "val", "test"):
+        if not (no / f"{part}.txt").exists():
+            raise SystemExit(f"NightOwls {part} list missing: training/prepare_nightowls.py has not finished")
+    no_lists = {p: [ln for ln in (no / f"{p}.txt").read_text().splitlines() if ln] for p in ("train", "val", "test")}
+    pseudo_label(no_lists["train"] + no_lists["val"] + no_lists["test"], label_of)
+    ex_lists = {p: sorted(str(f) for f in (ex / p).glob("*.jpg")) for p in ("train", "val", "test")}
+    night_train = ex_lists["train"] + no_lists["train"]
+    day_train = [ln for ln in (OUT / "train.txt").read_text().splitlines() if ln]
+    # A fixed draw of day images, as many as night ones: the first N in hash order (no randomness to re-seed).
+    day_draw = sorted(day_train, key=lambda f: hashlib.sha1(Path(f).name.encode()).hexdigest())[:len(night_train)]
+    lists = {"night_train": night_train, "night_val": ex_lists["val"] + no_lists["val"],
+             "mixed_train": night_train + day_draw,
+             "test_night_nightowls": no_lists["test"], "test_night_exdark_seen": ex_lists["test"],
+             "val_night_exdark": ex_lists["val"], "val_night_nightowls": no_lists["val"]}
+    names = "\n".join(f"  {i}: {n}" for i, n in enumerate(COCO80_NAMES))
+    for name, files in lists.items():
+        (OUT / f"{name}.txt").write_text("\n".join(files) + "\n")
+        (OUT / f"{name}.yaml").write_text(f"path: {OUT}\ntrain: {name}.txt\nval: {name}.txt\nnames:\n{names}\n")
+        log.info("%s: %d images", name, len(files))
+    # Training yamls: the night model stops early on night val; the mixed one on night val + the COCO part of day val.
+    (OUT / "night.yaml").write_text(f"path: {OUT}\ntrain: night_train.txt\nval: night_val.txt\nnames:\n{names}\n")
+    (OUT / "mixed_val.txt").write_text("\n".join(lists["night_val"] + (OUT / "val_coco.txt").read_text().split()) + "\n")
+    (OUT / "mixed.yaml").write_text(f"path: {OUT}\ntrain: mixed_train.txt\nval: mixed_val.txt\nnames:\n{names}\n")
+
+
 def main() -> None:
     setup_logging()
     ap = argparse.ArgumentParser()
-    ap.add_argument("which", choices=["day"])
-    ap.parse_args()
+    ap.add_argument("which", choices=["day", "night"])
+    if ap.parse_args().which == "night":
+        night()
+        return
     c_train, c_val = coco_train()
     h_train, h_val, h_test = crowdhuman()
     m_train, m_val = mot20()
+    pseudo_label(h_train + h_val + h_test + m_train + m_val, label_of)
     write_lists({
         "train": c_train + h_train + m_train,
         "val": c_val + h_val + m_val,

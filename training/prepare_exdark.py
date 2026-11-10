@@ -32,9 +32,18 @@ from homeguard.logging_setup import setup_logging
 log = logging.getLogger("prepare_exdark")
 SPLIT_URL = "https://raw.githubusercontent.com/cs-chan/Exclusively-Dark-Image-Dataset/master/Groundtruth/imageclasslist.txt"
 OURS = {"People": 0, "Bicycle": 1, "Car": 2, "Motorbike": 3}
+# --all-classes (accuracy batch, night models): every ExDark class at its COCO id, so a night model is not taught that
+# chairs, tables or buses are background. Images are symlinks to the 4-class folder; only the labels differ.
+ALL = {**OURS, "Boat": 8, "Bus": 5, "Bottle": 39, "Cat": 15, "Chair": 56, "Cup": 41, "Dog": 16, "Table": 60}
 
 
 def main() -> int:
+    import argparse
+
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--all-classes", action="store_true", help="write exdark/yolo12 with all 12 classes (COCO ids)")
+    all_classes = ap.parse_args().all_classes
+    mapping = ALL if all_classes else OURS
     setup_logging()
     root = data_dir() / "datasets" / "exdark"
     mirror = root / "mirror" / "JPEGImages"
@@ -57,10 +66,10 @@ def main() -> int:
             sizes[im["file_name"]] = (im["width"], im["height"])
         for a in coco["annotations"]:
             name = names[a["category_id"]]
-            if name in OURS:
-                boxes[files[a["image_id"]]["file_name"]].append((OURS[name], a["bbox"]))
+            if name in mapping:
+                boxes[files[a["image_id"]]["file_name"]].append((mapping[name], a["bbox"]))
 
-    out = root / "yolo"
+    out = root / ("yolo12" if all_classes else "yolo")
     counts = defaultdict(int)
     n_boxes = defaultdict(int)
     missing = 0
@@ -72,7 +81,10 @@ def main() -> int:
         stem = Path(name).stem
         dst = out / "images" / s / f"{stem}.jpg"
         dst.parent.mkdir(parents=True, exist_ok=True)
-        if not dst.exists():
+        if all_classes:  # same jpgs as the 4-class folder (run that first), linked
+            if not dst.is_symlink():
+                dst.symlink_to(root / "yolo" / "images" / s / f"{stem}.jpg")
+        elif not dst.exists():
             im = cv2.imread(str(src))
             if im is None:
                 missing += 1
@@ -93,7 +105,7 @@ def main() -> int:
         body = "\n".join(f"  {i}: {n}" for i, n in names.items())
         (out / f"exdark_{tag}.yaml").write_text(f"path: {out}\ntrain: images/train\nval: images/val\n"
                                                f"test: images/test\nnames:\n{body}\n")
-    log.info("images per split %s, boxes of our 4 classes %s, missing %d -> %s", dict(counts), dict(n_boxes), missing, out)
+    log.info("images per split %s, boxes %s, missing %d -> %s", dict(counts), dict(n_boxes), missing, out)
     return 0 if missing < 50 else 1
 
 

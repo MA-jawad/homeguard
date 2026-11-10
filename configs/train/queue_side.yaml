@@ -1,0 +1,6 @@
+# Side queue: small GPU jobs (~3 GB) that run NEXT TO the detector training (batch 4, ~10 GB). Started separately:
+#   nohup uv run --no-sync python training/run_queue.py configs/train/queue_side.yaml &
+jobs:
+  - name: osnet_ain_market_rp
+    after: osnet_ain_market
+    cmd: uv run --no-sync python training/train_osnet.py --name osnet_ain_market_rp --epochs 30 --randperson

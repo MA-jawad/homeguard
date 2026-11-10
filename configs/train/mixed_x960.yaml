@@ -1,0 +1,30 @@
+# Accuracy detector, mixed candidate (task 2). Pre-registered: configs/eval/accuracy_splits.yaml (detector_night).
+# Starts from the day model that shipped (training/decide_day.py copies it to weights/accuracy_day.pt).
+name: mixed_x960
+model: accuracy_day.pt
+notes: "mixed: from the shipped day model, night + an equal fixed draw of day images"
+train:
+  data: datasets/accuracy_det/mixed.yaml
+  imgsz: 960
+  epochs: 20
+  patience: 5
+  batch: 4
+  optimizer: MuSGD
+  lr0: 0.001          # half the day fine-tune's: starting from an already fine-tuned model
+  lrf: 0.05
+  cos_lr: true
+  warmup_epochs: 1
+  close_mosaic: 3
+  mosaic: 1.0
+  scale: 0.5
+  fliplr: 0.5
+  hsv_h: 0.015
+  hsv_s: 0.7
+  hsv_v: 0.4
+  workers: 12
+  amp: true
+  seed: 0
+  deterministic: false
+  plots: false
+  save_period: 5
+  val: true

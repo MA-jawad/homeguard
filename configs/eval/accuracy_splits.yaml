@@ -105,3 +105,9 @@ meva:
 # Ship rule: a video model replaces the shipped GRU/rule for an action only if, on DEV, it has the higher F1 (fight) or
 #   recall (fall) at the same or fewer false alarms/h on MEVA dev. Test, run once and reported either way:
 #   fight -> MEVA test_unseen + test_seen_cameras (ALREADY SEEN); fall -> GMDCSA-24 (ALREADY SEEN) + the same MEVA test.
+
+# ---- Amendment 2026-11-10 14:40, BEFORE any detector training ----
+# CrowdHuman, MOT20 and NightOwls label PEOPLE only; their cars, bikes, chairs ... would otherwise be trained as background
+# (the model would learn to miss cars in exactly those scenes). So every non-person COCO class on those images is
+# PSEUDO-LABELLED by the stock yolo26x at imgsz 960, confidence >= 0.5; people keep the human labels only. Applies to their
+# train AND val/test lists; person-only scores (classes=[0]) are unaffected. COCO and ExDark keep their own labels.

@@ -7,6 +7,7 @@ that is itself resumable (training/train_detector.py resumes from last.pt). A jo
 in <data>/runs/queue/; a job that crashes is retried (which resumes it) up to `retries` times, then the queue moves
 on and the failure is written to docs/training_log.md. The yaml is re-read before each job, so jobs can be appended
 while the queue runs.
+A job may say `after: <other job>` to wait for a job of another queue (a second queue shares the GPU when both fit).
 """
 
 from __future__ import annotations
@@ -43,6 +44,10 @@ def main() -> None:
             log.info("queue empty")
             return
         job = todo[0]
+        # `after: <job name>`: wait for that job's done marker (it may run in another queue), checking every minute.
+        if job.get("after") and not (marks / f"{job['after']}.done").exists():
+            time.sleep(60)
+            continue
         log_path = data_dir() / "logs" / f"job_{job['name']}.log"
         for attempt in range(1, job.get("retries", 3) + 2):
             log.info("job %s attempt %d: %s", job["name"], attempt, job["cmd"])

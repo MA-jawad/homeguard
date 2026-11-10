@@ -59,6 +59,7 @@ dev = [
 train = [
     "mlflow-skinny>=3.18.0",
     "pyarrow>=26.0.1",
+    "transformers>=5.22.2",
 ]
 
 [tool.pytest.ini_options]

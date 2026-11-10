@@ -442,3 +442,15 @@ first name. Strangers: tracklets of people NOT in the gallery; any name on them 
 - **Recipe (not searched):** MuSGD (YOLO26's default optimiser for long runs), lr0 0.002 (a fifth of the from-scratch value,
   since we start from converged weights), cosine to lrf 0.05, 1 warm-up epoch, up to 30 epochs (batch 4 so that ~6 GB stay free for evaluation jobs; ~9 img/s measured at batch 6), early stop after 6 epochs
   without val improvement, standard YOLO augmentation (mosaic, HSV, flip, scale 0.5) with mosaic off for the last 5 epochs.
+
+### 2026-11-10: Accuracy batch data details (decided before training)
+- **Pseudo-labels for person-only datasets:** CrowdHuman, MOT20 and NightOwls box people only. Their cars, bikes, chairs etc.
+  get boxes from the stock yolo26x@960 at confidence >= 0.5 (people keep the human labels). Alternative: leave them
+  unlabelled, which teaches the model that a car in a crowd photo is background. Cost: the stock model's mistakes at >= 0.5
+  become training targets (few at that confidence; measured on val, not assumed).
+- **ExDark with all 12 classes** (`prepare_exdark.py --all-classes`, at their COCO ids) for the night models, so chairs,
+  tables, buses are not taught as background at night. Scoring stays on the 4 classes.
+- **No empty COCO images:** the Hugging Face copy leaves out the 1,021 train2017 images with no annotation; every other
+  image is byte-identical (checked on val). NightOwls frames without people (every 30th) are the only pure negatives.
+- **Video backbones:** X3D would load through torch.hub, which runs code from GitHub; this machine's permission policy blocks
+  that, so torchvision's MViT-v2-S (packaged weights) stands in as the efficient backbone next to VideoMAE and TimeSformer.
