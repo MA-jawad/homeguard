@@ -1,4 +1,4 @@
-# Task 4 Stage A: feature caching per backbone (inference only, ~2 GB), then the linear-head evaluation on dev.
+# The ONE queue of small GPU jobs (<= ~5 GB each), one at a time, so they fit next to the detector (batch 4, ~10 GB).
 jobs:
   - name: feats_timesformer
     cmd: uv run --no-sync python training/video_actions.py features --backbone timesformer
@@ -30,3 +30,14 @@ jobs:
     cmd: uv run --no-sync python training/video_finetune.py run --task fight --backbone videomae --hmdb
   - name: vft_fall_hmdb
     cmd: uv run --no-sync python training/video_finetune.py run --task fall --backbone videomae --hmdb
+  # Test of the fine-tuned OSNet (run once; the val choice is already in its DONE file).
+  - name: reid_market_test_ft
+    after: osnet_ain_market
+    cmd: uv run --no-sync python scripts/eval_reid_market.py --weights osnet_ain_market.pth
+  - name: reid_mevid_embed_ft
+    cmd: env HG_REID_WEIGHTS=osnet_ain_market.pth uv run --no-sync python scripts/eval_handover_mevid.py embed
+  - name: reid_mevid_score_ft
+    cmd: env HG_REID_WEIGHTS=osnet_ain_market.pth uv run --no-sync python scripts/eval_handover_mevid.py score
+  - name: osnet_ain_market_rp
+    after: osnet_ain_market
+    cmd: uv run --no-sync python training/train_osnet.py --name osnet_ain_market_rp --epochs 30 --randperson

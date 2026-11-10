@@ -2,11 +2,3 @@
 jobs:
   - name: osnet_ain_market
     cmd: uv run --no-sync python training/train_osnet.py --name osnet_ain_market --epochs 80
-  # Test of the fine-tuned OSNet (run once; the val choice is already in its DONE file).
-  - name: reid_market_test_ft
-    after: osnet_ain_market
-    cmd: uv run --no-sync python scripts/eval_reid_market.py --weights osnet_ain_market.pth
-  - name: reid_mevid_embed_ft
-    cmd: env HG_REID_WEIGHTS=osnet_ain_market.pth uv run --no-sync python scripts/eval_handover_mevid.py embed
-  - name: reid_mevid_score_ft
-    cmd: env HG_REID_WEIGHTS=osnet_ain_market.pth uv run --no-sync python scripts/eval_handover_mevid.py score

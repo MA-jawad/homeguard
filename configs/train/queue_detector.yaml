@@ -4,6 +4,9 @@ jobs:
   - name: prep_day
     cmd: uv run --no-sync python training/make_accuracy_splits.py day
   - name: day_x960
+    # GPU rule: the detector (batch 4, ~10 GB) runs next to at most ONE small job (configs/train/queue_actions.yaml).
+    # The first start (15:20) ran out of memory next to four jobs and Ultralytics fell back to batch 2 (11 h/epoch).
+    after: osnet_ain_market
     cmd: uv run --no-sync python training/train_detector.py configs/train/day_x960.yaml
   - name: decide_day
     cmd: uv run --no-sync python training/decide_day.py
