@@ -65,9 +65,16 @@ def main() -> None:
     started = time.time()
 
     def on_fit_epoch_end(trainer) -> None:
+        # Logging must never stop a multi-day run (a first version crashed here after epoch 1 and the job resumed).
+        try:
+            log_epoch(trainer)
+        except Exception as exc:  # noqa: BLE001
+            log.warning("epoch logging failed: %s", exc)
+
+    def log_epoch(trainer) -> None:
         epoch = trainer.epoch + 1
         metrics = {k.replace("(B)", "").replace("/", "_"): float(v) for k, v in trainer.metrics.items()}
-        losses = {f"train_{k}": float(v) for k, v in zip(trainer.loss_names, trainer.tloss)} if trainer.tloss is not None else {}
+        losses = {k.replace("/", "_"): float(v) for k, v in trainer.label_loss_items(trainer.tloss, prefix="train").items()}
         mlflow.log_metrics(metrics | losses | {"lr": float(trainer.optimizer.param_groups[0]["lr"])}, step=epoch)
         if best_fitness["value"] is None or trainer.fitness >= best_fitness["value"]:
             best_fitness.update(value=float(trainer.fitness), epoch=epoch)
