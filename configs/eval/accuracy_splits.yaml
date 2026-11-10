@@ -119,3 +119,10 @@ meva:
 # number is MEVA test_unseen (unseen cameras, already seen split, comparison only), reported once for the shipped choice.
 # Recipe (not searched): Kinetics weights, new 1-logit head, AdamW (backbone 5e-5, head 1e-3), 4 epochs, batch 4,
 # fp16, gradient checkpointing, flip + brightness jitter, class-balanced loss. Variants: +/- HMDB-51 windows.
+
+# ---- Amendment 2026-11-10 14:45, BEFORE any night model exists ----
+# Night score = mean of (ExDark val, 4-class mAP50-95) and (NightOwls val, PERSON mAP50-95): NightOwls has human labels
+# for people only (its cars are pseudo-labels, not ground truth). Day score = COCO part of the day val, 4-class mAP50-95.
+# Router: mean grey of a 64x36 thumbnail; the threshold maximises balanced accuracy on val (day = all detector_day val
+# images, night = all detector_night val images). Routed mAP: each image goes to the day or night model by the router,
+# predictions pooled into one mAP (training/night_eval.py checks that its evaluator matches Ultralytics' val within 0.005).

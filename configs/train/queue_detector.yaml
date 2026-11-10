@@ -13,3 +13,7 @@ jobs:
     cmd: uv run --no-sync python training/train_detector.py configs/train/night_x960.yaml
   - name: mixed_x960
     cmd: uv run --no-sync python training/train_detector.py configs/train/mixed_x960.yaml
+  - name: night_choice_val
+    cmd: uv run --no-sync python training/night_eval.py val
+  - name: night_test_once
+    cmd: uv run --no-sync python training/night_eval.py test
