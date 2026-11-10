@@ -1,17 +1,4 @@
-# Main GPU job queue for the accuracy batch (training/run_queue.py runs them in order; each is resumable).
-# Appending jobs while the queue runs is fine: the file is re-read before every job.
+# First runner (started 2026-11-10 14:00): OSNet only. The detector chain moved to queue_detector.yaml so it does not wait.
 jobs:
   - name: osnet_ain_market
     cmd: uv run --no-sync python training/train_osnet.py --name osnet_ain_market --epochs 80
-  - name: prep_day
-    cmd: uv run --no-sync python training/make_accuracy_splits.py day
-  - name: day_x960
-    cmd: uv run --no-sync python training/train_detector.py configs/train/day_x960.yaml
-  - name: decide_day
-    cmd: uv run --no-sync python training/decide_day.py
-  - name: prep_night
-    cmd: uv run --no-sync python training/make_accuracy_splits.py night
-  - name: night_x960
-    cmd: uv run --no-sync python training/train_detector.py configs/train/night_x960.yaml
-  - name: mixed_x960
-    cmd: uv run --no-sync python training/train_detector.py configs/train/mixed_x960.yaml

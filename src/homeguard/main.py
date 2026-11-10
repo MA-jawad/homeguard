@@ -221,14 +221,19 @@ def main(argv: list[str] | None = None) -> int:
     # Fetch the public models first, with retries: a failed download should be one clear line, not a traceback
     # from deep inside the model loader (fresh-clone test, 2026-11-08).
     from homeguard.models import ModelDownloadError, fetch_for_profile
+    from homeguard.runtime.profiles import resolve_models
     from homeguard.vision.detect import load_detector_config
+    weights_dir = load_detector_config().weights_dir
+    detector_overrides, model_overrides, notes = resolve_models(profile, weights_dir)
+    for note in notes:
+        log.info("models: %s", note)
     try:
-        fetch_for_profile(profile, cfg.pose_model if actions else None, load_detector_config().weights_dir)
+        fetch_for_profile(profile, model_overrides.get("pose_model", cfg.pose_model) if actions else None, weights_dir)
     except ModelDownloadError as e:
         log.error("%s", e)
         return 2
-    pipeline = Pipeline(cfg, engine=RuleEngine.from_config(args.rules, args.zones), detector_overrides=profile.detector,
-                        zones_path=args.zones, with_actions=actions)
+    pipeline = Pipeline(cfg, engine=RuleEngine.from_config(args.rules, args.zones), detector_overrides=detector_overrides,
+                        zones_path=args.zones, with_actions=actions, model_overrides=model_overrides)
     hub, transport = (None, None) if args.no_storage else build_hub(pipeline, args.bot_dry_run)
     stats = {c: Stats() for c in cfg.cameras}
     with ExitStack() as stack:

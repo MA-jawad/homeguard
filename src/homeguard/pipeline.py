@@ -194,9 +194,13 @@ class Pipeline:
     def __init__(self, cfg: PipelineConfig, detector: Detector | None = None, engine: RuleEngine | None = None,
                  with_face: bool | None = None, with_reid: bool | None = None,
                  detector_overrides: dict | None = None, zones_path: Path | None = None,
-                 with_actions: bool | None = None) -> None:
+                 with_actions: bool | None = None, model_overrides: dict | None = None) -> None:
         """with_face / with_reid default to cfg.recognition (opt-in). detector_overrides come from
-        the hardware profile (model, imgsz, backend, ...)."""
+        the hardware profile (model, imgsz, backend, ...); model_overrides too (pose_model, face_pack,
+        face_threshold, reid_weights: see profiles.resolve_models)."""
+        mo = model_overrides or {}
+        if mo.get("pose_model"):
+            cfg = replace(cfg, pose_model=mo["pose_model"])
         self.cfg = cfg
         with_face = cfg.recognition if with_face is None else with_face
         with_reid = cfg.recognition if with_reid is None else with_reid
@@ -221,7 +225,7 @@ class Pipeline:
         if with_face and cfg.face_cameras:
             from homeguard.vision.face import FaceAnalyzer, load_face_config
             from homeguard.vision.face_gallery import FaceGallery
-            face_cfg = load_face_config()
+            face_cfg = load_face_config(pack=mo.get("face_pack"), match_threshold=mo.get("face_threshold"))
             self.face = FaceAnalyzer(face_cfg)
             # On the shared lab PC this file does not exist: every face is "unknown" (privacy rule).
             self.gallery = FaceGallery.load(face_cfg.enrol.gallery_path)
@@ -247,7 +251,7 @@ class Pipeline:
         self.reid = None
         if with_reid:
             from homeguard.vision.reid import ReidEncoder, load_reid_config
-            reid_cfg = load_reid_config()
+            reid_cfg = load_reid_config(weights=mo.get("reid_weights"))
             if reid_cfg.backend == "auto":  # same runtime and device as the profile chose for the detector
                 reid_cfg = replace(reid_cfg, backend=self.detector.cfg.backend, device=self.detector.cfg.device)
             self.reid = ReidEncoder(reid_cfg)

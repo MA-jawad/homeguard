@@ -71,6 +71,13 @@ def doctor(check_cameras: bool, camera_seconds: float) -> int:
           f"up to {p.max_cameras} cameras")
     for reason in choice.reasons:
         print(f"       - {reason}")
+    if p.models:
+        from homeguard.runtime.profiles import resolve_models
+        from homeguard.vision.detect import load_detector_config
+        for note in resolve_models(p, load_detector_config().weights_dir)[2]:
+            print(f"       - models: {note}")
+        others = {k: v for k, v in p.models.items() if k != "detector_local"}
+        print(f"       - models: {others}")
 
     try:
         import imageio_ffmpeg
@@ -260,7 +267,8 @@ def fetch_models() -> int:
     profile = choose(probe(), load_profiles(), cfg.profile).profile
     actions = profile.pose_ok if cfg.actions == "auto" else bool(cfg.actions)
     try:
-        paths = fetch_for_profile(profile, cfg.pose_model if actions else None, load_detector_config().weights_dir)
+        paths = fetch_for_profile(profile, profile.models.get("pose_model", cfg.pose_model) if actions else None,
+                                  load_detector_config().weights_dir)
     except ModelDownloadError as e:
         print(f"FAIL: {e}")
         return 2
