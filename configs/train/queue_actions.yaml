@@ -38,6 +38,9 @@ jobs:
     cmd: uv run --no-sync python training/video_finetune.py run --task fight --backbone videomae --hmdb
   - name: vft_fall_hmdb
     cmd: uv run --no-sync python training/video_finetune.py run --task fall --backbone videomae --hmdb
+  # Fight: video_fight_videomae_hmdb won on dev (F1 0.844, 0 alarms/h on MEVA dev); its one test run.
+  - name: vft_fight_test
+    cmd: uv run --no-sync python training/video_finetune.py test --run video_fight_videomae_hmdb
   - name: osnet_ain_market_rp
     after: osnet_ain_market
     cmd: uv run --no-sync python training/train_osnet.py --name osnet_ain_market_rp --epochs 30 --randperson

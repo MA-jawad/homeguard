@@ -2,6 +2,7 @@
 
     uv run --no-sync python training/video_finetune.py cache                            # decode windows once (CPU)
     uv run --no-sync python training/video_finetune.py run --task fight --backbone videomae [--hmdb]
+    uv run --no-sync python training/video_finetune.py test --run video_fight_videomae_hmdb   # ONCE, the dev winner
 
 Protocol: configs/eval/accuracy_splits.yaml (amendments 2026-11-10 14:20 and 14:30), fixed before this ran.
 Each run trains 5 fold models (scored on their held-out fold) and one model on all dev clips (scored on MEVA dev_seen
@@ -268,16 +269,55 @@ def cmd_run(task: str, name: str, use_hmdb: bool) -> None:
     print(json.dumps({k: v for k, v in state.items() if k != "folds"}, indent=1))
 
 
+@torch.no_grad()
+def cmd_test(run: str, splits: list[str]) -> None:
+    """ONCE, for the model that won on dev: alarms per hour on MEVA test splits (already seen; comparison only).
+    Windows every 1 s streamed from the videos (not cached), alarm = 2 consecutive windows >= 0.5, merged."""
+    state_file = data_dir() / "runs" / "video" / f"{run}.json"
+    state = json.loads(state_file.read_text())
+    if "test" in state:
+        raise SystemExit(f"{run} was already tested once: {state['test']}")
+    name = "videomae" if "videomae" in run else run.split("_")[2]
+    model = VideoClassifier(name)
+    model.load_state_dict(torch.load(state["weights"], map_location="cuda"))
+    model.eval()
+    out = {}
+    for split in splits:
+        n, seconds, fired = 0, 0.0, []
+        for v in meva_clips(split):
+            ts, ws = [], []
+            for t, w in windows(v, 1.0):
+                ts.append(t)
+                ws.append(w)
+            if not ts:
+                continue
+            p = predict(model, np.stack(ws))
+            alarms = alarm_times(np.array(ts), p, 0.5, max_gap=1.05)
+            fired += [{"clip": v.stem, "t": a} for a in alarms]
+            n += len(alarms)
+            seconds += ts[-1] - ts[0] + 2.0
+        out[split] = {"alarms": n, "hours": round(seconds / 3600, 3), "per_hour": round(n / max(seconds / 3600, 1e-9), 2),
+                      "fired": fired}
+        log.info("%s %s: %s", run, split, {k: v for k, v in out[split].items() if k != "fired"})
+    state["test"] = out | {"date": datetime.now().isoformat(timespec="seconds")}
+    state_file.write_text(json.dumps(state, indent=1))
+    progress_log.update(f"{run}_test", "done", latest=json.dumps({k: v["per_hour"] for k, v in out.items()}),
+                        notes="MEVA test splits, already seen (comparison only), run once")
+
+
 def main() -> None:
     setup_logging()
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument("cmd", choices=["cache", "run"])
+    ap.add_argument("cmd", choices=["cache", "run", "test"])
+    ap.add_argument("--run", help="test: the run name, e.g. video_fight_videomae_hmdb")
     ap.add_argument("--task", choices=["fight", "fall"])
     ap.add_argument("--backbone", default="videomae")
     ap.add_argument("--hmdb", action="store_true")
     args = ap.parse_args()
     if args.cmd == "cache":
         cmd_cache()
+    elif args.cmd == "test":
+        cmd_test(args.run, ["test_unseen", "test_seen_cameras"])
     else:
         cmd_run(args.task, args.backbone, args.hmdb)
 
