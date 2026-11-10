@@ -12,4 +12,4 @@ and are for selection only; test numbers are in `docs/metrics.md`.
 | video_fight_videomae | done |  | 2026-11-10 19:59 | {"precision": 0.789, "recall": 0.9, "f1": 0.841, "tp": 135, "fp": 36, "fn": 15} | MEVA dev {'alarms': 1, 'hours': 1.334, 'per_hour': 0.75} | 1.68 h (GPU shared) |
 | video_fall_videomae | done |  | 2026-11-10 22:45 | {"falls_found": "48/50", "recall": 0.96, "adl_false": "8/50"} | MEVA dev {'alarms': 3, 'hours': 1.334, 'per_hour': 2.25} | 2.76 h (GPU shared) |
 | video_fight_videomae_hmdb | done |  | 2026-11-11 02:10 | {"precision": 0.794, "recall": 0.9, "f1": 0.844, "tp": 135, "fp": 35, "fn": 15} | MEVA dev {'alarms': 0, 'hours': 1.334, 'per_hour': 0.0} | 3.41 h (GPU shared) |
-| video_fall_videomae_hmdb | running | fold 1/5 | 2026-11-11 02:55 |  |  | 0.75 h |
+| video_fall_videomae_hmdb | running | fold 2/5 | 2026-11-11 03:39 |  |  | 1.48 h |
