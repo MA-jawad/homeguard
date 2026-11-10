@@ -460,3 +460,11 @@ first name. Strangers: tracklets of people NOT in the gallery; any name on them 
 - **Why:** same LFW accuracy and TAR at FAR 1e-5 on clean faces, but at equal false-accept rate it accepts far fewer genuine
   pairs once the face is small or blurred (16 px: 0.783 vs 0.932; blur σ 4: 0.648 vs 0.876), and costs 2-4x the time.
   "Strongest" on clean benchmarks is not strongest on CCTV faces. Both are non-commercial (InsightFace terms).
+
+### 2026-11-10: Body ReID: the Market-1501 fine-tune is not shipped
+- **Choice:** keep the public MSMT17 osnet_ain_x1_0 weights. **Alternative:** OSNet-AIN fine-tuned on Market-1501.
+- **Why:** pre-registered rule: ship only if MEVID wrong-name rates do not rise. They rose (household 0.1 % -> 1.2 %,
+  strangers 0.6 % -> 4.4 %) while correct names rose only 16 % -> 21.7 %. A wrong name can silence a LOW alert, so this
+  trade is the wrong way round for a security camera. The in-domain Market gain (mAP 43.3 -> 77.4) does not carry over.
+- **Gated data that would help:** MSMT17 (signed agreement, docs/data_requests.md). A RandPerson (synthetic) variant is
+  still queued and is judged by the same rule.

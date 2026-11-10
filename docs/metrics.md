@@ -1358,3 +1358,23 @@ Reading: on clean photos the two are the same (LFW is saturated). On small or bl
 sees, the larger model is clearly WORSE at the same false-accept rate (16 px: 78 % vs 93 % of genuine pairs accepted) and 2-4x
 slower. **buffalo_l stays, also in the accuracy profile.** The first degradation run had used buffalo_l's 0.33 for both packs
 (antelopev2's FAR there is 3e-5, so the comparison was unfair); the table uses the corrected run.
+
+## Accuracy batch: OSNet-AIN fine-tuned on Market-1501, before vs after (2026-11-10)
+
+Training: `training/train_osnet.py --name osnet_ain_market --epochs 80` (queue job, 14:00-16:15, lab PC, **GPU shared**,
+2.3 h). Start: the public MSMT17 osnet_ain_x1_0. Pre-registered val = 10 % of Market TRAIN identities (hash), held out of
+training. Tests run once: `scripts/eval_reid_market.py --weights osnet_ain_market.pth` and
+`HG_REID_WEIGHTS=osnet_ain_market.pth scripts/eval_handover_mevid.py embed / score` (identity thresholds unchanged).
+Raw: `~/hg-data/runs/reid/osnet_ain_market/history.json`, `~/hg-data/logs/handover_mevid_20261110_180236.json`.
+
+| Weights | Market val R1 / mAP (selection) | Market test R1 / mAP | MEVID H: family correct / wrong | MEVID H: strangers named | MEVID A: correct / wrong | MEVID A: absent named |
+|---|---|---|---|---|---|---|
+| public, MSMT17 (shipped) | 0.864 / 0.711 | 70.0 / 43.3 (cross-domain) | 16 % / 0.1 % | 0.6 % | 14 % / 4.2 % | 1.0 % |
+| fine-tuned on Market (epoch 75) | **0.980 / 0.946** | **90.9 / 77.4 (now in-domain)** | 21.7 % / **1.2 %** | **4.4 %** | 15.7 % / **10.6 %** | **8.3 %** |
+
+Reading: the Market numbers jump because the test is now the same domain as training (same 6 cameras, same campus), so
+they say little about a home. MEVID (other cameras, other people) is the real test: the fine-tuned model names a few more
+family tracks correctly, but WRONG names rise 12x for the household and 7x for strangers. Its similarity scores sit
+higher overall, so the identity thresholds chosen for the MSMT17 weights become too loose. **Pre-registered rule (wrong-name
+rate must not rise): NOT shipped; the public MSMT17 weights stay.** Re-tuning the thresholds and re-checking MEVID would
+be a second look at the test split, so it is not done here.
