@@ -1449,3 +1449,20 @@ Reading:
   activities (lying down, sitting) now raise a HIGH alert, where the rule raised none. The pre-registered rule did not
   weigh that; it is the price of this model and is listed in docs/limitations.md.
 - HMDB-51 helped mainly as varied NEGATIVES (walking, sitting, turning ...): daily activities flagged 8/50 -> 4/50 on dev.
+
+## Accuracy batch: tracking with the stock yolo26x@960 (2026-11-10)
+
+`uv run --no-sync python scripts/eval_tracking.py --experiments bytetrack_yolo26x_960` (queue job), 2026-11-10 16:5x, lab
+PC, **GPU shared** (the detector time is an upper bound). Raw: `/home/jawad/hg-data/logs/eval_tracking_20261110_165358.json`. Same TrackEval setup as Phase 3; the
+baseline row is the 2026-11-03 run with the same tracker settings (ByteTrack + re-link by position).
+
+| Detector | Group | HOTA | AssA | IDF1 | MOTA | ID switches | FP | FN | detector ms/frame |
+|---|---|---|---|---|---|---|---|---|---|
+| yolo26m@640 (light profiles) | static | 37.4 | 51.1 | 41.1 | 29.4 | 92 | - | - | 5.6 |
+| **yolo26x@960 (stock)** | static | **42.5** | 50.4 | **48.6** | **37.0** | 180 | 4389 | 40435 | 64.6 (shared GPU) |
+| yolo26m@640 | moving | 43.2 | 46.7 | 53.2 | 43.3 | 215 | - | - | 5.6 |
+| **yolo26x@960 (stock)** | moving | **46.1** | 46.4 | **56.5** | **47.1** | 294 | 6729 | 14570 | 64.6 (shared GPU) |
+
+Reading: as in Phase 3, a better detector moves tracking more than any tracker setting (static HOTA +5.1). ID switches
+rise because many more small, crowded people are now tracked at all (FN falls); association quality (AssA) stays the
+same. The fine-tuned detector replaces this row when its training ends (queued: `track_accuracy`).
