@@ -41,6 +41,9 @@ jobs:
   # Fight: video_fight_videomae_hmdb won on dev (F1 0.844, 0 alarms/h on MEVA dev); its one test run.
   - name: vft_fight_test
     cmd: uv run --no-sync python training/video_finetune.py test --run video_fight_videomae_hmdb
+  # Fall: video_fall_videomae_hmdb won on dev (48/50 vs 32/50, 0 alarms/h MEVA dev; but 4/50 daily activities flagged).
+  - name: vft_fall_test
+    cmd: uv run --no-sync python training/video_finetune.py test --run video_fall_videomae_hmdb
   - name: osnet_ain_market_rp
     after: osnet_ain_market
     cmd: uv run --no-sync python training/train_osnet.py --name osnet_ain_market_rp --epochs 30 --randperson

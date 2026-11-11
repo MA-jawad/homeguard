@@ -299,9 +299,22 @@ def cmd_test(run: str, splits: list[str]) -> None:
         out[split] = {"alarms": n, "hours": round(seconds / 3600, 3), "per_hour": round(n / max(seconds / 3600, 1e-9), 2),
                       "fired": fired}
         log.info("%s %s: %s", run, split, {k: v for k, v in out[split].items() if k != "fired"})
+    if "_fall_" in run:  # falls: also the GMDCSA-24 clips (already seen once in batch 2026-11-08)
+        clips = fall_clips(test=True)
+        fired = {}
+        for c in clips:
+            ts, ws = [], []
+            for t, w in windows(c["path"], 0.5):
+                ts.append(t)
+                ws.append(w)
+            fired[str(c["path"])] = bool(ts) and bool(fall_clip_fired(c, np.array(ts), predict(model, np.stack(ws))))
+        pos = [c for c in clips if c["positive"]]
+        out["gmdcsa24"] = {"falls_found": f"{sum(fired[str(c['path'])] for c in pos)}/{len(pos)}",
+                           "adl_false": f"{sum(fired[str(c['path'])] for c in clips if not c['positive'])}/{len(clips) - len(pos)}"}
+        log.info("%s gmdcsa24: %s", run, out["gmdcsa24"])
     state["test"] = out | {"date": datetime.now().isoformat(timespec="seconds")}
     state_file.write_text(json.dumps(state, indent=1))
-    progress_log.update(f"{run}_test", "done", latest=json.dumps({k: v["per_hour"] for k, v in out.items()}),
+    progress_log.update(f"{run}_test", "done", latest=json.dumps({k: v.get("per_hour", v) for k, v in out.items()}),
                         notes="MEVA test splits, already seen (comparison only), run once")
 
 
