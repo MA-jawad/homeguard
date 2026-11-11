@@ -1,4 +1,4 @@
-# Interview pack (2026-11-08)
+# Interview pack (2026-11-08, accuracy batch added 2026-11-11)
 
 The one-table version, rule by rule: `docs/evidence_map.md`.
 
@@ -31,6 +31,23 @@ tuned on, on 5 hours of public footage from four days it had never seen, 0.60 al
 | Line counting | daily total -8 % vs MOT17 truth (35 vs 38); 71 % of crossings found | MOT17 | metrics.md Phase 9 |
 | Hard kill (5 x SIGKILL, real system) | database intact 6/6, 447/447 stored events keep a playable clip; 2 of 449 events lost in the memory queue | public fake cameras | metrics.md crash tests |
 | Power cut (simulated, no root) | worst case: 0 -> 98-100 % of stored events keep a playable clip after the durability fix (fsync folders after renames, spool flushed each second); database intact, 0 stored events lost; cost ~-3 % fps, +10-20 ms p95 | strace replay | metrics.md "Power cut (simulated)" |
+
+### Accuracy batch (2026-11-10/11, good GPU, `accuracy` profile; hardware: RTX 2000 Ada 16 GB)
+
+| What | Number | Data and split | Hardware needed |
+|---|---|---|---|
+| Detector sweep (stock) | COCO 4-class mAP50-95: m@640 0.527 -> x@640 **0.563**; MOT17 person: m@640 0.365 -> x@1280 **0.423**; larger inputs hurt COCO, help MOT17 | COCO val2017, MOT17 (test sets) | x@960 runs 48.6 fps batch 1 (PyTorch FP16), 490 MB |
+| Tracking with stock x@960 | MOT17 static HOTA 36.9 -> **42.5**, IDF1 40.4 -> 48.6 | MOT17 train | same |
+| Video fight model (VideoMAE fine-tuned + HMDB-51) | CV F1 0.687 (GRU) -> **0.844**; unseen CCTV false reviews **14.2 -> 0.75/h** | dev: Surveillance Camera Fight folds + MEVA dev; test: MEVA test (already seen), once | NVIDIA GPU; ~2 VideoMAE passes per camera per second |
+| Video fall model | dev 32/50 -> 48/50; held-out GMDCSA-24 **28/76 -> 74/76**, but daily activities flagged **0/81 -> 9/81** | dev CAUCAFall; test GMDCSA-24 (already seen), once | same |
+| Larger pose model (x vs s) | OKS mAP 0.627 -> 0.714; falls +1/50 on dev; fight GRU reviews +40 % | COCO val keypoints; dev rules | 11 ms vs 5 ms |
+| Body ReID fine-tune | Market test 43.3 -> 77.4 mAP (now in-domain) but MEVID wrong names 0.1 -> 1.2 %: **not shipped** | Market (in-domain), MEVID (cross-domain) | - |
+| Largest face pack (antelopev2) | ties on clean LFW (99.63 vs 99.65 %), worse at 16 px (TAR 0.78 vs 0.93): **not shipped** | LFW + degraded copies | - |
+| Day / night detector fine-tunes | running (multi-day): `docs/training_log.md` | pre-registered splits | 16 GB GPU to train |
+
+Story for the interview: "bigger" was tested, not assumed. It won where the data matched the job (video fight/fall,
+bigger detector input for small CCTV people) and lost where it did not (ReID on other cameras, a face model on blurry
+faces); the rules for shipping were written before each result.
 
 ## 3. Methodology: why the numbers can be trusted
 

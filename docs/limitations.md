@@ -2,7 +2,7 @@
 
 Read this before you install. It is written for a home owner, not a developer. Every number comes from a measured run
 (`docs/metrics.md`, with the machine, command and date); "not tested" means nobody has tried it yet, so it is unknown,
-not broken. Last checked: 2026-11-08.
+not broken. Last checked: 2026-11-11 (accuracy profile added).
 
 ## The short version
 
@@ -27,6 +27,22 @@ not broken. Last checked: 2026-11-08.
 - **Fewer cameras than you may expect:** the profiles allow 6-8 cameras on a mid-range NVIDIA GPU, 1-2 on a CPU.
   More cameras still run, but each one is checked less often.
 - **Models download from GitHub or Hugging Face** on first use. Without internet at install time it cannot start.
+
+## The accuracy profile (good NVIDIA GPU)
+
+- Needs an NVIDIA GPU with 12 GB or more, chosen automatically. Measured on one GPU only (RTX 2000 Ada 16 GB); about 4
+  cameras. Everything below the line "light profiles" still applies to the other profiles.
+- Its best parts are **models trained on this PC that are not in the download** (non-commercial training data and
+  backbones): the fine-tuned detector and the video fight / fall models. A new install gets the public yolo26x and
+  yolo26x-pose and falls back to the rules and GRUs, and says so at start-up and in `homeguard doctor`.
+- The video models also need the optional `train` dependency group (`uv sync --group train`).
+- **Fall (video model):** found 74 of 76 real falls on unseen videos, but also raised an alarm on **9 of 81 normal
+  activities** (lying down, sitting), where the light profile raised none. It looks at the whole picture, so the alert
+  names the lowest person in view, not necessarily the one who fell.
+- **Fight (video model):** about 0.75 review items per hour on unseen normal CCTV (light profile: 14 per hour); still
+  review-only, and never tested on real CCTV fights.
+- **Larger models did not help everywhere:** the largest face model was worse on small and blurred faces, and body
+  recognition fine-tuned on public data gave strangers family names 7 times more often, so both stay as before.
 
 ## Cameras
 

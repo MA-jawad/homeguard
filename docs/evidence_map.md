@@ -1,4 +1,4 @@
-# Evidence map (2026-11-08)
+# Evidence map (2026-11-08, accuracy profile added 2026-11-11)
 
 For each alert rule: what evidence exists, the numbers with the data and split they come from, and what is still
 unproven. Details, commands and dates for every number: `docs/metrics.md`. Kinds of evidence:
@@ -20,6 +20,19 @@ pre-registered and run once with the frozen system (0.60 instant alerts/h overal
 | **person_in_driveway_day** / **loitering_at_porch** (digest) | zone logic unit-tested; the events are by definition what happens | fresh: 11.8/h and 0.2/h in the digest (busy campus views; a home drive is quieter) | the right zone size per home |
 | **driveway / gate at night** (instant) | zone and line logic unit-tested | **none at night**: MEVA is daytime; the night detector fine-tunes were rejected | night false alarms (headlights, IR, cats) |
 | **line counting** (daily totals) | real: MOT17, daily total -8 % (35 vs 38), 71 % of crossings found, 77 % of counted correct | same run | real gates at home |
+
+## Accuracy profile (`accuracy` / `accuracy_cuda`, good NVIDIA GPU; 2026-11-11)
+
+Same rules, different models: yolo26x@960 (fine-tuned if it passes its rule: training, see docs/training_log.md),
+yolo26x-pose, and whole-frame VideoMAE models for fight and fall that replace the GRU / rule-or-GRU when their
+(never distributed) weights exist. Measured on the lab PC (RTX 2000 Ada 16 GB).
+
+| Rule | Recall evidence | False-alarm evidence | Still unproven |
+|---|---|---|---|
+| **fall** (instant) | real **dev** CAUCAFall **48/50** (5-fold CV by actor) · real **test** (already seen) GMDCSA-24 **74/76** (light profiles 28/76) | **9/81** GMDCSA-24 and 4/50 CAUCAFall daily-activity clips flagged (light profiles 0) · MEVA dev 0/h (optimistic: same-day negatives in training) · MEVA test 0 in 2.67 h | lying down on a bed or sofa vs a fall (the 9/81); outdoor falls; night; which person fell (whole-frame model: the lowest box is named) |
+| **fight** (review list only) | real: CV F1 **0.844** (precision 0.79, recall 0.90) on Surveillance Camera Fight, same folds as the GRU (0.687) | MEVA test (already seen): **0.75 review items/h** (light profiles 14.2/h), both on a pan-tilt camera | recall on real CCTV fights (RWF-2000 / UBI-Fights need an agreement) |
+| pose-driven rules (crouch, climb, vandalism) | x-pose +0.087 OKS; dev falls 7 -> 8/50, kneel 0 -> 1/10 (rule only) | MEVA dev instant 0/h, unchanged | same as the light profiles: no real crouch / climb / vandalism video |
+| detector, tracking, counting, MEVA budget | pending (training): stock yolo26x@960 already lifts MOT17 static HOTA 36.9 -> 42.5 | pending | - |
 
 How to read it in an interview: the instant-alert budget on unseen days is measured (0.60/h, 0 false), so the system
 is quiet. Whether it is also **sensitive** is proven on real video only for falls (~0.37 on the held-out set) and for one
