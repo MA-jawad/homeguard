@@ -13,5 +13,5 @@ and are for selection only; test numbers are in `docs/metrics.md`.
 | video_fall_videomae | done |  | 2026-11-10 22:45 | {"falls_found": "48/50", "recall": 0.96, "adl_false": "8/50"} | MEVA dev {'alarms': 3, 'hours': 1.334, 'per_hour': 2.25} | 2.76 h (GPU shared) |
 | video_fight_videomae_hmdb | done |  | 2026-11-11 02:10 | {"precision": 0.794, "recall": 0.9, "f1": 0.844, "tp": 135, "fp": 35, "fn": 15} | MEVA dev {'alarms': 0, 'hours': 1.334, 'per_hour': 0.0} | 3.41 h (GPU shared) |
 | video_fall_videomae_hmdb | done |  | 2026-11-11 06:43 | {"falls_found": "48/50", "recall": 0.96, "adl_false": "4/50"} | MEVA dev {'alarms': 0, 'hours': 1.334, 'per_hour': 0.0} | 4.56 h (GPU shared) |
-| video_fight_videomae_hmdb_test | done |  | 2026-11-11 06:59 | {"test_unseen": 1.33, "test_seen_cameras": 0.0} |  | MEVA test splits, already seen (comparison only), run once |
+| video_fight_videomae_hmdb_test | done |  | 2026-11-11 07:48 | {"fresh": 0.4} |  | MEVA test splits, already seen (comparison only), run once |
 | video_fall_videomae_hmdb_test | done |  | 2026-11-11 07:18 | {"test_unseen": 0.0, "test_seen_cameras": 0.0, "gmdcsa24": {"falls_found": "74/76", "adl_false": "9/81"}} |  | MEVA test splits, already seen (comparison only), run once |
