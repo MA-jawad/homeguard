@@ -2,7 +2,7 @@
 
 Short status for reading on a phone. Detailed numbers: `docs/metrics.md`; choices: `docs/decisions.md`.
 
-_Last update: 2026-11-10 (accuracy batch, in progress: long downloads and trainings; live numbers in `docs/training_log.md`)_
+_Last update: 2026-11-11 (accuracy batch, in progress: long downloads and trainings; live numbers in `docs/training_log.md`)_
 
 ## Reading the git log: commits whose message is not the whole story
 
@@ -40,6 +40,15 @@ their own rows to `docs/training_log.md` (committed by the job after every epoch
   - [x] Face: antelopev2 (R100) ties buffalo_l on clean LFW but is worse on small/blurred faces at equal FAR; buffalo_l stays.
   - [x] Video actions Stage A (dev): frozen VideoMAE fight F1 0.835 vs GRU 0.687 at 0 alarms/h on MEVA dev; every frozen
     fall head fires 50-90/h on outdoor CCTV. Stage B (fine-tune with MEVA negatives, +/- HMDB-51) queued.
+  - [x] OSNet test once: Market (in-domain now) 43.3 -> 77.4 mAP, but MEVID wrong names 0.1 -> 1.2 % and strangers named
+    0.6 -> 4.4 %: NOT shipped (pre-registered rule), public MSMT17 weights stay.
+  - [x] Pose: x-pose +0.087 OKS; dev falls 7 -> 8/50, kneel alert 0 -> 1/10, fight GRU reviews +40 % (trained on s-pose).
+  - [x] Video actions Stage B (dev, pre-registered rule): VideoMAE fine-tuned + HMDB-51 wins fight (F1 0.844, 0 alarms/h
+    MEVA dev) and fall (48/50, 0 alarms/h MEVA dev; 4/50 daily activities flagged). ONE test: fight false reviews
+    14.2 -> 0.75/h on MEVA test; falls GMDCSA-24 28/76 -> 74/76 but 9/81 daily activities flagged (was 0). Shipped in the
+    new `accuracy` / `accuracy_cuda` profiles with the rule/GRU as fallback (`vision/video_actions.py`, tests).
+  - [x] Bug found and fixed: the window cache cut dotted clip names (CAUCAFall clips overwrote each other); rebuilt
+    before any Stage B result. Detector epoch logging crashed after epoch 1 (val 0.575); last.pt kept, resumed.
   - [ ] Day detector training (yolo26x@960, batch 4, ~10 GB) since 16:20: ~6.4 h/epoch while one small job shares the GPU,
     up to 30 epochs with early stop. A first start at 15:15 fell back to batch 2 (out of memory next to four jobs) and
     was stopped before its first epoch. GPU rule now: detector + at most one small job. Live rows: `docs/training_log.md`.
