@@ -1411,3 +1411,41 @@ Reading: better keypoints (+0.087 OKS) give at most a fall or two more and no ne
 on s-pose skeletons, raises ~40 % more review items with x-pose: its inputs changed under it. The rules are limited by their
 logic (falls along the view axis, short clips) more than by keypoint quality. Decision after the video fight model
 (Stage B): if fight moves to video, x-pose has no fight cost left.
+
+## Accuracy batch: video action models, Stage B (full fine-tune) on dev, then ONE test run (2026-11-10/11)
+
+Protocol pre-registered (`configs/eval/accuracy_splits.yaml`, amendments 14:20 and 14:30) before these ran.
+`uv run --no-sync python training/video_finetune.py run --task {fight,fall} --backbone videomae [--hmdb]`, then
+`... test --run <winner>`. Lab PC RTX 2000 Ada, **GPU shared** with the detector training (training hours below are
+upper bounds; no speed numbers). VideoMAE-base (Kinetics-400), whole frame 224x224, 2 s windows; every training adds
+MEVA dev_labelled windows (every 4 s) as negatives, so the MEVA dev_seen rate is OPTIMISTIC (same day, some same cameras).
+Raw: `~/hg-data/runs/video/video_*_videomae*.json`.
+
+Dev (selection):
+
+| Model | Fight CV P / R / F1 | Fight alarms/h MEVA dev | Fall CV found | Fall CV daily activities flagged | Fall alarms/h MEVA dev | Train time (5 folds + final) |
+|---|---|---|---|---|---|---|
+| Shipped: fight GRU + hard negatives / fall rule OR GRU | 0.694 / 0.680 / 0.687 | 4.5 review/h | 32/50 | 0/50 | 0 | - |
+| Stage A best (VideoMAE frozen + linear head) | 0.906 / 0.773 / 0.835 | 0 | 49/50 | 11/50 | 90.7 | minutes |
+| VideoMAE fine-tuned | 0.789 / 0.900 / 0.841 | 0.75 | 48/50 | 8/50 | 2.25 | 1.7 h / 2.8 h |
+| **VideoMAE fine-tuned + HMDB-51** | 0.794 / 0.900 / **0.844** | **0** | **48/50** | 4/50 | **0** | 3.4 h / 4.6 h |
+
+By the pre-registered rule (higher F1 / recall on dev at the same or fewer MEVA dev alarms/h) the "+ HMDB-51" models win
+both actions. ONE test run each, 2026-11-11 06:43-07:19 (every split below was already used in earlier batches:
+comparison only):
+
+| Test set | Shipped | VideoMAE + HMDB-51 |
+|---|---|---|
+| Fight, MEVA test_unseen + test_seen_cameras (2.67 h, no real fights) | 14.2 review items/h (2026-11-06 budget) | **0.75 alarms/h** (2 alarms, both on the G339 pan-tilt camera) |
+| Fall, GMDCSA-24 falls (76) | 28/76 (rule OR GRU, 2026-11-08) | **74/76** |
+| Fall, GMDCSA-24 daily activities (81) | 0/81 | **9/81 flagged** |
+| Fall, MEVA test_unseen + test_seen_cameras (2.67 h) | 0 instant/h | 0/h |
+
+Reading:
+- **Fight:** the video model cuts false fight reviews on unseen normal CCTV by ~95 % (14.2 -> 0.75 per hour). Recall
+  on real CCTV fights is still unmeasured (no public licence-clear CCTV fight set with access: RWF-2000 / UBI-Fights are
+  in docs/data_requests.md); the CV numbers come from short YouTube clips.
+- **Fall:** recall on held-out real falls goes from 37 % to 97 %, and outdoor CCTV stays quiet, but 11 % of daily indoor
+  activities (lying down, sitting) now raise a HIGH alert, where the rule raised none. The pre-registered rule did not
+  weigh that; it is the price of this model and is listed in docs/limitations.md.
+- HMDB-51 helped mainly as varied NEGATIVES (walking, sitting, turning ...): daily activities flagged 8/50 -> 4/50 on dev.
