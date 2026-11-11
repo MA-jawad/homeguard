@@ -270,13 +270,14 @@ def cmd_run(task: str, name: str, use_hmdb: bool) -> None:
 
 
 @torch.no_grad()
-def cmd_test(run: str, splits: list[str]) -> None:
+def cmd_test(run: str, splits: list[str], with_gmdcsa: bool = True) -> None:
     """ONCE, for the model that won on dev: alarms per hour on MEVA test splits (already seen; comparison only).
     Windows every 1 s streamed from the videos (not cached), alarm = 2 consecutive windows >= 0.5, merged."""
     state_file = data_dir() / "runs" / "video" / f"{run}.json"
     state = json.loads(state_file.read_text())
-    if "test" in state:
-        raise SystemExit(f"{run} was already tested once: {state['test']}")
+    done_before = set(state.get("test", {}))
+    if done_before & (set(splits) | ({"gmdcsa24"} if with_gmdcsa and "_fall_" in run else set())):
+        raise SystemExit(f"{run}: {sorted(done_before)} already tested once")
     name = "videomae" if "videomae" in run else run.split("_")[2]
     model = VideoClassifier(name)
     model.load_state_dict(torch.load(state["weights"], map_location="cuda"))
@@ -299,7 +300,7 @@ def cmd_test(run: str, splits: list[str]) -> None:
         out[split] = {"alarms": n, "hours": round(seconds / 3600, 3), "per_hour": round(n / max(seconds / 3600, 1e-9), 2),
                       "fired": fired}
         log.info("%s %s: %s", run, split, {k: v for k, v in out[split].items() if k != "fired"})
-    if "_fall_" in run:  # falls: also the GMDCSA-24 clips (already seen once in batch 2026-11-08)
+    if "_fall_" in run and with_gmdcsa:  # falls: also the GMDCSA-24 clips (already seen once in batch 2026-11-08)
         clips = fall_clips(test=True)
         fired = {}
         for c in clips:
@@ -312,7 +313,7 @@ def cmd_test(run: str, splits: list[str]) -> None:
         out["gmdcsa24"] = {"falls_found": f"{sum(fired[str(c['path'])] for c in pos)}/{len(pos)}",
                            "adl_false": f"{sum(fired[str(c['path'])] for c in clips if not c['positive'])}/{len(clips) - len(pos)}"}
         log.info("%s gmdcsa24: %s", run, out["gmdcsa24"])
-    state["test"] = out | {"date": datetime.now().isoformat(timespec="seconds")}
+    state["test"] = state.get("test", {}) | out | {f"date_{'_'.join(splits)}": datetime.now().isoformat(timespec="seconds")}
     state_file.write_text(json.dumps(state, indent=1))
     progress_log.update(f"{run}_test", "done", latest=json.dumps({k: v.get("per_hour", v) for k, v in out.items()}),
                         notes="MEVA test splits, already seen (comparison only), run once")
@@ -323,6 +324,7 @@ def main() -> None:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("cmd", choices=["cache", "run", "test"])
     ap.add_argument("--run", help="test: the run name, e.g. video_fight_videomae_hmdb")
+    ap.add_argument("--splits", nargs="+", default=["test_unseen", "test_seen_cameras"], help="test: MEVA splits")
     ap.add_argument("--task", choices=["fight", "fall"])
     ap.add_argument("--backbone", default="videomae")
     ap.add_argument("--hmdb", action="store_true")
@@ -330,7 +332,7 @@ def main() -> None:
     if args.cmd == "cache":
         cmd_cache()
     elif args.cmd == "test":
-        cmd_test(args.run, ["test_unseen", "test_seen_cameras"])
+        cmd_test(args.run, args.splits, with_gmdcsa=args.splits == ["test_unseen", "test_seen_cameras"])
     else:
         cmd_run(args.task, args.backbone, args.hmdb)
 

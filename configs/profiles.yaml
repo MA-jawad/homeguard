@@ -6,6 +6,28 @@
 # requires keys: gpu_vendor, min_vram_gb, min_cpu_cores, min_ram_gb, tensorrt, openvino, cuda, mps
 
 profiles:
+  # Accuracy first (2026-11-10 batch): a good NVIDIA GPU. Larger detector at a larger input, the largest pose model,
+  # and the fine-tuned video fight/fall models when their weight files exist (trained here, never distributed).
+  # Every number behind it: docs/metrics.md ("Accuracy batch"). Hardware it was measured on: RTX 2000 Ada 16 GB.
+  - name: accuracy
+    description: "good NVIDIA GPU (12 GB+) with TensorRT: accuracy first"
+    requires: {gpu_vendor: nvidia, min_vram_gb: 12, tensorrt: true}
+    detector: {model: yolo26x.pt, imgsz: 960, half: true, int8: false, backend: tensorrt, device: "cuda:0"}
+    frame_skip: 1
+    max_cameras: 4
+    models: &accuracy_models
+      detector_local: accuracy_day.pt        # the fine-tuned detector, if it passed its ship rule (training/decide_day.py)
+      pose_model: yolo26x-pose.pt
+      video_actions: {fight: video_fight_videomae_hmdb.pt, fall: video_fall_videomae_hmdb.pt}
+
+  - name: accuracy_cuda
+    description: "good NVIDIA GPU (12 GB+), PyTorch CUDA: accuracy first"
+    requires: {gpu_vendor: nvidia, min_vram_gb: 12}
+    detector: {model: yolo26x.pt, imgsz: 960, half: true, int8: false, backend: torch, device: "cuda:0"}
+    frame_skip: 1
+    max_cameras: 4
+    models: *accuracy_models
+
   - name: nvidia_tensorrt
     description: NVIDIA GPU with TensorRT installed - fastest
     requires: {gpu_vendor: nvidia, min_vram_gb: 4, tensorrt: true}

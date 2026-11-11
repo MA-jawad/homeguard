@@ -233,6 +233,7 @@ class Pipeline:
             log.info("face recognition on %s; %d people enrolled", cfg.face_cameras, len(self.gallery))
         # Suspicious activity from pose: a second, small YOLO model (keypoints) + ActionMonitor.
         self.pose = self.actions = None
+        weights_dir = self.detector.cfg.weights_dir
         if with_actions if with_actions is not None else cfg.actions is True:
             from homeguard.vision.actions import ActionMonitor
             from homeguard.vision.pose import PoseEstimator
@@ -245,6 +246,20 @@ class Pipeline:
             log.info("actions on: %s, fight model %s, fall %s", cfg.pose_model,
                      "GRU" if self.actions.model is not None else "rule (no trained weights found)",
                      "rule OR GRU" if self.actions.fall_model is not None else "rule only (no trained fall model found)")
+        # Accuracy profile: fine-tuned whole-frame video models for fight / fall, when their (never distributed)
+        # weight files exist; otherwise the explainable rules and GRUs above stay in charge.
+        self.video = None
+        video_files = {k: weights_dir / "actions" / f for k, f in (mo.get("video_actions") or {}).items()}
+        if self.actions is not None and video_files:
+            present = {k: p for k, p in video_files.items() if p.is_file()}
+            for k in sorted(set(video_files) - set(present)):
+                log.info("video %s model %s not found: the rule/GRU stays for %s", k, video_files[k].name, k)
+            if present:
+                from homeguard.vision.video_actions import VideoActionDetector
+                try:
+                    self.video = VideoActionDetector.from_weights(present)
+                except ImportError as e:  # transformers is only in the `train` dependency group
+                    log.warning("video action models need `uv sync --group train` (%s); the rule/GRU stays", e)
         # Without recognition nobody is "known": every person is simply a person (no names, no guest
         # buttons), and the identity step is skipped.
         self.recognition = bool(with_face or with_reid)
@@ -494,8 +509,13 @@ class Pipeline:
                                                   [(o.track_id, o.class_name, o.box) for o in observations])
         self.crossings[camera_id] = self.last_crossings
         events: list[Event] = self.engine.on_tracks(camera_id, now, wd, h, observations)
+        if self.video is not None:  # whole-frame video models see every processed frame (they sample 8 fps)
+            video_obs = self.video.update(camera_id, now.timestamp(), frame,
+                                          [o for o in observations if o.class_name == "person"])
         if people is not None:  # the frame's own time, not the wall clock: replays run at video speed
             actions = self.actions.update(camera_id, now.timestamp(), people)
+            if self.video is not None:  # the video model REPLACES the GRU/rule for its kinds (as evaluated)
+                actions = [a for a in actions if a.kind not in self.video.kinds()] + video_obs
             events += self.engine.on_actions(camera_id, now, wd, h, actions, observations)
         check_tamper = w.mono - cam.last_tamper >= self.cfg.tamper_every_s
         if check_tamper:

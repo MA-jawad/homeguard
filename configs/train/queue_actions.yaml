@@ -44,6 +44,11 @@ jobs:
   # Fall: video_fall_videomae_hmdb won on dev (48/50 vs 32/50, 0 alarms/h MEVA dev; but 4/50 daily activities flagged).
   - name: vft_fall_test
     cmd: uv run --no-sync python training/video_finetune.py test --run video_fall_videomae_hmdb
+  # The fresh held-out days (already seen) for the task 5 budget: video fight/fall rows replace the replayed GRU/rule ones.
+  - name: vft_fight_test_fresh
+    cmd: uv run --no-sync python training/video_finetune.py test --run video_fight_videomae_hmdb --splits fresh
+  - name: vft_fall_test_fresh
+    cmd: uv run --no-sync python training/video_finetune.py test --run video_fall_videomae_hmdb --splits fresh
   - name: osnet_ain_market_rp
     after: osnet_ain_market
     cmd: uv run --no-sync python training/train_osnet.py --name osnet_ain_market_rp --epochs 30 --randperson

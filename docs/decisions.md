@@ -468,3 +468,19 @@ first name. Strangers: tracklets of people NOT in the gallery; any name on them 
   trade is the wrong way round for a security camera. The in-domain Market gain (mAP 43.3 -> 77.4) does not carry over.
 - **Gated data that would help:** MSMT17 (signed agreement, docs/data_requests.md). A RandPerson (synthetic) variant is
   still queued and is judged by the same rule.
+
+### 2026-11-11: Video action models ship in the accuracy profile; rules and GRUs stay as the fallback
+- **Choice:** in the `accuracy` / `accuracy_cuda` profiles, the fine-tuned whole-frame VideoMAE models (both trained with
+  MEVA dev_labelled + HMDB-51 extra windows) replace the fight GRU and the fall rule-or-GRU, when their weight files
+  exist. Everywhere else, and whenever the files or the `train` dependency group are missing, the explainable rule / GRU
+  runs (`vision/video_actions.py`, `Pipeline.video`). Fight stays review-only; fall stays HIGH.
+- **Why (pre-registered rule, dev only):** fight F1 0.687 (GRU) -> 0.844 at 0 alarms/h on MEVA dev (GRU: 4.5 review
+  items/h); fall recall 32/50 -> 48/50 at 0 alarms/h on MEVA dev. The test splits are run once afterwards, reported either way.
+- **Cost the rule did not cover:** the video fall model flags 4 of 50 CAUCAFall daily activities (the rule-or-GRU 0 of 50).
+  It also needs ~2 extra VideoMAE passes per camera per second, and its weights are non-commercial (VideoMAE, HMDB is
+  CC BY 4.0, CAUCAFall CC BY 4.0, MEVA CC BY 4.0).
+- **How it runs:** as evaluated: 8 fps, 2 s windows every 0.5 s, fires on 2 consecutive windows >= 0.5, held 3 s so the
+  rules' 2 s debounce passes. Whole-frame: it does not know WHICH person; the observation names the lowest person (fall)
+  or the two largest (fight) so zones and snapshots still work.
+- **x-pose in the accuracy profile:** with fight on video, x-pose's only measured cost (fight GRU +40 % reviews) is gone;
+  its small gains on falls/kneeling remain (+0.087 OKS).
