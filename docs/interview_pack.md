@@ -38,6 +38,7 @@ tuned on, on 5 hours of public footage from four days it had never seen, 0.60 al
 |---|---|---|---|
 | Detector sweep (stock) | COCO 4-class mAP50-95: m@640 0.527 -> x@640 **0.563**; MOT17 person: m@640 0.365 -> x@1280 **0.423**; larger inputs hurt COCO, help MOT17 | COCO val2017, MOT17 (test sets) | x@960 runs 48.6 fps batch 1 (PyTorch FP16), 490 MB |
 | Tracking with stock x@960 (both with position re-linking) | MOT17 static HOTA 37.4 -> **42.5**, IDF1 41.1 -> 48.6; ID switches 92 -> 180 (more, smaller people tracked) | MOT17 train | same |
+| Counting and events with stock x@960 | line crossings found 31/40 -> 33/40; event replay recall 79 -> 87 % (tuned sequences) but 86 -> 82 % on the held-out one, precision 61 -> 60 %: a +5 HOTA detector moves events by 1-3 | MOT17 (zones fixed 2026-11-01; 02 held out) | same |
 | Video fight model (VideoMAE fine-tuned + HMDB-51) | CV F1 0.687 (GRU) -> **0.844**; unseen CCTV false reviews **14.2 -> 0.75/h** | dev: Surveillance Camera Fight folds + MEVA dev; test: MEVA test (already seen), once | NVIDIA GPU; ~2 VideoMAE passes per camera per second |
 | Video fall model | dev 32/50 -> 48/50; held-out GMDCSA-24 **28/76 -> 74/76**, but daily activities flagged **0/81 -> 9/81** | dev CAUCAFall; test GMDCSA-24 (already seen), once | same |
 | Larger pose model (x vs s) | OKS mAP 0.627 -> 0.714; falls +1/50 on dev; fight GRU reviews +40 % | COCO val keypoints; dev rules | 11 ms vs 5 ms |

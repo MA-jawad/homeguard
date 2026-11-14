@@ -47,6 +47,10 @@ Pushed history is never rewritten (other clones would break), so the corrections
     boxes, so a run cut by a shutdown and repeated would have doubled them; it now replaces them (test). Known cost,
     not fixed: every restart of `day_x960` rescans all labels for ~21 min (its train and val lists share one
     Ultralytics cache file); the val list is not reordered in the middle of a run.
+  - [x] Counting and event replay with the STOCK yolo26x@960 (model set `accuracy_stock`; baseline re-run the same
+    day): crossings found 31/40 -> 33/40; events recall 79 -> 87 % / precision 75 -> 79 % on the tuned sequences, but
+    86 -> 82 % / 61 -> 60 % on held-out MOT17-02. This is the baseline the fine-tuned detector must beat, and what
+    ships if it is rejected. It also proved both scripts run with a non-default model set before the unattended jobs.
   - [ ] Waiting for the trainings: ship decision for the day detector (rule on val, `training/decide_day.py`), the
     night candidates, tracking / counting / event replay / MEVA budget with the new detector, then the final
     evidence_map, limitations and interview pack rows for them.

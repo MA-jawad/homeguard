@@ -1507,3 +1507,43 @@ baseline row is the 2026-11-03 run with the same tracker settings (ByteTrack + r
 Reading: as in Phase 3, a better detector moves tracking more than any tracker setting (static HOTA +5.1). ID switches
 rise because many more small, crowded people are now tracked at all (FN falls); association quality (AssA) stays the
 same. The fine-tuned detector replaces this row when its training ends (queued: `track_accuracy`).
+
+## Accuracy batch: line counting and event replay with the stock yolo26x@960 (2026-11-14)
+
+Lab PC (`worker1`, RTX 2000 Ada 16 GB), 2026-11-14 19:49-19:58, **GPU shared** (the day detector was training at 99 %
+load), so no speed numbers are given: these are accuracy tests. Same code and day for both rows; only the model set
+changes (`configs/eval/model_sets.yaml`): `baseline` = yolo26m@640, `accuracy_stock` = stock yolo26x@960 (+ x-pose,
+unused by these rules). ByteTrack + re-link by position in both. Commands:
+`HG_EVAL_MODELS={baseline,accuracy_stock} uv run --no-sync python scripts/eval_counting_mot17.py` and
+`... scripts/eval_events_mot17.py --figure -`. Raw: `~/hg-data/logs/eval_counting_mot17_20261114_{195145,195416}.json`,
+`eval_events_mot17_20261114_{195549,195820}.json`. Why now: this is the like-for-like baseline for the fine-tuned
+detector (queued: `count_accuracy`, `events_accuracy`), and it is what the accuracy profile runs if the fine-tune is
+rejected by its rule.
+
+Line counting (3 lines, both directions; ground truth 40 crossings):
+
+| Detector | Pipeline total | Crossings found | Missed | Extra | Counted that are correct |
+|---|---|---|---|---|---|
+| yolo26m@640 | 38 (-5 %) | 31/40 (78 %) | 9 | 7 | 31/38 (82 %) |
+| **yolo26x@960 (stock)** | 39 (-3 %) | **33/40 (83 %)** | 7 | 6 | 33/39 (85 %) |
+
+Event replay (zone entry, line crossing, loitering; expected events from MOT17's own tracks):
+
+| Detector | Sequences | Expected | Pipeline | Correct | Missed | False | Recall | Precision |
+|---|---|---|---|---|---|---|---|---|
+| yolo26m@640 | 04 + 09 (zones tuned here) | 38 | 40 | 30 | 8 | 10 | 79 % | 75 % |
+| **yolo26x@960 (stock)** | 04 + 09 | 38 | 42 | 33 | 5 | 9 | **87 %** | **79 %** |
+| yolo26m@640 | **02 (held out)** | 22 | 31 | 19 | 3 | 12 | 86 % | 61 % |
+| **yolo26x@960 (stock)** | **02 (held out)** | 22 | 30 | 18 | 4 | 12 | 82 % | 60 % |
+
+Reading:
+- The bigger detector helps a little where people are small and many (MOT17-04 `street_down` 7 -> 8 of 8 correct,
+  MOT17-09 `walk_right` 6 -> 7 of 9), and counting gains 2 crossings of 40.
+- On the held-out sequence it does **not** help: one event fewer found, the same 12 false ones (still mostly the same
+  person entering the plaza zone again under a new track id), plus one false loitering event. So a detector that lifts
+  tracking HOTA by 5 points (37.4 -> 42.5) moves the event numbers by one or two events: the events are limited by
+  identity switches after occlusion, not by missed detections.
+- Small numbers: every difference here is 1-3 events; none of it is statistically solid.
+- The ground truth has 40 crossings where the 2026-11-01 table had 38: the walkway line and visibility rule changed
+  with the 2026-11-03 fixes, so compare rows within this table only.
+
