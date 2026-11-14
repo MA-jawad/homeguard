@@ -110,3 +110,19 @@ def test_best_epoch_is_taken_over_the_whole_run_not_since_the_restart(tmp_path):
     assert train_detector.best_so_far(csv_file, 3, 0.5605) == (0.57496, 1)   # epoch 1 is still the best
     assert train_detector.best_so_far(csv_file, 3, 0.6) == (0.6, 3)
     assert train_detector.best_so_far(tmp_path / "none.csv", 1, 0.5) == (0.5, 1)
+
+
+def test_training_budget_stops_on_epochs_patience_or_deadline():
+    from datetime import datetime
+
+    budget = {"max_epochs": 8, "patience": 3, "deadline": "2026-11-15 21:20"}
+    now, hour = datetime(2026, 11, 14, 21, 20), 3600.0
+    three = {1: 0.575, 2: 0.569, 3: 0.560}
+    assert train_detector.budget_reached(three, budget, now, 4 * hour) is None            # 2 epochs since the best
+    assert "patience 3" in train_detector.budget_reached(three | {4: 0.570}, budget, now, 4 * hour)
+    improving = {e: 0.5 + e / 100 for e in range(1, 8)}
+    assert train_detector.budget_reached(improving, budget, now, 4 * hour) is None        # 7 epochs, still improving
+    assert "8 of 8" in train_detector.budget_reached(improving | {8: 0.6}, budget, now, 4 * hour)
+    late = datetime(2026, 11, 15, 18, 0)                                                  # 3 h 20 left, epoch needs 4 h
+    assert "deadline" in train_detector.budget_reached(improving, budget, late, 4 * hour)
+    assert train_detector.budget_reached(improving, None, late, 4 * hour) is None         # no budget block: no limit

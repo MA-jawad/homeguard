@@ -126,3 +126,13 @@ meva:
 # Router: mean grey of a 64x36 thumbnail; the threshold maximises balanced accuracy on val (day = all detector_day val
 # images, night = all detector_night val images). Routed mAP: each image goes to the day or night model by the router,
 # predictions pooled into one mAP (training/night_eval.py checks that its evaluator matches Ultralytics' val within 0.005).
+
+# ---- Amendment 2026-11-14 21:20: day detector training budget, AFTER seeing val for epochs 1-3 (0.5750, 0.5691, 0.5605) ----
+# This changes how long the fine-tune trains, not the split and not the ship rule. It is a compute-budget decision by the
+# owner (docs/decisions.md): cap at 8 epochs in total or 24 more hours (deadline 2026-11-15 21:20), whichever comes first,
+# with early-stopping patience 3 instead of 6. The ship rule above is then applied, unchanged, to the best val epoch.
+# Because the cap was set after looking at val, it cannot be said that a longer run would not have won; what is
+# reported is "the fine-tune did / did not pass within this budget". Also on record: epochs 1-2 ran at batch 4, epochs
+# 3-4 at batch 2 (GPU shared, same nominal batch 64).
+# Outcome: epoch 4 val 0.5706 < epoch 1 (0.5750) -> stopped by patience after 4 epochs, 2026-11-15 01:36. best.pt = epoch 1.
+

@@ -5,6 +5,12 @@ notes: "yolo26x@960, COCO(80 cls)+CrowdHuman+MOT20"
 batch_needs_gb: 11.0   # measured 2026-11-10: batch 4 at 960 reserves 10.4 GB, plus the CUDA context
 fallback_batch: 2      # used when less than that is free at (re)start: the GPU is shared
 reserve_gb: 7.0        # another project's Ollama loads and unloads a 6.9 GB model on this GPU; 10.4 + 6.9 GB do not fit in 16
+# Compute-budget decision of 2026-11-14 21:20 (docs/decisions.md, amendment in configs/eval/accuracy_splits.yaml):
+# after 3 epochs the best was still epoch 1, so the run is capped instead of spending ~5 more days on a shared GPU.
+budget:
+  max_epochs: 8                    # in total, counting the 3 already done
+  patience: 3                      # stop when the best epoch is 3 epochs back
+  deadline: "2026-11-15 21:20"     # 24 h after the decision; an epoch that cannot finish before it is not started
 train:
   data: datasets/accuracy_det/day.yaml   # relative to the data folder; written by training/make_accuracy_splits.py day
   imgsz: 960

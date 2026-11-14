@@ -508,3 +508,22 @@ first name. Strangers: tracklets of people NOT in the gallery; any name on them 
   fully and then renamed, used if a shutdown cuts last.pt in half. **Not done:** checkpoints inside an epoch.
   Ultralytics cannot resume mid-epoch, so a shutdown still costs the epoch in progress (about 4 h at today's speed).
 
+### 2026-11-14 21:20: Day detector fine-tune capped: a compute-budget decision, not a failure
+- **Choice (the owner's):** cap the yolo26x@960 day fine-tune at 8 epochs in total or 24 more hours, whichever comes
+  first, with early-stopping patience 3 (was: up to 30 epochs, patience 6). Then apply the pre-registered ship rule,
+  unchanged, to the best val epoch. **Alternative:** let it run: 27 more epochs at ~4.1 h each is about 5 days of a
+  shared GPU.
+- **Evidence at the time:** (1) after 3 epochs the best val was still epoch 1 (0.5750, then 0.5691, 0.5605); (2) even
+  the stock yolo26x@960 does not improve events on the held-out MOT17-02 over yolo26m@640 (recall 82 vs 86 %, precision
+  60 vs 61 %; differences of 1-3 events), so a still better detector is unlikely to change what the user sees; (3) every
+  epoch is 4.1 h on a PC where a reboot loses the epoch in progress; (4) the night work is worth more per GPU hour
+  (night is where detection is measurably weak).
+- **What this does and does not show:** the cap was chosen after looking at val, so it is recorded as a dated amendment
+  in `configs/eval/accuracy_splits.yaml`. The honest statement is "the fine-tune did not pass within a 4-epoch budget",
+  not "fine-tuning cannot help". A longer run with a lower learning rate, or frozen early layers, was not tried.
+- **How it is enforced:** `budget:` in `configs/train/day_x960.yaml`, checked by `training/train_detector.py` after every
+  epoch and at every start (`budget_reached`, tested). Ultralytics' own early stopping could not be used: on a resume
+  it restores its patience and counter from the checkpoint and ignores a new value.
+- **Outcome:** epoch 4 val 0.5706, below epoch 1, so the run stopped by patience at 01:36 on 2026-11-15 after 4 epochs
+  (epochs 1-2 at batch 4, 3-4 at batch 2). best.pt is epoch 1. The ship rule result is in the next entry.
+

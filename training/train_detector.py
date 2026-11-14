@@ -13,6 +13,9 @@ Built for multi-day runs on a shared PC that may be switched off:
   `fallback_batch` in the yaml), so the job fits next to someone else's process instead of crashing or evicting it.
 - SAFE CHECKPOINT: after every epoch last.pt is copied to last_ok.pt (written fully, then renamed). If a shutdown
   cuts last.pt in half, the next start resumes from last_ok.pt.
+- BUDGET (optional `budget:` in the yaml): a cap on total epochs, a wall-clock deadline and a patience, checked by
+  this script after every epoch and at every start. Ultralytics' own early stopping cannot be changed on a resume
+  (its counter and patience are restored from the checkpoint), and a deadline is not something it knows.
 - TAIL: one plain line every few minutes in <data>/logs/progress_<name>.log (`tail -f` it; the job log is full of
   progress-bar characters).
 
@@ -29,6 +32,7 @@ import os
 import shutil
 import time
 import zipfile
+from datetime import datetime
 from pathlib import Path
 
 import yaml
@@ -74,14 +78,40 @@ def progress_line(epoch: int, epochs: int, batches: int, total: int, speed: floa
 
 def best_so_far(results_csv: Path, epoch: int, value: float) -> tuple[float, int]:
     """(best val mAP50-95, its epoch) over every epoch in Ultralytics' results.csv and the epoch just finished."""
-    rows = {epoch: value}
+    rows = read_epochs(results_csv) | {epoch: value}
+    at = max(rows, key=lambda e: rows[e])
+    return rows[at], at
+
+
+def read_epochs(results_csv: Path) -> dict[int, float]:
+    """epoch -> val mAP50-95 for every finished epoch (Ultralytics' results.csv; it survives restarts)."""
+    rows: dict[int, float] = {}
     if results_csv.exists():
         with results_csv.open() as f:
             for row in csv.DictReader(f):
                 row = {k.strip(): v for k, v in row.items()}
-                rows.setdefault(int(float(row["epoch"])), float(row["metrics/mAP50-95(B)"]))
-    at = max(rows, key=lambda e: rows[e])
-    return rows[at], at
+                rows[int(float(row["epoch"]))] = float(row["metrics/mAP50-95(B)"])
+    return rows
+
+
+def budget_reached(epochs: dict[int, float], budget: dict | None, now: datetime, epoch_seconds: float) -> str | None:
+    """Why training must stop now, or None to go on. `epochs` = finished epochs (number -> val mAP50-95).
+
+    Three limits, whichever comes first: a total number of epochs, no better epoch for `patience` epochs, and a
+    deadline. For the deadline we do not START an epoch that cannot finish in time (`epoch_seconds` = how long the
+    last one took), because an unfinished epoch is worth nothing."""
+    if not budget or not epochs:
+        return None
+    done, best = max(epochs), max(epochs, key=lambda e: epochs[e])
+    if done >= budget.get("max_epochs", float("inf")):
+        return f"budget: {done} of {budget['max_epochs']} epochs done"
+    if done - best >= budget.get("patience", float("inf")):
+        return f"budget: no better epoch for {done - best} epochs (best is epoch {best}, patience {budget['patience']})"
+    if budget.get("deadline"):
+        deadline = datetime.fromisoformat(str(budget["deadline"]))
+        if now.timestamp() + epoch_seconds > deadline.timestamp():
+            return f"budget: the next epoch (~{epoch_seconds / 3600:.1f} h) would end after the deadline {deadline:%Y-%m-%d %H:%M}"
+    return None
 
 
 def pick_batch(cfg: dict) -> tuple[int, str]:
@@ -146,14 +176,54 @@ def main() -> None:
             f.write(f"{time.strftime('%Y-%m-%d %H:%M')}  {line}\n")
     model = YOLO(str(last) if resuming else str(data_dir() / "weights" / cfg["model"]))
     best_fitness = {"value": None, "epoch": None}
+    stop_reason = {"why": "training ended (all epochs, or Ultralytics' early stopping)"}
     started = time.time()
 
+    budget = cfg.get("budget")
+    results_csv = out / "results.csv"
+
+    def finish(reason: str) -> None:
+        rows = read_epochs(results_csv)
+        best_epoch = max(rows, key=lambda e: rows[e]) if rows else None
+        summary = {"finished": time.strftime("%Y-%m-%d %H:%M"), "best": str(out / "weights" / "best.pt"),
+                   "best_fitness": {"value": rows.get(best_epoch), "epoch": best_epoch}, "epochs_done": max(rows, default=0),
+                   "stopped_because": reason, "epochs_csv": str(results_csv)}
+        (out / "DONE").write_text(json.dumps(summary) + "\n")
+        say(f"DONE {name}: {summary}")
+        progress_log.update(name, "done", f"{summary['epochs_done']}/{cfg['train']['epochs']}",
+                            best=f"val mAP50-95 {rows.get(best_epoch, float('nan')):.4f} @ ep {best_epoch}",
+                            notes=f"{cfg.get('notes', '')}; stopped: {reason}")
+
+    # The budget may already be used up when the job (re)starts, e.g. patience reached at the last checkpoint.
+    if resuming and (why := budget_reached(read_epochs(results_csv), budget, datetime.now(), 0.0)):
+        log.info("%s: nothing more to train: %s", name, why)
+        finish(why)
+        return
+
     def on_fit_epoch_end(trainer) -> None:
+        # Ultralytics calls this once more at the very end, after re-validating best.pt, with the epoch number raised
+        # by one. That is not an epoch (on 2026-11-15 it was logged as "epoch 5" with the numbers of the epoch-1
+        # weights). A real epoch has just written its row to results.csv; the extra call has no row.
+        if trainer.epoch + 1 not in read_epochs(results_csv):
+            return
         # Logging must never stop a multi-day run (a first version crashed here after epoch 1 and the job resumed).
         try:
             log_epoch(trainer)
         except Exception as exc:  # noqa: BLE001
             log.warning("epoch logging failed: %s", exc)
+        # Ultralytics breaks out of its epoch loop right after this callback when trainer.stop is set; the
+        # checkpoint of this epoch is already saved.
+        try:
+            rows = read_epochs(results_csv) | {trainer.epoch + 1: float(trainer.fitness)}
+            why = budget_reached(rows, budget, datetime.now(), float(trainer.epoch_time))
+        except Exception as exc:  # noqa: BLE001 - if the check itself breaks, train on; the next start checks again
+            log.warning("budget check failed: %s", exc)
+            return
+        if why:
+            log.info("stopping after epoch %d: %s", trainer.epoch + 1, why)
+            say(f"stopping after epoch {trainer.epoch + 1}: {why}")
+            stop_reason["why"] = why
+            trainer.stop = True
 
     def log_epoch(trainer) -> None:
         epoch = trainer.epoch + 1
@@ -210,17 +280,10 @@ def main() -> None:
             model.train(resume=True, batch=batch)  # Ultralytics lets a resume change the batch size, little else
         else:
             model.train(**(cfg["train"] | {"batch": batch}), project=str(out.parent), name=name, exist_ok=True)
-        best = out / "weights" / "best.pt"
         mlflow.log_metric("train_hours_last_session", (time.time() - started) / 3600)
-        results_csv = out / "results.csv"
         if results_csv.exists():
             mlflow.log_artifact(str(results_csv))
-    summary = {"finished": time.strftime("%Y-%m-%d %H:%M"), "best": str(best),
-               "best_fitness": best_fitness, "epochs_csv": str(results_csv)}
-    (out / "DONE").write_text(json.dumps(summary) + "\n")
-    say(f"DONE {name}: {summary}")
-    progress_log.update(name, "done", notes=f"best.pt at {best_fitness}")
-
+    finish(stop_reason["why"])
 
 if __name__ == "__main__":
     main()
