@@ -56,6 +56,34 @@ how accurate can each part get, and which gains are real? It does four things.
 - Licences: CrowdHuman, NightOwls, ExDark, VideoMAE, TimeSformer and InsightFace are non-commercial; models trained
   on them are not distributed.
 
+## Long trainings that survive a shutdown (added 2026-11-14)
+
+What happened: the lab PC was switched off for three days in the middle of the detector training. What the tools do now:
+
+- **Own session.** A program started from a terminal belongs to that terminal's *session*; when the terminal (or tmux)
+  closes, the system sends everything in the session a hang-up signal and it dies. `training/start_background.py`
+  starts each queue with `start_new_session=True` (the same thing the `setsid` command does) and with its output going
+  to a file, so nothing connects it to the terminal any more. A **pid file** remembers the process number; before
+  trusting it, the script checks that this number really is a queue runner (after a reboot the number can belong to
+  any program).
+- **A reboot kills everything anyway.** No trick in the program can change that; only something that starts programs
+  at boot can (cron `@reboot`, a systemd service). On a shared PC that was left as the owner's choice. The defence is
+  that every job can **resume**: run the one start command again and each job continues from its last checkpoint.
+- **Checkpoint every epoch, and a copy that cannot be half-written.** A checkpoint is one big file. If the power goes
+  while it is being written, the file is cut and useless. So after each epoch the job copies `last.pt` to a temporary
+  file, flushes it to disk (`fsync`) and only then renames it to `last_ok.pt`. A rename is all-or-nothing, so
+  `last_ok.pt` is always a complete file. At start the job checks `last.pt` (a `.pt` is a zip with a checksum per
+  member) and falls back to `last_ok.pt` if it is damaged.
+- **Batch size from the free memory.** The GPU is shared. Batch 4 needs 10.4 GB; another project loads a 6.9 GB model
+  when it likes; 16 GB cannot hold both. The job reads the free VRAM at start and keeps 7 GB in reserve, which gives
+  batch 2. The **nominal batch stays 64**: gradients of 32 small batches are added up before one optimizer step
+  (gradient accumulation), so the learning rate behaves the same. What does change is batch normalisation, which
+  averages over the 2 images actually in memory: noisier statistics. That cost is written down, not hidden.
+- **A file to tail.** The raw log is full of progress-bar characters. A callback writes one plain line every 5 minutes
+  (epoch, batch, speed, time left, losses) to `~/hg-data/logs/progress_<name>.log`.
+- **Re-runnable steps.** A step that *appends* to files is dangerous to repeat after a crash. The pseudo-label step
+  now *replaces* earlier pseudo-labels, so running it twice gives the same files as running it once (idempotent).
+
 ## Interview questions
 
 1. **Why does a larger input help on MOT17 but hurt on COCO for the stock model?**
@@ -89,3 +117,20 @@ how accurate can each part get, and which gains are real? It does four things.
 10. **What did batch size have to do with the first detector start failing?**
    Four other jobs held GPU memory, batch 4 ran out of memory, and Ultralytics silently fell back to batch 2 (11 h per
    epoch). The fix was scheduling, not the model: the detector waits for the big side job, and small jobs run one at a time.
+11. **Your training died when the PC was shut down. What did you change?**
+   Three things: each job queue runs in its own session, so a closed terminal cannot kill it; every job resumes from a
+   checkpoint written each epoch, with a second copy that is written fully and then renamed, so a power cut cannot
+   leave only a broken file; and one command restarts everything after a reboot. I did not install an auto-start at
+   boot on a shared PC without the owner asking.
+12. **What is the difference between nohup, setsid and tmux?**
+   tmux keeps a terminal alive on the machine so you can detach from it; if tmux itself dies, its programs get a
+   hang-up signal. `nohup` makes a program ignore that signal. `setsid` goes further and puts the program in a new
+   session with no terminal at all, so there is no signal to ignore. None of them survives a reboot.
+13. **You halved the batch size in the middle of a run. Is the result still valid?**
+   The optimizer still sees a nominal batch of 64 through gradient accumulation, so the learning-rate schedule is
+   unchanged. Batch-norm statistics are computed on 2 images instead of 4, which adds noise. The split, the ship rule
+   and the validation set did not change, and the report states that epochs 1-2 ran at batch 4 and the rest at batch 2.
+14. **Why write a file to a temporary name and rename it?**
+   Writing takes time; a crash in the middle leaves half a file under the real name. A rename only swaps a directory
+   entry and either happens or does not, so readers see the old complete file or the new complete file, never half.
+
