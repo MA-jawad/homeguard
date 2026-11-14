@@ -158,8 +158,9 @@ def mot20() -> tuple[list[str], list[str]]:
 def pseudo_label(images: list[str], label_dir_of, conf: float = 0.5) -> None:
     """Add stock-model boxes for every class except person (pre-registered amendment 2026-11-10 14:40).
 
-    The person-only datasets' cars, bikes, chairs etc. would otherwise be learned as background. No marker is needed:
-    every run first rewrites the human labels from the source annotations, so re-running never duplicates boxes."""
+    The person-only datasets' cars, bikes, chairs etc. would otherwise be learned as background. Safe to re-run (a
+    crash or shutdown half-way just means running it again): these datasets have human labels for PEOPLE only, so any
+    non-person line already in a label file is an earlier pseudo-label and is replaced, never added twice."""
     from ultralytics import YOLO
 
     model = YOLO(str(data_dir() / "weights" / "yolo26x.pt"))
@@ -171,8 +172,13 @@ def pseudo_label(images: list[str], label_dir_of, conf: float = 0.5) -> None:
             extra = [f"{int(c)} {x:.6f} {y:.6f} {w:.6f} {h:.6f}"
                      for c, (x, y, w, h) in zip(r.boxes.cls.tolist(), r.boxes.xywhn.tolist()) if int(c) != 0]
             lab = label_dir_of(im)
-            lines = [ln for ln in lab.read_text().splitlines() if ln.strip()]
-            lab.write_text("\n".join(lines + extra) + "\n")
+            lab.write_text(merge_pseudo(lab.read_text().splitlines(), extra))
+
+
+def merge_pseudo(lines: list[str], extra: list[str]) -> str:
+    """Human person lines (class 0) + the new pseudo-label lines; older pseudo-labels (any other class) are dropped."""
+    people = [ln for ln in lines if ln.strip() and ln.split()[0] == "0"]
+    return "\n".join(people + extra) + "\n"
 
 
 def label_of(img: str) -> Path:

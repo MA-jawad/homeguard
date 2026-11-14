@@ -12,6 +12,7 @@ import pytest
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "training"))  # the training scripts are not a package
 
+import make_accuracy_splits  # noqa: E402
 import start_background  # noqa: E402
 import train_detector  # noqa: E402
 
@@ -83,3 +84,11 @@ def test_a_pid_file_alone_does_not_count_as_running(tmp_path, monkeypatch):
     assert start_background.running_pid("queue_detector") is None
     (marks / "queue_detector.pid").write_text("not a number\n")
     assert start_background.running_pid("queue_detector") is None
+
+
+def test_pseudo_labels_are_replaced_not_added_twice_on_a_rerun():
+    # The night data step can be cut by a shutdown and run again: the second run must not double the pseudo boxes.
+    person = "0 0.5 0.5 0.1 0.3"
+    first = make_accuracy_splits.merge_pseudo([person], ["2 0.2 0.2 0.1 0.1"])
+    second = make_accuracy_splits.merge_pseudo(first.splitlines(), ["2 0.2 0.2 0.1 0.1"])
+    assert second == first == person + "\n2 0.2 0.2 0.1 0.1\n"

@@ -42,6 +42,11 @@ Pushed history is never rewritten (other clones would break), so the corrections
     which needs a person in view, would probably not alert; not measured end to end). 4 of the 6 false firings on
     MEVA test + fresh are camera motion: new limitation, no veto built. metrics.md, evidence_map, limitations,
     interview pack updated. No video test is left to run.
+  - [x] Checked the steps that will run unattended later: night data complete (ExDark 12-class 3,000 / 1,800 / 2,563,
+    NightOwls 13,356 / 1,602 / 2,106, people labels only so far). Found and fixed: the pseudo-label step appended
+    boxes, so a run cut by a shutdown and repeated would have doubled them; it now replaces them (test). Known cost,
+    not fixed: every restart of `day_x960` rescans all labels for ~21 min (its train and val lists share one
+    Ultralytics cache file); the val list is not reordered in the middle of a run.
   - [ ] Waiting for the trainings: ship decision for the day detector (rule on val, `training/decide_day.py`), the
     night candidates, tracking / counting / event replay / MEVA budget with the new detector, then the final
     evidence_map, limitations and interview pack rows for them.
