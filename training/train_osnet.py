@@ -173,11 +173,13 @@ def main() -> None:
         engine.epoch = epoch
         # First 5 epochs: only the new classifier learns, so its random start cannot wreck the pretrained features.
         engine.train(print_freq=50, fixbase_epoch=5, open_layers=["classifier"])
+        # A checkpoint after EVERY epoch (30 MB each): the 2026-11-11 shutdown hit at epoch 3 of a run that saved
+        # only every 5th, so it had nothing to resume from. Val still runs every 5th epoch (it is the slow part).
+        engine.save_model(epoch, 0.0, str(out))
         if (epoch + 1) % args.eval_every == 0 or epoch + 1 == args.epochs:
             m = val_metrics(engine) | {"epoch": epoch + 1}
             history.append(m)
             history_file.write_text(json.dumps(history, indent=1))
-            engine.save_model(epoch, m["val_rank1"], str(out))
             mlflow.log_metrics({k: v for k, v in m.items() if k != "epoch"}, step=epoch + 1)
             best = max(history, key=lambda h: h["val_map"])
             progress_log.update(args.name, "running", f"{epoch + 1}/{args.epochs}",

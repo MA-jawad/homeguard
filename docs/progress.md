@@ -2,7 +2,7 @@
 
 Short status for reading on a phone. Detailed numbers: `docs/metrics.md`; choices: `docs/decisions.md`.
 
-_Last update: 2026-11-11 (accuracy batch, in progress: long downloads and trainings; live numbers in `docs/training_log.md`)_
+_Last update: 2026-11-14 (accuracy batch resumed after a 3-day shutdown; live numbers in `docs/training_log.md`)_
 
 ## Reading the git log: commits whose message is not the whole story
 
@@ -14,6 +14,22 @@ Pushed history is never rewritten (other clones would break), so the corrections
 | `c835684` (2026-11-08 03:24) | "Power-cut simulator (strace replay), guarded after it damaged real model weights" | **Incident, my fault.** At ~03:10 the first, never-committed version of the simulator followed the test folder's link to `~/hg-data/weights` and truncated or deleted the files the system had open: `yolo26s-pose.pt`, `actions/fight_gru_hardneg.pt` and the TensorRT engines. It also broke the fresh-days run going on at that moment (stopped at clip 11; that partial output was thrown away). | Same commit: the simulator only touches files really inside its folder (`inside()` + symlink checks, `tests/test_power_cut_sim.py`). Restored: pose model re-downloaded and bit-identical on a dev clip (6,120 skeletons, 0.0 px difference); fight GRU retrained with its seeded script, identical training results and dev counts; engines rebuilt on first use. Since then the weights' checksums are compared after every simulation. The fresh run was restarted unchanged: results in `60496ad`. No data outside the weights folder was touched; nothing private exists on this PC. |
 | `20e040b` (2026-11-08) | "Power cut (simulated): database survives, clips mostly do not" | **Its clip numbers were wrong** ("31-49 % of events keep a clip"). The simulator dropped every file call that strace splits over two lines (common with several threads), so it under-counted losses; with the parser fixed, the same code keeps 0 % in the worst case (67-81 of ~160 events in the typical ext4 case). | `5ef49c3`: parser fixed and tested, before/after re-run with the same simulator (0/157 -> 146/146), correction noted in `docs/metrics.md`. |
 | `6a7cd8d` (2026-11-08) | "Fall recall on the held-out set ... 27/76 -> shipped 28/76" | Correct, but the shipped fall model is NOT in the repository or the download (weights stay out of git), so a fresh install uses the rule alone (27/76). | `docs/limitations.md`, start-up log line (`182106f`). |
+
+## Batch 2026-11-14: audit after the shutdown, trainings resumed (in progress)
+  - [x] Audit: the PC was shut down 2026-11-11 09:04 (orderly, system log) and was off most of Nov 11-14; not a tmux
+    death. Repo clean and pushed, 284 tests pass, no corrupt checkpoint (zip CRC), no partial download, 813 GB free.
+    Lost: ~1 h of detector epoch 3; `osnet_ain_market_rp` at epoch 3/30 with no checkpoint (it saved every 5th epoch).
+  - [x] Tooling: `training/start_background.py` starts every queue in its own session (like `setsid`), pid file against
+    double starts, `--status`; run it again after a reboot. `train_detector.py`: batch chosen from the free VRAM at
+    each (re)start, `last_ok.pt` safe copy after every epoch (used if `last.pt` is cut), one plain line every 5 min in
+    `~/hg-data/logs/progress_<name>.log`. OSNet now checkpoints every epoch. `tests/test_train_tools.py` (6).
+  - [ ] `day_x960` resumed 16:45 from epoch 2 at **batch 2** (8.7 GB free: another project's Ollama holds 6.9 GB;
+    batch 4 needs 10.4 GB). Epoch time at batch 2 not yet measured. Then, chained automatically: decide_day, night
+    prep, night_x960, mixed_x960, night val choice + one test (queue_detector); tracking, counting, event replay and
+    the MEVA budget with the shipped detector (queue_side); the RandPerson ReID run last (queue_actions).
+  - [ ] NOT done: write-up of the fresh-days video results (fight 2 alarms / 5 h on G329, fall 2 alarms / 5 h on G339,
+    raw in `~/hg-data/runs/video/*.json`; the 4 alarms not yet checked by eye), the ship decision, and the
+    evidence_map / limitations / interview pack update. All wait for the detector and night results.
 
 ## Batch 2026-11-10: accuracy first (in progress)
 New priority from you: accuracy over speed, an `accuracy` profile on a good GPU, long trainings allowed. Long jobs write

@@ -1,5 +1,5 @@
-# Detector chain (tasks 1 and 2), one job after another; each is resumable, re-run this runner after a shutdown:
-#   nohup uv run --no-sync python training/run_queue.py configs/train/queue_detector.yaml &
+# Detector chain (tasks 1 and 2), one job after another; each is resumable. Start it, and restart it after a shutdown:
+#   uv run --no-sync python training/start_background.py
 jobs:
   - name: prep_day
     cmd: uv run --no-sync python training/make_accuracy_splits.py day

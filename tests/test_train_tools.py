@@ -1,0 +1,68 @@
+"""The parts of the long-training tools that must work unattended: checkpoint checks, the safe copy, the batch
+choice on a shared GPU, and the "is this queue already running" check. No GPU and no training needed."""
+
+from __future__ import annotations
+
+import os
+import sys
+import zipfile
+from pathlib import Path
+
+import pytest
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "training"))  # the training scripts are not a package
+
+import start_background  # noqa: E402
+import train_detector  # noqa: E402
+
+
+def make_checkpoint(path: Path) -> None:
+    """A stand-in for a .pt file: torch.save writes a zip, and so do we."""
+    with zipfile.ZipFile(path, "w") as z:
+        z.writestr("archive/data.pkl", os.urandom(50_000))
+
+
+def test_checkpoint_ok_accepts_a_whole_file_and_rejects_a_cut_one(tmp_path):
+    whole = tmp_path / "last.pt"
+    make_checkpoint(whole)
+    assert train_detector.checkpoint_ok(whole)
+    cut = tmp_path / "cut.pt"
+    cut.write_bytes(whole.read_bytes()[:20_000])  # what a power cut in the middle of a write leaves behind
+    assert not train_detector.checkpoint_ok(cut)
+    assert not train_detector.checkpoint_ok(tmp_path / "missing.pt")
+
+
+def test_safe_copy_is_identical_and_leaves_no_temp_file(tmp_path):
+    last = tmp_path / "last.pt"
+    make_checkpoint(last)
+    train_detector.keep_safe_copy(last)
+    assert (tmp_path / "last_ok.pt").read_bytes() == last.read_bytes()
+    assert not (tmp_path / "last_ok.pt.tmp").exists()
+
+
+def test_batch_stays_as_written_without_a_fallback_rule():
+    assert train_detector.pick_batch({"train": {"batch": 4}})[0] == 4
+
+
+@pytest.mark.parametrize("free_gb, expected", [(12.0, 4), (8.9, 2)])
+def test_batch_follows_the_free_vram(monkeypatch, free_gb, expected):
+    import torch
+
+    monkeypatch.setattr(torch.cuda, "is_available", lambda: True)
+    monkeypatch.setattr(torch.cuda, "mem_get_info", lambda: (int(free_gb * 1e9), int(16e9)))
+    cfg = {"train": {"batch": 4}, "batch_needs_gb": 11.0, "fallback_batch": 2}
+    batch, why = train_detector.pick_batch(cfg)
+    assert batch == expected
+    assert "GB" in why  # the reason goes into the training log
+
+
+def test_a_pid_file_alone_does_not_count_as_running(tmp_path, monkeypatch):
+    monkeypatch.setenv("HG_DATA_DIR", str(tmp_path))
+    assert start_background.running_pid("queue_detector") is None  # no pid file
+    marks = tmp_path / "runs" / "queue"
+    marks.mkdir(parents=True)
+    # After a reboot the old pid can belong to any program: here, to pytest itself, which is not a queue runner.
+    (marks / "queue_detector.pid").write_text(f"{os.getpid()}\n")
+    assert start_background.running_pid("queue_detector") is None
+    (marks / "queue_detector.pid").write_text("not a number\n")
+    assert start_background.running_pid("queue_detector") is None

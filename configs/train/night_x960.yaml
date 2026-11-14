@@ -3,6 +3,8 @@
 name: night_x960
 model: accuracy_day.pt
 notes: "night: from the shipped day model, ExDark(12 cls)+NightOwls only"
+batch_needs_gb: 11.0   # measured 2026-11-10: batch 4 at 960 reserves 10.4 GB, plus the CUDA context
+fallback_batch: 2      # used when less than that is free at (re)start: the GPU is shared
 train:
   data: datasets/accuracy_det/night.yaml
   imgsz: 960
