@@ -16,3 +16,4 @@ and are for selection only; test numbers are in `docs/metrics.md`.
 | video_fight_videomae_hmdb_test | done |  | 2026-11-11 07:48 | {"fresh": 0.4} |  | MEVA test splits, already seen (comparison only), run once |
 | video_fall_videomae_hmdb_test | done |  | 2026-11-11 08:23 | {"fresh": 0.4} |  | MEVA test splits, already seen (comparison only), run once |
 | decide_day | done |  | 2026-11-15 01:47 | ships stock (rule a False, b True) | {"stock": {"val_coco_4cls_map50_95": 0.5519, "val_person_map50_95": 0.4652}, "finetuned": {"val_coco_4cls_map50_95": 0.5458, "val_person_map50_95": 0.5891}} |  |
+| night_x960 | started |  | 2026-11-15 02:16 |  |  | night: from the shipped day model, ExDark(12 cls)+NightOwls only; batch 2 (14.9 GB VRAM free, batch 4 needs 11.0 GB + 7 GB reserved for other users: GPU shared) |
