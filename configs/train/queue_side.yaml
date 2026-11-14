@@ -1,5 +1,5 @@
 # Side queue: evaluations that wait for the detector decision (decide_day). Started separately:
-#   nohup uv run --no-sync python training/run_queue.py configs/train/queue_side.yaml &
+#   uv run --no-sync python training/start_background.py     (starts every queue that is not running)
 jobs:
   # Task 1 follow-up: re-run tracking, counting and the event replay with the detector that decide_day shipped.
   - name: track_accuracy

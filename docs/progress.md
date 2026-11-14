@@ -51,6 +51,8 @@ Pushed history is never rewritten (other clones would break), so the corrections
     day): crossings found 31/40 -> 33/40; events recall 79 -> 87 % / precision 75 -> 79 % on the tuned sequences, but
     86 -> 82 % / 61 -> 60 % on held-out MOT17-02. This is the baseline the fine-tuned detector must beat, and what
     ships if it is rejected. It also proved both scripts run with a non-default model set before the unattended jobs.
+  - [x] `docs/concepts/accuracy_batch.md`: section "Long trainings that survive a shutdown" + 4 interview Q&As
+    (sessions and setsid, atomic checkpoint copy, batch size vs free VRAM, idempotent steps). CLAUDE.md status updated.
   - [ ] Waiting for the trainings: ship decision for the day detector (rule on val, `training/decide_day.py`), the
     night candidates, tracking / counting / event replay / MEVA budget with the new detector, then the final
     evidence_map, limitations and interview pack rows for them.

@@ -1,6 +1,6 @@
 """Run long GPU jobs one after another, surviving shutdowns: re-running the same command continues where it stopped.
 
-    nohup uv run --no-sync python training/run_queue.py configs/train/queue.yaml &
+    uv run --no-sync python training/start_background.py      # starts each queue detached; re-run after a reboot
 
 There is one GPU, so the big trainings must not overlap (two 12 GB jobs do not fit in 16 GB). Each job is a command
 that is itself resumable (training/train_detector.py resumes from last.pt). A job that exits 0 gets a done marker
