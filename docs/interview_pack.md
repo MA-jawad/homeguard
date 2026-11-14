@@ -43,7 +43,8 @@ tuned on, on 5 hours of public footage from four days it had never seen, 0.60 al
 | Larger pose model (x vs s) | OKS mAP 0.627 -> 0.714; falls +1/50 on dev; fight GRU reviews +40 % | COCO val keypoints; dev rules | 11 ms vs 5 ms |
 | Body ReID fine-tune | Market test 43.3 -> 77.4 mAP (now in-domain) but MEVID wrong names 0.1 -> 1.2 %: **not shipped** | Market (in-domain), MEVID (cross-domain) | - |
 | Largest face pack (antelopev2) | ties on clean LFW (99.63 vs 99.65 %), worse at 16 px (TAR 0.78 vs 0.93): **not shipped** | LFW + degraded copies | - |
-| Day / night detector fine-tunes | running (multi-day): `docs/training_log.md` | pre-registered splits | 16 GB GPU to train |
+| Video models on the fresh days (5 h, already seen) | fight 0.4 reviews/h (2, both false: same as the GRU); fall 2 model firings, both while the pan-tilt camera moved with nobody in view. 4 of all 6 false firings are camera motion | MEVA fresh, once; alarms checked by eye | no camera-motion veto yet |
+| Day / night detector fine-tunes | running (multi-day, resumed 2026-11-14 after a PC shutdown; batch 2 because the GPU is shared): `docs/training_log.md` | pre-registered splits | 16 GB GPU to train |
 
 Story for the interview: "bigger" was tested, not assumed. It won where the data matched the job (video fight/fall,
 bigger detector input for small CCTV people) and lost where it did not (ReID on other cameras, a face model on blurry

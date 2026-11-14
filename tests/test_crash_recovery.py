@@ -248,8 +248,13 @@ def test_spool_frames_are_fsynced_within_about_a_second(tmp_path, monkeypatch):
     seen = _fsynced_paths(monkeypatch)
     spool = FrameSpool(tmp_path, keep_s=60, sync_every_s=0.2)
     spool.add("cam", 1000.0, np.zeros((32, 32, 3), np.uint8))
-    deadline = time.monotonic() + 3
-    while time.monotonic() < deadline and not any(p.endswith("1000000.jpg") for p in seen):
+    def both_synced() -> bool:  # the frame file AND its folder (the folder entry is what makes the name durable)
+        return any(p.endswith("1000000.jpg") for p in seen) and str(tmp_path / "cam") in seen
+
+    # Wait for BOTH. The first version stopped waiting once the file was synced and then asserted the folder at once:
+    # the folder sync comes a moment later, so it failed on a busy disk (2026-11-14, while a training read 140k images).
+    deadline = time.monotonic() + 10
+    while time.monotonic() < deadline and not both_synced():
         time.sleep(0.05)
     assert any(p.endswith("1000000.jpg") for p in seen)
     assert str(tmp_path / "cam") in seen

@@ -63,24 +63,35 @@ def keep_safe_copy(last: Path) -> None:
     os.replace(tmp, last.with_name("last_ok.pt"))
 
 
+def progress_line(epoch: int, epochs: int, batches: int, total: int, speed: float, losses: dict) -> str:
+    """One line for the tail-able progress file. `losses` is Ultralytics' running mean per loss (name -> tensor)."""
+    left_h = (total - batches) / max(speed, 1e-9) / 3600
+    loss_text = " ".join(f"{name} {float(value):.3f}" for name, value in losses.items())
+    return (f"epoch {epoch}/{epochs}  batch {batches}/{total} ({100 * batches / total:.0f} %)  "
+            f"{speed:.2f} it/s  epoch ends in ~{left_h:.1f} h  {loss_text}")
+
+
 def pick_batch(cfg: dict) -> tuple[int, str]:
     """The batch size for this session and the reason, from the VRAM free right now (the GPU is shared).
 
     `batch_needs_gb` is the measured need of the yaml's batch size. With less free memory we use `fallback_batch`.
-    Gradients are accumulated to the same nominal batch of 64 either way, so the learning-rate recipe is unchanged;
-    only the batch-norm statistics see fewer images at once."""
+    `reserve_gb` is room left for another user's process that comes and goes (it may be unloaded at the moment we
+    start and want its memory back an hour later). Gradients are accumulated to the same nominal batch of 64 either
+    way, so the learning-rate recipe is unchanged; only the batch-norm statistics see fewer images at once."""
     want = int(cfg["train"]["batch"])
     needs, fallback = cfg.get("batch_needs_gb"), cfg.get("fallback_batch")
     if needs is None or fallback is None:
         return want, "fixed in the yaml"
+    reserve = float(cfg.get("reserve_gb", 0))
     import torch
 
     if not torch.cuda.is_available():
         return want, "no GPU seen"
     free_gb = torch.cuda.mem_get_info()[0] / 1e9
-    if free_gb >= needs:
-        return want, f"{free_gb:.1f} GB VRAM free >= {needs} GB needed"
-    return int(fallback), f"only {free_gb:.1f} GB VRAM free (batch {want} needs {needs} GB): GPU shared"
+    if free_gb >= needs + reserve:
+        return want, f"{free_gb:.1f} GB VRAM free >= {needs} GB needed + {reserve:g} GB reserved"
+    return int(fallback), (f"{free_gb:.1f} GB VRAM free, batch {want} needs {needs} GB + {reserve:g} GB reserved "
+                           f"for other users: GPU shared")
 
 
 def main() -> None:
@@ -157,10 +168,7 @@ def main() -> None:
         try:
             total = len(trainer.train_loader)
             speed = (tick["batches"] - tick["last_batches"]) / (now - tick["last_time"])
-            left_h = (total - tick["batches"]) / max(speed, 1e-9) / 3600
-            losses = " ".join(f"{n} {float(v):.3f}" for n, v in zip(trainer.loss_names, trainer.tloss))
-            say(f"epoch {trainer.epoch + 1}/{trainer.epochs}  batch {tick['batches']}/{total} "
-                f"({100 * tick['batches'] / total:.0f} %)  {speed:.2f} it/s  epoch ends in ~{left_h:.1f} h  {losses}")
+            say(progress_line(trainer.epoch + 1, trainer.epochs, tick["batches"], total, speed, trainer.tloss))
         except Exception as exc:  # noqa: BLE001 - a progress line must never stop training
             log.warning("progress line failed: %s", exc)
         tick.update(last_time=now, last_batches=tick["batches"])

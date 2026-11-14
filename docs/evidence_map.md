@@ -1,4 +1,4 @@
-# Evidence map (2026-11-08, accuracy profile added 2026-11-11)
+# Evidence map (2026-11-08, accuracy profile added 2026-11-11, fresh-day video results 2026-11-14)
 
 For each alert rule: what evidence exists, the numbers with the data and split they come from, and what is still
 unproven. Details, commands and dates for every number: `docs/metrics.md`. Kinds of evidence:
@@ -29,8 +29,8 @@ yolo26x-pose, and whole-frame VideoMAE models for fight and fall that replace th
 
 | Rule | Recall evidence | False-alarm evidence | Still unproven |
 |---|---|---|---|
-| **fall** (instant) | real **dev** CAUCAFall **48/50** (5-fold CV by actor) · real **test** (already seen) GMDCSA-24 **74/76** (light profiles 28/76) | **9/81** GMDCSA-24 and 4/50 CAUCAFall daily-activity clips flagged (light profiles 0) · MEVA dev 0/h (optimistic: same-day negatives in training) · MEVA test 0 in 2.67 h | lying down on a bed or sofa vs a fall (the 9/81); outdoor falls; night; which person fell (whole-frame model: the lowest box is named) |
-| **fight** (review list only) | real: CV F1 **0.844** (precision 0.79, recall 0.90) on Surveillance Camera Fight, same folds as the GRU (0.687) | MEVA test (already seen): **0.75 review items/h** (light profiles 14.2/h), both on a pan-tilt camera | recall on real CCTV fights (RWF-2000 / UBI-Fights need an agreement) |
+| **fall** (instant) | real **dev** CAUCAFall **48/50** (5-fold CV by actor) · real **test** (already seen) GMDCSA-24 **74/76** (light profiles 28/76) | **9/81** GMDCSA-24 and 4/50 CAUCAFall daily-activity clips flagged (light profiles 0) · MEVA dev 0/h (optimistic: same-day negatives in training) · MEVA test 0 in 2.67 h · fresh: **2 model firings in 5 h, both while the pan-tilt camera moved, no person in view** (the pipeline needs a person in view to alert: light detector saw none, 0/55 frames; not measured end to end) | a moving (pan-tilt) camera; lying down on a bed or sofa vs a fall (the 9/81); outdoor falls; night; which person fell (whole-frame model: the lowest box is named) |
+| **fight** (review list only) | real: CV F1 **0.844** (precision 0.79, recall 0.90) on Surveillance Camera Fight, same folds as the GRU (0.687) | MEVA test (already seen): **0.75 review items/h** (light profiles 14.2/h), both on a pan-tilt camera · fresh: 0.4/h, 2/2 false by eye (people in a narrow stairwell), the same rate as the GRU there | recall on real CCTV fights (RWF-2000 / UBI-Fights need an agreement) |
 | pose-driven rules (crouch, climb, vandalism) | x-pose +0.087 OKS; dev falls 7 -> 8/50, kneel 0 -> 1/10 (rule only) | MEVA dev instant 0/h, unchanged | same as the light profiles: no real crouch / climb / vandalism video |
 | detector, tracking, counting, MEVA budget | pending (training): stock yolo26x@960 already lifts MOT17 static HOTA 37.4 -> 42.5 (both with re-linking) | pending | - |
 

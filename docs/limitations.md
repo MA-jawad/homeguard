@@ -2,7 +2,7 @@
 
 Read this before you install. It is written for a home owner, not a developer. Every number comes from a measured run
 (`docs/metrics.md`, with the machine, command and date); "not tested" means nobody has tried it yet, so it is unknown,
-not broken. Last checked: 2026-11-11 (accuracy profile added).
+not broken. Last checked: 2026-11-14 (accuracy profile: video models on a moving camera).
 
 ## The short version
 
@@ -39,8 +39,13 @@ not broken. Last checked: 2026-11-11 (accuracy profile added).
 - **Fall (video model):** found 74 of 76 real falls on unseen videos, but also raised an alarm on **9 of 81 normal
   activities** (lying down, sitting), where the light profile raised none. It looks at the whole picture, so the alert
   names the lowest person in view, not necessarily the one who fell.
-- **Fight (video model):** about 0.75 review items per hour on unseen normal CCTV (light profile: 14 per hour); still
-  review-only, and never tested on real CCTV fights.
+- **Both video models react to a moving camera.** On 7.7 hours of normal outdoor CCTV they fired 6 times, 4 of them
+  while one pan-tilt camera was swinging (the other 2: a crowd in a narrow stairwell). A fixed camera is fine; on a
+  pan-tilt or shaking camera expect false fight reviews, and a false fall alert if a person is in view at that moment.
+  There is no "camera is moving" check yet.
+- **Fight (video model):** about 0.75 review items per hour on unseen normal CCTV (light profile: 14 per hour), and
+  0.4 per hour on four more days (the same as the light profile there); still review-only, and never tested on real
+  CCTV fights.
 - **Larger models did not help everywhere:** the largest face model was worse on small and blurred faces, and body
   recognition fine-tuned on public data gave strangers family names 7 times more often, so both stay as before.
 

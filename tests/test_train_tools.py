@@ -56,6 +56,23 @@ def test_batch_follows_the_free_vram(monkeypatch, free_gb, expected):
     assert "GB" in why  # the reason goes into the training log
 
 
+def test_reserved_room_for_other_users_keeps_the_small_batch(monkeypatch):
+    import torch
+
+    monkeypatch.setattr(torch.cuda, "is_available", lambda: True)
+    monkeypatch.setattr(torch.cuda, "mem_get_info", lambda: (int(15.7e9), int(16e9)))  # the other process is unloaded
+    cfg = {"train": {"batch": 4}, "batch_needs_gb": 11.0, "fallback_batch": 2, "reserve_gb": 7.0}
+    assert train_detector.pick_batch(cfg)[0] == 2
+
+
+def test_progress_line_reads_the_losses_as_a_dict():
+    # Ultralytics keeps the running losses as {name: tensor}; reading it as a list crashed the first version.
+    import torch
+
+    line = train_detector.progress_line(3, 30, 16105, 64421, 4.4, {"box_loss": torch.tensor(1.115), "cls_loss": torch.tensor(1.35)})
+    assert "epoch 3/30" in line and "(25 %)" in line and "box_loss 1.115" in line and "~3.1 h" in line
+
+
 def test_a_pid_file_alone_does_not_count_as_running(tmp_path, monkeypatch):
     monkeypatch.setenv("HG_DATA_DIR", str(tmp_path))
     assert start_background.running_pid("queue_detector") is None  # no pid file

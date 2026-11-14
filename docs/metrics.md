@@ -1450,6 +1450,47 @@ Reading:
   weigh that; it is the price of this model and is listed in docs/limitations.md.
 - HMDB-51 helped mainly as varied NEGATIVES (walking, sitting, turning ...): daily activities flagged 8/50 -> 4/50 on dev.
 
+## Accuracy batch: video action models per split, incl. the fresh days (run 2026-11-11, written up 2026-11-14)
+
+`uv run --no-sync python training/video_finetune.py test --run <model> [--splits fresh]` (queue jobs `vft_*_test`,
+`vft_*_test_fresh`), lab PC RTX 2000 Ada, **GPU shared** with the detector training (no speed numbers). Each split was
+run ONCE; every one of them had been used in an earlier batch, so this is a comparison, not a clean test. Raw:
+`~/hg-data/runs/video/video_{fight,fall}_videomae_hmdb.json` (key `test`). An "alarm" here is the MODEL firing on the
+whole frame (two windows in a row >= 0.5), before the pipeline's own conditions (a person in view, the rule's 2 s
+debounce, zones). All MEVA footage is normal daytime campus life: every alarm is a false one unless stated.
+
+| Split (hours) | Fight model alarms | per h | Fall model alarms | per h | Light profile, same split |
+|---|---|---|---|---|---|
+| MEVA test_unseen (1.5 h, cameras not in dev) | 2 (both G339 pan-tilt camera) | 1.33 | 0 | 0 | fight GRU 14.2 review/h and fall 0/h over both test splits |
+| MEVA test_seen_cameras (1.17 h) | 0 | 0 | 0 | 0 | (same row) |
+| MEVA fresh (5.0 h, 15 cameras, 4 days) | 2 (both G329 stairwell) | 0.40 | 2 (both G339 pan-tilt camera) | 0.40 | fight GRU 0.4 review/h (2, both false); fall rule 0 |
+| GMDCSA-24 falls (76 clips) | - | - | 74/76 found | - | 28/76 |
+| GMDCSA-24 daily activities (81 clips) | - | - | 9/81 flagged | - | 0/81 |
+
+The four fresh-day alarms, checked by eye on 2026-11-14 (4 frames, one per second, ending at the alarm time):
+
+| Model | Clip, time | What is in the picture | Verdict |
+|---|---|---|---|
+| fight | 2018-03-11 14:15 G329, 288 s | several people walking through a narrow stairwell; the video itself is corrupted (blocky smears over the people) for ~2 s | false |
+| fight | 2018-03-12 10:40 G329, 215 s | five people walking down the same stairwell corridor, close together | false |
+| fall | 2018-03-11 14:15 G339, 264 s | the pan-tilt camera swings from a road to a car park; no person | false (camera move) |
+| fall | 2018-03-12 10:40 G339, 134 s | the pan-tilt camera swings from the car park to a building; no person | false (camera move) |
+
+Would the two fall alarms have reached the phone? Probably not, but that is NOT measured end to end. The run-time code
+(`vision/video_actions.py`) only reports a firing while a person is in view. Check, 2026-11-14,
+CPU: the light detector (yolo26m@640, conf 0.35, every 3rd frame from 2 s before each alarm to the end of the 3 s hold)
+found a person in **0 of 55** frames for both alarms. The accuracy profile's yolo26x@960 was not checked (it sees
+smaller people); the end-to-end number comes from the queued MEVA budget with the accuracy models.
+
+Reading:
+- **Fight:** on the fresh days the video model gives the same 0.4 review items/h as the GRU (2 vs 2, all false), so its
+  big win (14.2 -> 0.75/h) is on the busier first test split. Its false firings are crowds in a narrow corridor and
+  a moving camera.
+- **Fall:** 0 alarms in 2.67 h + 2 in 5 h on outdoor CCTV, both while the camera itself moved. Of the 6 false firings
+  of both models on MEVA test + fresh, 4 are on the one pan-tilt camera: a whole-frame model reads camera motion as
+  action. A fixed home camera does not do this; a pan-tilt one will. A "camera is moving" veto is the obvious fix and
+  is NOT built (it would have to be judged on new footage, since these splits are now used up).
+
 ## Accuracy batch: tracking with the stock yolo26x@960 (2026-11-10)
 
 `uv run --no-sync python scripts/eval_tracking.py --experiments bytetrack_yolo26x_960` (queue job), 2026-11-10 16:5x, lab

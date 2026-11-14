@@ -23,13 +23,28 @@ Pushed history is never rewritten (other clones would break), so the corrections
     double starts, `--status`; run it again after a reboot. `train_detector.py`: batch chosen from the free VRAM at
     each (re)start, `last_ok.pt` safe copy after every epoch (used if `last.pt` is cut), one plain line every 5 min in
     `~/hg-data/logs/progress_<name>.log`. OSNet now checkpoints every epoch. `tests/test_train_tools.py` (6).
-  - [ ] `day_x960` resumed 16:45 from epoch 2 at **batch 2** (8.7 GB free: another project's Ollama holds 6.9 GB;
-    batch 4 needs 10.4 GB). Epoch time at batch 2 not yet measured. Then, chained automatically: decide_day, night
-    prep, night_x960, mixed_x960, night val choice + one test (queue_detector); tracking, counting, event replay and
-    the MEVA budget with the shipped detector (queue_side); the RandPerson ReID run last (queue_actions).
-  - [ ] NOT done: write-up of the fresh-days video results (fight 2 alarms / 5 h on G329, fall 2 alarms / 5 h on G339,
-    raw in `~/hg-data/runs/video/*.json`; the 4 alarms not yet checked by eye), the ship decision, and the
-    evidence_map / limitations / interview pack update. All wait for the detector and night results.
+  - [ ] `day_x960` resumed 16:45 from epoch 2 at **batch 2** (5.9 GB; batch 4 needs 10.4 GB and another project's
+    Ollama loads a 6.9 GB model on the same GPU, so 7 GB stay reserved: decisions.md). Measured 4.4 it/s = about
+    4.1 h per epoch plus val, so 27 more epochs are ~5 days, or ~17 h if early stopping ends it at epoch 7 (best so
+    far is epoch 1). Then, chained automatically: decide_day, night prep, night_x960, mixed_x960, night val choice +
+    one test (queue_detector); tracking, counting, event replay and the MEVA budget with the shipped detector
+    (queue_side); the RandPerson ReID run last (queue_actions).
+  - [x] Bug in my own new code: the 5-minute progress line read Ultralytics' running losses as a list (they are a
+    dict), so `progress_day_x960.log` stayed empty for the first 3 h (the warning was in the job log; training was
+    not affected). Fixed + test; takes effect when the job restarts at the next epoch boundary.
+  - [x] One test failed in the full run made right after the restart, and commit `273fd4c` was pushed anyway (my
+    command checked the wrong exit status). The test (`test_spool_frames_are_fsynced_within_about_a_second`) had a
+    race: it stopped waiting once the frame FILE was synced, then asserted the FOLDER sync that follows a moment
+    later. Now it waits for both (10 s limit). 292 pass, also while the training is reading the disk.
+  - [x] Video models per split, incl. the fresh days (run 2026-11-11, never written up): fight 2 alarms / 5 h (0.4/h,
+    the same as the GRU there), fall 2 / 5 h. All 4 checked by eye: fight = people in a narrow stairwell; fall = the
+    pan-tilt camera swinging, nobody in view (light detector: a person in 0 of 55 frames around each, so the pipeline,
+    which needs a person in view, would probably not alert; not measured end to end). 4 of the 6 false firings on
+    MEVA test + fresh are camera motion: new limitation, no veto built. metrics.md, evidence_map, limitations,
+    interview pack updated. No video test is left to run.
+  - [ ] Waiting for the trainings: ship decision for the day detector (rule on val, `training/decide_day.py`), the
+    night candidates, tracking / counting / event replay / MEVA budget with the new detector, then the final
+    evidence_map, limitations and interview pack rows for them.
 
 ## Batch 2026-11-10: accuracy first (in progress)
 New priority from you: accuracy over speed, an `accuracy` profile on a good GPU, long trainings allowed. Long jobs write

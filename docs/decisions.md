@@ -484,3 +484,27 @@ first name. Strangers: tracklets of people NOT in the gallery; any name on them 
   or the two largest (fight) so zones and snapshots still work.
 - **x-pose in the accuracy profile:** with fight on video, x-pose's only measured cost (fight GRU +40 % reviews) is gone;
   its small gains on falls/kneeling remain (+0.087 OKS).
+
+### 2026-11-14: Long trainings after the shutdown: own session, batch from free VRAM, room left for other users
+- **What happened:** the lab PC was shut down on 2026-11-11 09:04 (orderly, in the system log) and stayed off for most
+  of three days. The detector lost the hour it had spent in epoch 3; a ReID run lost 3 epochs because it only saved
+  every 5th.
+- **Choice 1, start-up:** `training/start_background.py` starts each queue in its own session (what `setsid` does), with
+  output to a log file and a pid file against double starts. **Alternatives:** `nohup ... &` typed by hand (works, but
+  nothing stops a double start and the command is easy to get wrong); a systemd user service or an `@reboot` cron
+  line, which would also survive a reboot. **Why not those:** a job that grabs 6-10 GB of a SHARED lab GPU at every
+  boot, without anyone deciding to start it, is not mine to install unasked. After a reboot the same one command restarts
+  everything from the checkpoints. If you want it automatic: `crontab -e`, then
+  `@reboot cd ~/homeguard && uv run --no-sync python training/start_background.py`.
+- **Choice 2, batch size:** chosen at every (re)start from the free VRAM (`batch_needs_gb`, `fallback_batch`), minus
+  `reserve_gb: 7` for another project's Ollama, which loads and unloads a 6.9 GB model on the same GPU. Batch 4 needs
+  10.4 GB; 10.4 + 6.9 does not fit in 16, so the detector now runs at **batch 2** (5.9 GB). **Alternative:** take batch
+  4 whenever the other model happens to be unloaded: it would then fail to load, or we would crash mid-epoch.
+  **Cost:** gradients still accumulate to a nominal batch of 64 (accumulate 32 instead of 16), so the learning-rate
+  recipe is unchanged, but batch-norm statistics come from 2 images instead of 4 (noisier). Epochs 1-2 ran at batch 4,
+  the rest at batch 2: stated wherever the result is reported. Measured speed at batch 2 with the GPU otherwise free:
+  4.4 it/s = 8.8 images/s (batch 4 next to the video fine-tunes on 2026-11-10: 1.1-1.2 it/s = 4.6 images/s).
+- **Choice 3, checkpoints:** every epoch (Ultralytics' last.pt; OSNet now too), plus `last_ok.pt`, a copy written
+  fully and then renamed, used if a shutdown cuts last.pt in half. **Not done:** checkpoints inside an epoch.
+  Ultralytics cannot resume mid-epoch, so a shutdown still costs the epoch in progress (about 4 h at today's speed).
+
