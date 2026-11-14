@@ -8,7 +8,7 @@ and are for selection only; test numbers are in `docs/metrics.md`.
 | Run | Status | Epoch | Updated | Latest | Best so far | Notes |
 |---|---|---|---|---|---|---|
 | osnet_ain_market | done | 80/80 | 2026-11-10 16:15 |  | {"val_rank1": 0.9800000190734863, "val_map": 0.945908784866333, "epoch": 75} |  |
-| day_x960 | running | 2/30 | 2026-11-11 08:06 | val mAP50-95 0.5691 | fitness 0.5691 @ ep 2 | yolo26x@960, COCO(80 cls)+CrowdHuman+MOT20 (8.4 h this session) |
+| day_x960 | resumed |  | 2026-11-14 16:45 |  |  | yolo26x@960, COCO(80 cls)+CrowdHuman+MOT20; batch 2 (only 8.7 GB VRAM free (batch 4 needs 11.0 GB): GPU shared) |
 | video_fight_videomae | done |  | 2026-11-10 19:59 | {"precision": 0.789, "recall": 0.9, "f1": 0.841, "tp": 135, "fp": 36, "fn": 15} | MEVA dev {'alarms': 1, 'hours': 1.334, 'per_hour': 0.75} | 1.68 h (GPU shared) |
 | video_fall_videomae | done |  | 2026-11-10 22:45 | {"falls_found": "48/50", "recall": 0.96, "adl_false": "8/50"} | MEVA dev {'alarms': 3, 'hours': 1.334, 'per_hour': 2.25} | 2.76 h (GPU shared) |
 | video_fight_videomae_hmdb | done |  | 2026-11-11 02:10 | {"precision": 0.794, "recall": 0.9, "f1": 0.844, "tp": 135, "fp": 35, "fn": 15} | MEVA dev {'alarms': 0, 'hours': 1.334, 'per_hour': 0.0} | 3.41 h (GPU shared) |
