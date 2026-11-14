@@ -56,6 +56,11 @@ Pushed history is never rewritten (other clones would break), so the corrections
   - [x] Hazard closed: a job that failed on all 4 attempts was skipped and the next step ran anyway, so the ship
     decision could have been made on a half-trained detector. Every step of the detector chain now waits for the
     done marker of the step before it, and `decide_day.py` refuses to run without the training's DONE file (test).
+  - [x] Epoch 3 done 21:14 (4.1 h at batch 2): val mAP50-95 **0.5605** (epoch 1: 0.5750, epoch 2: 0.5691): three
+    epochs, each lower; early stopping ends the run after epoch 7 if nothing beats epoch 1. Job restarted once at
+    that boundary (planned) to load the fixed progress code; the queue runner too, for the new retry count. Found
+    then: the training log's "Best so far" only counted epochs since the last restart (it said 0.5605 @ ep 3); it
+    now reads the whole results.csv (test). The row is right again from epoch 4 on.
   - [ ] Waiting for the trainings: ship decision for the day detector (rule on val, `training/decide_day.py`), the
     night candidates, tracking / counting / event replay / MEVA budget with the new detector, then the final
     evidence_map, limitations and interview pack rows for them.

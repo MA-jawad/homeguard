@@ -22,6 +22,7 @@ The yaml holds Ultralytics train() arguments under `train:` plus `name`, `model`
 from __future__ import annotations
 
 import argparse
+import csv
 import json
 import logging
 import os
@@ -69,6 +70,18 @@ def progress_line(epoch: int, epochs: int, batches: int, total: int, speed: floa
     loss_text = " ".join(f"{name} {float(value):.3f}" for name, value in losses.items())
     return (f"epoch {epoch}/{epochs}  batch {batches}/{total} ({100 * batches / total:.0f} %)  "
             f"{speed:.2f} it/s  epoch ends in ~{left_h:.1f} h  {loss_text}")
+
+
+def best_so_far(results_csv: Path, epoch: int, value: float) -> tuple[float, int]:
+    """(best val mAP50-95, its epoch) over every epoch in Ultralytics' results.csv and the epoch just finished."""
+    rows = {epoch: value}
+    if results_csv.exists():
+        with results_csv.open() as f:
+            for row in csv.DictReader(f):
+                row = {k.strip(): v for k, v in row.items()}
+                rows.setdefault(int(float(row["epoch"])), float(row["metrics/mAP50-95(B)"]))
+    at = max(rows, key=lambda e: rows[e])
+    return rows[at], at
 
 
 def pick_batch(cfg: dict) -> tuple[int, str]:
@@ -147,13 +160,15 @@ def main() -> None:
         metrics = {k.replace("(B)", "").replace("/", "_"): float(v) for k, v in trainer.metrics.items()}
         losses = {k.replace("/", "_"): float(v) for k, v in trainer.label_loss_items(trainer.tloss, prefix="train").items()}
         mlflow.log_metrics(metrics | losses | {"lr": float(trainer.optimizer.param_groups[0]["lr"])}, step=epoch)
-        if best_fitness["value"] is None or trainer.fitness >= best_fitness["value"]:
-            best_fitness.update(value=float(trainer.fitness), epoch=epoch)
         m = metrics.get("metrics_mAP50-95", float("nan"))
+        # Best over the WHOLE run, from results.csv plus this epoch: a counter kept in memory only knows the epochs
+        # since the last restart (after the 2026-11-14 restart the log said "best @ ep 3" while epoch 1 was better).
+        value, at = best_so_far(out / "results.csv", epoch, m)
+        best_fitness.update(value=value, epoch=at)
         hours = (time.time() - started) / 3600
         progress_log.update(
             name, "running", f"{epoch}/{trainer.epochs}",
-            latest=f"val mAP50-95 {m:.4f}", best=f"fitness {best_fitness['value']:.4f} @ ep {best_fitness['epoch']}",
+            latest=f"val mAP50-95 {m:.4f}", best=f"val mAP50-95 {best_fitness['value']:.4f} @ ep {best_fitness['epoch']}",
             notes=f"{cfg.get('notes', '')}; batch {batch} ({hours:.1f} h this session)")
 
     def on_train_epoch_start(trainer) -> None:

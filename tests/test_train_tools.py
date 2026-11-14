@@ -102,3 +102,11 @@ def test_every_step_of_the_detector_chain_waits_for_the_one_before():
     names = [j["name"] for j in jobs]
     for before, job in zip(names[1:], jobs[2:]):   # from decide_day on (prep_day and day_x960 start the chain)
         assert job.get("after") == before, f"{job['name']} must wait for {before}"
+
+
+def test_best_epoch_is_taken_over_the_whole_run_not_since_the_restart(tmp_path):
+    csv_file = tmp_path / "results.csv"
+    csv_file.write_text("epoch,time,metrics/mAP50-95(B)\n1,100,0.57496\n2,200,0.56907\n")
+    assert train_detector.best_so_far(csv_file, 3, 0.5605) == (0.57496, 1)   # epoch 1 is still the best
+    assert train_detector.best_so_far(csv_file, 3, 0.6) == (0.6, 3)
+    assert train_detector.best_so_far(tmp_path / "none.csv", 1, 0.5) == (0.5, 1)
