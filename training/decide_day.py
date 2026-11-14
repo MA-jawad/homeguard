@@ -36,6 +36,8 @@ def score(weights, data, classes) -> float:
 
 def main() -> None:
     setup_logging()
+    if not (RUN / "DONE").exists():  # written by train_detector.py only when training ended (all epochs or early stop)
+        raise SystemExit(f"{RUN.name} has not finished training (no DONE file): no decision on a half-trained model")
     stock, tuned = data_dir() / "weights" / "yolo26x.pt", RUN / "weights" / "best.pt"
     res = {}
     for name, w in (("stock", stock), ("finetuned", tuned)):

@@ -92,3 +92,13 @@ def test_pseudo_labels_are_replaced_not_added_twice_on_a_rerun():
     first = make_accuracy_splits.merge_pseudo([person], ["2 0.2 0.2 0.1 0.1"])
     second = make_accuracy_splits.merge_pseudo(first.splitlines(), ["2 0.2 0.2 0.1 0.1"])
     assert second == first == person + "\n2 0.2 0.2 0.1 0.1\n"
+
+
+def test_every_step_of_the_detector_chain_waits_for_the_one_before():
+    # A step that crashed on all retries is skipped by the queue; the next step must then wait, not run on its output.
+    import yaml
+
+    jobs = yaml.safe_load((Path(__file__).resolve().parents[1] / "configs" / "train" / "queue_detector.yaml").read_text())["jobs"]
+    names = [j["name"] for j in jobs]
+    for before, job in zip(names[1:], jobs[2:]):   # from decide_day on (prep_day and day_x960 start the chain)
+        assert job.get("after") == before, f"{job['name']} must wait for {before}"

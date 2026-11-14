@@ -53,6 +53,9 @@ Pushed history is never rewritten (other clones would break), so the corrections
     ships if it is rejected. It also proved both scripts run with a non-default model set before the unattended jobs.
   - [x] `docs/concepts/accuracy_batch.md`: section "Long trainings that survive a shutdown" + 4 interview Q&As
     (sessions and setsid, atomic checkpoint copy, batch size vs free VRAM, idempotent steps). CLAUDE.md status updated.
+  - [x] Hazard closed: a job that failed on all 4 attempts was skipped and the next step ran anyway, so the ship
+    decision could have been made on a half-trained detector. Every step of the detector chain now waits for the
+    done marker of the step before it, and `decide_day.py` refuses to run without the training's DONE file (test).
   - [ ] Waiting for the trainings: ship decision for the day detector (rule on val, `training/decide_day.py`), the
     night candidates, tracking / counting / event replay / MEVA budget with the new detector, then the final
     evidence_map, limitations and interview pack rows for them.

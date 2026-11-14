@@ -1,5 +1,8 @@
 # Detector chain (tasks 1 and 2), one job after another; each is resumable. Start it, and restart it after a shutdown:
 #   uv run --no-sync python training/start_background.py
+# Every step waits for the step before it to have FINISHED (`after:` = its done marker). Without that, a job that
+# crashed on all its retries would be skipped and the next step would run on its half-finished output, e.g. the ship
+# decision on a detector that stopped at epoch 5. A failed step now stalls the chain; docs/training_log.md says FAILED.
 jobs:
   - name: prep_day
     cmd: uv run --no-sync python training/make_accuracy_splits.py day
@@ -9,14 +12,20 @@ jobs:
     after: osnet_ain_market
     cmd: uv run --no-sync python training/train_detector.py configs/train/day_x960.yaml
   - name: decide_day
+    after: day_x960
     cmd: uv run --no-sync python training/decide_day.py
   - name: prep_night
+    after: decide_day
     cmd: uv run --no-sync python training/make_accuracy_splits.py night
   - name: night_x960
+    after: prep_night
     cmd: uv run --no-sync python training/train_detector.py configs/train/night_x960.yaml
   - name: mixed_x960
+    after: night_x960
     cmd: uv run --no-sync python training/train_detector.py configs/train/mixed_x960.yaml
   - name: night_choice_val
+    after: mixed_x960
     cmd: uv run --no-sync python training/night_eval.py val
   - name: night_test_once
+    after: night_choice_val
     cmd: uv run --no-sync python training/night_eval.py test
