@@ -7,6 +7,7 @@ jobs:
   - name: prep_day
     cmd: uv run --no-sync python training/make_accuracy_splits.py day
   - name: day_x960
+    retries: 10        # a retry resumes from the last checkpoint, so it is cheap; 3 was few for a run of several days
     # GPU rule: the detector (batch 4, ~10 GB) runs next to at most ONE small job (configs/train/queue_actions.yaml).
     # The first start (15:20) ran out of memory next to four jobs and Ultralytics fell back to batch 2 (11 h/epoch).
     after: osnet_ain_market
@@ -18,9 +19,11 @@ jobs:
     after: decide_day
     cmd: uv run --no-sync python training/make_accuracy_splits.py night
   - name: night_x960
+    retries: 10        # a retry resumes from the last checkpoint, so it is cheap; 3 was few for a run of several days
     after: prep_night
     cmd: uv run --no-sync python training/train_detector.py configs/train/night_x960.yaml
   - name: mixed_x960
+    retries: 10        # a retry resumes from the last checkpoint, so it is cheap; 3 was few for a run of several days
     after: night_x960
     cmd: uv run --no-sync python training/train_detector.py configs/train/mixed_x960.yaml
   - name: night_choice_val
