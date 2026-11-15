@@ -16,4 +16,4 @@ and are for selection only; test numbers are in `docs/metrics.md`.
 | video_fight_videomae_hmdb_test | done |  | 2026-11-11 07:48 | {"fresh": 0.4} |  | MEVA test splits, already seen (comparison only), run once |
 | video_fall_videomae_hmdb_test | done |  | 2026-11-11 08:23 | {"fresh": 0.4} |  | MEVA test splits, already seen (comparison only), run once |
 | decide_day | done |  | 2026-11-15 01:47 | ships stock (rule a False, b True) | {"stock": {"val_coco_4cls_map50_95": 0.5519, "val_person_map50_95": 0.4652}, "finetuned": {"val_coco_4cls_map50_95": 0.5458, "val_person_map50_95": 0.5891}} |  |
-| night_x960 | running | 8/20 | 2026-11-15 09:16 | val mAP50-95 0.4948 | val mAP50-95 0.5367 @ ep 7 | night: from the shipped day model, ExDark(12 cls)+NightOwls only; batch 2 (7.0 h this session) |
+| night_x960 | running | 9/20 | 2026-11-15 10:06 | val mAP50-95 0.5114 | val mAP50-95 0.5367 @ ep 7 | night: from the shipped day model, ExDark(12 cls)+NightOwls only; batch 2 (7.8 h this session) |
