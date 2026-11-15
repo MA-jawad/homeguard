@@ -1547,3 +1547,64 @@ Reading:
 - The ground truth has 40 crossings where the 2026-11-01 table had 38: the walkway line and visibility rule changed
   with the 2026-11-03 fixes, so compare rows within this table only.
 
+## Accuracy batch: day detector fine-tune, ship decision on val, then the test sets once (2026-11-15)
+
+Lab PC (`worker1`, RTX 2000 Ada 16 GB). Training: `training/train_detector.py configs/train/day_x960.yaml` (yolo26x at
+960, COCO train 80 classes + CrowdHuman + MOT20, pseudo-labels for non-person classes on the people-only sets),
+2026-11-10 to 2026-11-15, **GPU shared**; epochs 1-2 at batch 4, epochs 3-4 at batch 2 (same nominal batch 64).
+Budget capped on 2026-11-14 (owner's decision, docs/decisions.md): 8 epochs / 24 h / patience 3.
+
+| Epoch | Val mAP50-95 (all val parts, 80 classes) | Hours | Batch |
+|---|---|---|---|
+| 1 | **0.5750** | 7.5 | 4 |
+| 2 | 0.5691 | 8.1 | 4 |
+| 3 | 0.5605 | 4.1 | 2 |
+| 4 | 0.5706 | 4.1 | 2 |
+
+Stopped after epoch 4 by the budget's patience (best is epoch 1). best.pt = epoch 1.
+
+**Decision on VAL** (`training/decide_day.py`, 2026-11-15 01:47, both models at imgsz 960, raw
+`~/hg-data/runs/train/day_x960/decision.json`). Pre-registered rule: ship the fine-tune if (a) COCO-part 4-class
+mAP50-95 >= stock - 0.005 AND (b) person mAP50-95 on CrowdHuman + MOT20 >= stock + 0.02.
+
+| Model | (a) COCO part of val, 4 classes | (b) CrowdHuman + MOT20 val, person |
+|---|---|---|
+| stock yolo26x@960 | 0.5519 | 0.4652 |
+| fine-tuned (epoch 1) @960 | 0.5458 (**-0.0061**, limit -0.005: FAIL by 0.0011) | 0.5891 (**+0.1239**, needed +0.02: pass) |
+| yolo26m@640 (light profiles, reference, scored 01:5x with `training/test_day.py`) | 0.5667 | 0.4065 |
+
+**Result: the stock yolo26x@960 stays** (`weights/accuracy_day.pt` is byte-identical to `yolo26x.pt`). The fine-tune
+is much better on crowded people and misses the "do not lose COCO" guard by 0.0011. The rule was written before
+training to stop exactly this kind of after-the-fact bargaining, so it is applied as written.
+
+**Test sets, scored ONCE after the decision and not acted on** (`uv run --no-sync python training/test_day.py`,
+2026-11-15 01:52, **GPU shared**: accuracy only; raw `~/hg-data/runs/train/day_x960/test_report.json`; a second run
+refuses):
+
+| Model | COCO val2017, 4 classes (5,000 images) | CrowdHuman test half, person | MOT17 frames, person |
+|---|---|---|---|
+| yolo26m@640 (light profiles) | 0.5271 | 0.4432 | 0.3654 |
+| stock yolo26x@960 (ships in the accuracy profile) | **0.5325** | 0.5132 | 0.4103 |
+| fine-tuned yolo26x@960 (NOT shipped) | 0.5295 (-0.0030) | **0.6095** (+0.096) | **0.4730** (+0.063) |
+
+mAP50-95; recall at conf 0.001: MOT17 0.616 -> 0.691, CrowdHuman 0.683 -> 0.773.
+
+Reading:
+- The fine-tune does what it was built for: clearly more of the small, crowded people that CCTV shows (+0.06 on
+  MOT17, which it never trained on), for a loss on everyday COCO objects that is inside the rule's limit on test
+  (-0.003) and just outside it on val (-0.006).
+- It is not shipped. Two honest ways to change that, both the owner's call and both to be recorded as such: (1) ship
+  it as a stated exception to the pre-registered rule, now that the test has been seen (weakest); (2) pre-register a
+  new attempt with a new rule and train again (cleanest; e.g. a lower learning rate to protect COCO).
+- yolo26m@640 beats both x@960 models on the COCO part of val (0.567): COCO photos are small, and 960 hurts them
+  (same effect as in the stock sweep). On people in crowds it is far behind (0.407 vs 0.465 / 0.589).
+- Not measured: whether the fine-tune changes events. The stock x@960 already did not improve them on the held-out
+  sequence (previous section), which was one reason for capping the budget.
+
+**Tracking, counting and events with the detector that ships** (`queue_side` jobs `track_accuracy`,
+`count_accuracy`, `events_accuracy`, 2026-11-15 01:48-02:06, **GPU shared**): since the shipped detector IS the stock
+yolo26x@960, these reproduce the earlier stock rows exactly: MOT17 static HOTA 42.5 / moving 46.1 (IDF1 48.6 / 56.5),
+line crossings 33/40 found (39 counted), events 33/38 correct on the tuned sequences and 18/22 on held-out MOT17-02
+with 12 false. Raw: `~/hg-data/logs/eval_tracking_20261115_015513.json`, `eval_counting_mot17_20261115_020039.json`,
+`eval_events_mot17_20261115_020622.json`.
+

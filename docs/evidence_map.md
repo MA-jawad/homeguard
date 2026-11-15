@@ -23,7 +23,7 @@ pre-registered and run once with the frozen system (0.60 instant alerts/h overal
 
 ## Accuracy profile (`accuracy` / `accuracy_cuda`, good NVIDIA GPU; 2026-11-11)
 
-Same rules, different models: yolo26x@960 (fine-tuned if it passes its rule: training, see docs/training_log.md),
+Same rules, different models: the stock yolo26x@960 (its fine-tune missed the ship rule, docs/decisions.md 2026-11-15),
 yolo26x-pose, and whole-frame VideoMAE models for fight and fall that replace the GRU / rule-or-GRU when their
 (never distributed) weights exist. Measured on the lab PC (RTX 2000 Ada 16 GB).
 
@@ -32,7 +32,7 @@ yolo26x-pose, and whole-frame VideoMAE models for fight and fall that replace th
 | **fall** (instant) | real **dev** CAUCAFall **48/50** (5-fold CV by actor) · real **test** (already seen) GMDCSA-24 **74/76** (light profiles 28/76) | **9/81** GMDCSA-24 and 4/50 CAUCAFall daily-activity clips flagged (light profiles 0) · MEVA dev 0/h (optimistic: same-day negatives in training) · MEVA test 0 in 2.67 h · fresh: **2 model firings in 5 h, both while the pan-tilt camera moved, no person in view** (the pipeline needs a person in view to alert: light detector saw none, 0/55 frames; not measured end to end) | a moving (pan-tilt) camera; lying down on a bed or sofa vs a fall (the 9/81); outdoor falls; night; which person fell (whole-frame model: the lowest box is named) |
 | **fight** (review list only) | real: CV F1 **0.844** (precision 0.79, recall 0.90) on Surveillance Camera Fight, same folds as the GRU (0.687) | MEVA test (already seen): **0.75 review items/h** (light profiles 14.2/h), both on a pan-tilt camera · fresh: 0.4/h, 2/2 false by eye (people in a narrow stairwell), the same rate as the GRU there | recall on real CCTV fights (RWF-2000 / UBI-Fights need an agreement) |
 | pose-driven rules (crouch, climb, vandalism) | x-pose +0.087 OKS; dev falls 7 -> 8/50, kneel 0 -> 1/10 (rule only) | MEVA dev instant 0/h, unchanged | same as the light profiles: no real crouch / climb / vandalism video |
-| detector, tracking, counting, MEVA budget | fine-tune still training. Stock yolo26x@960: MOT17 static HOTA 37.4 -> 42.5; line crossings found 31/40 -> 33/40; event replay recall 79 -> 87 % on the tuned sequences but 86 -> 82 % on the held-out one (differences of 1-3 events) | event replay precision 75 -> 79 % tuned, 61 -> 60 % held out; MEVA budget with the accuracy models: pending | whether a better detector changes alerts at all: events are limited by identity switches, not detections |
+| detector, tracking, counting, MEVA budget | detector = **stock yolo26x@960** (the fine-tune was not shipped: val COCO -0.0061 vs limit -0.005, although people +0.124; test once: COCO -0.003, CrowdHuman +0.096, MOT17 +0.063). With it: MOT17 static HOTA 37.4 -> 42.5; line crossings found 31/40 -> 33/40; event replay recall 79 -> 87 % on the tuned sequences but 86 -> 82 % on the held-out one (differences of 1-3 events) | event replay precision 75 -> 79 % tuned, 61 -> 60 % held out; MEVA budget with the accuracy models: running | whether a better detector changes alerts at all: events are limited by identity switches, not detections |
 
 How to read it in an interview: the instant-alert budget on unseen days is measured (0.60/h, 0 false), so the system
 is quiet. Whether it is also **sensitive** is proven on real video only for falls (~0.37 on the held-out set) and for one

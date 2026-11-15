@@ -33,7 +33,8 @@ not broken. Last checked: 2026-11-14 (accuracy profile: video models on a moving
 - Needs an NVIDIA GPU with 12 GB or more, chosen automatically. Measured on one GPU only (RTX 2000 Ada 16 GB); about 4
   cameras. Everything below the line "light profiles" still applies to the other profiles.
 - Its best parts are **models trained on this PC that are not in the download** (non-commercial training data and
-  backbones): the fine-tuned detector and the video fight / fall models. A new install gets the public yolo26x and
+  backbones): the video fight / fall models (the fine-tuned detector missed its ship rule, so the detector is the
+  public yolo26x for everyone). A new install gets the public yolo26x and
   yolo26x-pose and falls back to the rules and GRUs, and says so at start-up and in `homeguard doctor`.
 - The video models also need the optional `train` dependency group (`uv sync --group train`).
 - **Fall (video model):** found 74 of 76 real falls on unseen videos, but also raised an alarm on **9 of 81 normal

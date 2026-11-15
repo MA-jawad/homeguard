@@ -26,6 +26,18 @@ New instructions (2026-11-14 evening): cap the day fine-tune, move on to the nig
     epoch-1 weights' numbers, and "4 epochs" instead of 3 in the stop reason). The callback now ignores that call; the
     reason text in the DONE file and training_log.md was corrected by hand. results.csv was never affected.
 
+  - [x] Ship decision on val (pre-registered rule, `decide_day.py`, 01:47): **stock yolo26x@960 stays.** Fine-tune:
+    people on CrowdHuman + MOT20 val 0.4652 -> 0.5891 (+0.124, needed +0.02) but COCO part 0.5519 -> 0.5458 (-0.0061,
+    limit -0.005): fails by 0.0011. Test sets scored once afterwards, not acted on (`training/test_day.py`): COCO
+    -0.003, CrowdHuman +0.096, MOT17 +0.063. Your call whether to ship it as a written exception or pre-register a
+    second attempt (decisions.md). yolo26m@640 reference rows in metrics.md.
+  - [x] Tracking / counting / events with the shipped detector (side queue): identical to the stock x@960 rows
+    (HOTA 42.5 / 46.1, crossings 33/40, held-out events 18/22 with 12 false), as they must be: the shipped weights
+    are byte-identical to stock. MEVA budget with the accuracy models: cache running.
+  - [ ] Night: data step done 02:16 (pseudo-labels on NightOwls); `night_x960` training since 02:16, ~50 min per
+    epoch next to the MEVA cache job, val 0.5025 at epoch 5 and still rising; then `mixed_x960`, the val choice and
+    the one test, all chained.
+
 ## Batch 2026-11-14: audit after the shutdown, trainings resumed (in progress)
   - [x] Audit: the PC was shut down 2026-11-11 09:04 (orderly, system log) and was off most of Nov 11-14; not a tmux
     death. Repo clean and pushed, 284 tests pass, no corrupt checkpoint (zip CRC), no partial download, 813 GB free.

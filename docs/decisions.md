@@ -527,3 +527,19 @@ first name. Strangers: tracklets of people NOT in the gallery; any name on them 
 - **Outcome:** epoch 4 val 0.5706, below epoch 1, so the run stopped by patience at 01:36 on 2026-11-15 after 4 epochs
   (epochs 1-2 at batch 4, 3-4 at batch 2). best.pt is epoch 1. The ship rule result is in the next entry.
 
+### 2026-11-15: Day detector: the fine-tune is NOT shipped (pre-registered rule, missed by 0.0011)
+- **Choice:** the accuracy profile keeps the stock yolo26x at 960. **Alternative:** the fine-tuned model (epoch 1).
+- **Why:** the rule written before training needs BOTH (a) COCO-part val mAP >= stock - 0.005 and (b) crowded-person
+  val mAP >= stock + 0.02. Result: (a) 0.5458 vs 0.5519 = -0.0061, fails by 0.0011; (b) 0.5891 vs 0.4652 = +0.124,
+  passes six times over. One failed condition = not shipped.
+- **Why not bend it:** a threshold that is waived when the miss is small is not a threshold. The test numbers (COCO
+  -0.003, CrowdHuman +0.096, MOT17 +0.063) were looked at after the decision; using them to overturn it would be
+  choosing on test.
+- **What I would do next (owner's call):** either ship it as an explicit, written exception, or pre-register a second
+  attempt (lower learning rate or frozen early layers to protect COCO, same splits, a fresh rule) and judge that one.
+  The weights are kept: `~/hg-data/runs/train/day_x960/weights/best.pt`.
+- **yolo26m@640** stays the detector of the light profiles; it was never a candidate for the accuracy profile (far
+  behind on crowded people: val 0.407 vs 0.465).
+- **Consequence for the night work:** the night and mixed candidates start from the shipped day model, i.e. the stock
+  yolo26x, as pre-registered.
+

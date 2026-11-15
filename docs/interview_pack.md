@@ -45,7 +45,8 @@ tuned on, on 5 hours of public footage from four days it had never seen, 0.60 al
 | Body ReID fine-tune | Market test 43.3 -> 77.4 mAP (now in-domain) but MEVID wrong names 0.1 -> 1.2 %: **not shipped** | Market (in-domain), MEVID (cross-domain) | - |
 | Largest face pack (antelopev2) | ties on clean LFW (99.63 vs 99.65 %), worse at 16 px (TAR 0.78 vs 0.93): **not shipped** | LFW + degraded copies | - |
 | Video models on the fresh days (5 h, already seen) | fight 0.4 reviews/h (2, both false: same as the GRU); fall 2 model firings, both while the pan-tilt camera moved with nobody in view. 4 of all 6 false firings are camera motion | MEVA fresh, once; alarms checked by eye | no camera-motion veto yet |
-| Day / night detector fine-tunes | running (multi-day, resumed 2026-11-14 after a PC shutdown; batch 2 because the GPU is shared): `docs/training_log.md` | pre-registered splits | 16 GB GPU to train |
+| Day detector fine-tune (yolo26x@960, COCO + CrowdHuman + MOT20, 4 epochs under a compute cap) | val: people in crowds **0.465 -> 0.589**, COCO 4-class 0.5519 -> 0.5458 = -0.0061 against a pre-registered limit of -0.005: **not shipped, missed by 0.0011**. Test once: COCO -0.003, CrowdHuman +0.096, MOT17 +0.063 | pre-registered split and rule; test looked at after the decision | 16 GB GPU, ~24 GPU-hours |
+| Night detector candidates (night-only, mixed) | training: `docs/training_log.md` | pre-registered splits; NightOwls half never seen = clean test | same |
 
 Story for the interview: "bigger" was tested, not assumed. It won where the data matched the job (video fight/fall,
 bigger detector input for small CCTV people) and lost where it did not (ReID on other cameras, a face model on blurry
