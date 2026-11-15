@@ -591,3 +591,17 @@ first name. Strangers: tracklets of people NOT in the gallery; any name on them 
   moves or the camera never moved. For those kinds the veto is a precaution with a reasoned argument, not a
   measured gain.
 
+### 2026-11-15: A clean final MEVA test set, registered before download
+- **Choice:** `configs/eval/meva_final_split.yaml`: 57 five-minute clips (4.75 h), 2018-03-05 (56) and 2018-03-14 (1),
+  the 14 zoned cameras, four clips per camera at 1/5 .. 4/5 of the day's file list. Chosen from S3 file names and
+  sizes only; committed before any download; nothing has been downloaded or run.
+- **Why now:** every other MEVA split has been looked at (dev, test, fresh), some many times, so any number on them is
+  "comparison only". The final report needs one number from footage nobody has seen.
+- **Why its own file:** every evaluation script takes a split NAME from meva_splits.yaml. A list that is not in that
+  file cannot be run by accident; the final run will have to name the file on purpose. A test checks that it shares
+  no clip and no day with the used splits.
+- **Limits, known in advance:** it is one day and one site layout (the same campus as all MEVA footage), daytime,
+  acted activity. It includes the pan-tilt camera G339 (4 clips). It says nothing about night or about a real home.
+- **Alternative:** hold out more clips of the already-used days: rejected, those days' other clips share actors,
+  weather and events with footage that was looked at.
+

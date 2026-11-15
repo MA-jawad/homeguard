@@ -136,3 +136,11 @@ meva:
 # 3-4 at batch 2 (GPU shared, same nominal batch 64).
 # Outcome: epoch 4 val 0.5706 < epoch 1 (0.5750) -> stopped by patience after 4 epochs, 2026-11-15 01:36. best.pt = epoch 1.
 
+# ---- Amendment 2026-11-15 18:45: the clean final MEVA test is now a concrete, committed clip list ----
+# `meva.untouched_final_test` above said "every MEVA day from 2018-03-14 onward". Listing the public bucket (folder and
+# file names only) shows what that really is: 2018-03-14 holds ONE video file. The other never-used day is 2018-03-05.
+# The final set is therefore configs/eval/meva_final_split.yaml (training/make_meva_final_split.py): 57 clips, 4.75 h,
+# 56 from 2018-03-05 and 1 from 2018-03-14, the 14 cameras that already have zones, four clips per camera spread over
+# the day, chosen from file names and sizes only. Committed BEFORE any download. Not downloaded, not run, not looked at.
+# It is for ONE run of the finished system in the final report and is never tuned on.
+

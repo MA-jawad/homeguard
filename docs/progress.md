@@ -19,8 +19,15 @@ Pushed history is never rewritten (other clones would break), so the corrections
   - [x] Decision 1 recorded (decisions.md): the day fine-tune stays unshipped, deliberately; no second attempt now.
   - [x] Decision 2 recorded: run + fast-limb stay in the camera-motion veto; its only measured effect so far is the
     video fall model on the pan-tilt camera.
-  - [ ] A: one end-to-end run of the whole accuracy pipeline over MEVA test + fresh (already seen, comparison only).
-  - [ ] B: a clean final MEVA test set, clip list committed before any download; nothing run on it.
+  - [ ] A: one end-to-end run of the whole accuracy pipeline over MEVA test + fresh (already seen, comparison only):
+    RUNNING since 18:41 in the side queue (`accuracy_e2e_meva`, restartable, ~6.5 min per clip next to a training,
+    92 clips), at commit 5f05662, i.e. BEFORE the step-C rule changes. `eval_long_footage.py` now loads a hardware
+    profile's models exactly as `homeguard run` does (checked on one clip: accuracy_day.pt@960, x-pose, video fall +
+    fight, veto on).
+  - [x] B: clean final MEVA test set registered BEFORE download: `configs/eval/meva_final_split.yaml`, 57 clips,
+    4.75 h, 2018-03-05 (56) + 2018-03-14 (1: that day has a single file), 14 zoned cameras, four clips per camera,
+    from bucket file names and sizes only. Not downloaded (0 files on disk), not run. Its own file so no script can
+    reach it by a split name; `tests/test_meva_final_split.py`. Dated amendment in accuracy_splits.yaml.
   - [ ] C: arms-raised-not-climbing and person-inside-a-vehicle: new recall-suite cases, climbing needs the hips to
     rise, pose rules skip people inside a vehicle box; recall re-checked on the existing climb evidence.
   - [ ] D: `homeguard selftest --recall` and the recall suite with the accuracy profile models.
