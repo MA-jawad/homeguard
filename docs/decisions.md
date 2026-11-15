@@ -605,3 +605,20 @@ first name. Strangers: tracklets of people NOT in the gallery; any name on them 
 - **Alternative:** hold out more clips of the already-used days: rejected, those days' other clips share actors,
   weather and events with footage that was looked at.
 
+### 2026-11-15: Night detector: nothing new ships (pre-registered rule; fourth rejected attempt)
+- **Choice:** the stock yolo26x@960 stays the only detector of the accuracy profile, day and night. **Candidates:**
+  night-only fine-tune, mixed day+night fine-tune, and the day model routed to the night model on dark frames.
+- **Why:** the rule allows a candidate only if its day score stays within 0.01 of the day model. Night-only -0.214,
+  routed -0.033, mixed -0.0146: none qualifies, so the night gains (val +0.110 / +0.103 / +0.050) are not taken.
+  The mixed model misses by 0.0046. Same reasoning as for the day fine-tune: the guard was written to be kept.
+- **What the clean test says (seen once, after the decision):** on NightOwls frames never used before, night-only
+  +0.114, mixed +0.099, routed +0.089 over the day model (0.418). So the gain is real and transfers; the cost is too.
+- **Why the router fails:** a brightness threshold cannot tell a dark indoor photo from night; 18 % of COCO val goes to
+  the night model, which is weak by day. A home camera is not a photo collection: its own day/night switch (IR-cut
+  filter, or the clock) would route far better, but that was not the pre-registered router and is not measured.
+- **Untried, each needing its own rule written first:** (1) route by the camera's IR mode or by time instead of image
+  brightness; (2) mixed training with more day images than night (here 1:1) or a lower learning rate; (3) night
+  CCTV video data (BDD100K and LLVIP need an access request: docs/data_requests.md).
+- **Consequence for users:** at night the detector is the day model: about 0.42 mAP on night footage against about
+  0.53 by day. Night alerts stay unproven (docs/limitations.md).
+

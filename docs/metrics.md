@@ -1734,3 +1734,57 @@ Reading:
   profile on the same footage: 2 false in 7.67 h before its bike fix (0.37/h on the first split, 0 on fresh).
 - Not done: one end-to-end run of the full accuracy pipeline (video models + veto + camera health) over these clips.
 
+## Accuracy batch: night detector candidates, choice on val, then the test sets once (2026-11-15)
+
+Lab PC (`worker1`, RTX 2000 Ada 16 GB), queue jobs 2026-11-15 02:16-19:49, **GPU shared** (accuracy only). Both
+candidates start from the detector that shipped by day (the stock yolo26x) and train at 960, batch 2 (nominal 64):
+`night_x960` = ExDark train (3,000 images, 12 classes) + NightOwls train (13,356 frames, people; other classes
+pseudo-labelled) = 16,356 images; `mixed_x960` = the same plus an equal, fixed draw of day images = 32,712.
+Splits, scores, router and ship rule: pre-registered in `configs/eval/accuracy_splits.yaml` (detector_night and the
+14:00 / 14:45 amendments). `training/night_eval.py val`, then `... test` once. Raw: `~/hg-data/runs/train/night_choice.json`.
+
+Training (val = each run's own early-stopping set, not the decision):
+
+| Run | Epochs done | Best epoch | Its val mAP50-95 | Stopped by | Hours |
+|---|---|---|---|---|---|
+| night_x960 | 12 of 20 | 7 | 0.5367 | early stopping, patience 5 | 9.8 |
+| mixed_x960 | 6 of 20 | 1 | 0.5473 | early stopping, patience 5 | 6.8 |
+
+**Decision on VAL** (2026-11-15 19:20). Night score = mean of ExDark val (4 classes) and NightOwls val (person). Day
+score = COCO part of the day val (4 classes). Rule: the candidate with the best night score whose day score is within
+0.01 of the day model ships, if it beats the day model at night by at least 0.02.
+
+| Candidate | ExDark val | NightOwls val | **Night score** | **Day score** | Day vs day model | Allowed (within 0.01)? |
+|---|---|---|---|---|---|---|
+| day (stock yolo26x@960) | 0.3932 | 0.3508 | 0.3720 | 0.5519 | - | - |
+| night | 0.5605 | 0.4038 | **0.4821** (+0.110) | 0.3379 | -0.2140 | no |
+| mixed | 0.4391 | 0.4046 | 0.4219 (+0.050) | 0.5373 | -0.0146 | no (limit -0.01) |
+| routed (day model, or night model when the frame's mean grey < 89) | 0.5564 | 0.3931 | 0.4748 (+0.103) | 0.5185 | -0.0334 | no |
+
+**Result: nothing new ships. The day model (stock yolo26x@960) stays the only detector, day and night.**
+Router on val: threshold 89.0 (mean grey of a 64x36 thumbnail), balanced accuracy 0.867; it sends 17.9 % of the COCO
+val images to the night model (dark photos), and that is what costs the routed candidate its day score.
+The evaluator's own check passed (0.5519 vs Ultralytics' val 0.5519).
+
+**Test sets, scored ONCE after the decision and not acted on** (19:49):
+
+| Candidate | NightOwls test half (person; never seen before: the clean night test) | ExDark test (4 classes; already seen in attempts 1-3) | COCO val2017 (4 classes) |
+|---|---|---|---|
+| day (ships) | 0.4183 | 0.4195 | **0.5330** |
+| night | **0.5319** (+0.114) | **0.5329** (+0.113) | 0.3156 (-0.217) |
+| mixed | 0.5168 (+0.099) | 0.4252 (+0.006) | 0.5148 (-0.018) |
+| routed | 0.5072 (+0.089) | 0.5275 (+0.108) | 0.4945 (-0.039) |
+
+Router on the test images: day images kept with the day model 81.8 %, night images sent to the night model 93.0 %.
+
+Reading:
+- **Night detection can be improved a lot with public data** (+0.11 mAP on night footage never seen in training or
+  selection), but every way tried here pays for it by day: the night-only model forgets day (-0.21), the router
+  mistakes one in six day photos for night, and the mixed model loses 0.015-0.018.
+- **The mixed model missed the rule by 0.0046** (-0.0146 against -0.01) with a night gain of +0.05 on val and +0.10
+  on the clean NightOwls test. Like the day fine-tune, it is not shipped: the rule is applied as written.
+- This is the fourth night attempt rejected by a "do not lose day accuracy" rule (2026-11-03 twice, 2026-11-08,
+  now). What the four have in common: night gains are real, the day guard is what fails. The untried options are
+  listed in docs/decisions.md.
+- Not measured: night CCTV video. ExDark is photos; NightOwls is a car camera at night.
+
