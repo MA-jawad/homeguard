@@ -28,7 +28,16 @@ Pushed history is never rewritten (other clones would break), so the corrections
     4.75 h, 2018-03-05 (56) + 2018-03-14 (1: that day has a single file), 14 zoned cameras, four clips per camera,
     from bucket file names and sizes only. Not downloaded (0 files on disk), not run. Its own file so no script can
     reach it by a split name; `tests/test_meva_final_split.py`. Dated amendment in accuracy_splits.yaml.
-  - [ ] C: arms-raised-not-climbing and person-inside-a-vehicle: new recall-suite cases, climbing needs the hips to
+  - [ ] C, STARTED, NOT FINISHED (usage limit): five new synthetic scenarios are written but not yet part of the suite
+    (`PENDING_SCENARIOS` in recall_scenarios.py). With today's rules, 20 draws each: `arms_up_legs_hidden` fires 20/20
+    and `driver_in_moving_car` / `passenger_waving_in_parked_car` 20/20 (both false alerts reproduced);
+    `stand_up_and_stretch` 0/20; `climb_gate` 17/20; the new vandalism event `hit_parked_car` only 8/20 (to look at).
+    Cause of the climbing alert, from the dev clip's numbers: a passer-by hid the legs, the box bottom jumped up 0.6
+    body heights in 0.2 s while the hips moved 0.05. Dev check for "inside a vehicle": a person box surrounded by a
+    car box (top margin >= 10 %, bottom >= 15 % of the car's height) is 0.01 % of dev person-frames, and those few
+    are people behind cars, not drivers: dev holds no driver example. NOT done: the rule changes (hips must rise;
+    skip people inside a vehicle box), semi-synthetic cases, the recall re-check, tests.
+  - [ ] C (rest): arms-raised-not-climbing and person-inside-a-vehicle: new recall-suite cases, climbing needs the hips to
     rise, pose rules skip people inside a vehicle box; recall re-checked on the existing climb evidence.
   - [ ] D: `homeguard selftest --recall` and the recall suite with the accuracy profile models.
   - [ ] E: evidence_map, limitations, interview pack with everything decided (night decision when it lands).

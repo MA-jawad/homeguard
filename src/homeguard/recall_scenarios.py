@@ -19,6 +19,7 @@ from homeguard.evaluation import DAY_START
 from homeguard.events.rules import RuleEngine
 from homeguard.replay import replay
 from homeguard.synth import BEND, LYING, REACH, SIT, SQUAT, STAND, Pose, Scene, View, hold, move, skeleton, walk
+from homeguard.vision.actions import Person
 
 
 @dataclass
@@ -275,12 +276,112 @@ def bike_occluded(rng, new_id: bool = False) -> Scenario:
     return Scenario(s.name, "bike_moved", False, s, None)
 
 
+# ---- look-alikes found on real footage on 2026-11-15, and the vandalism rule -------------------------------------
+
+LEGS = (13, 14, 15, 16)   # knees and ankles
+CAR_ID = 60
+
+
+def arms_up_legs_hidden(rng) -> Scenario:
+    """A person stands with both arms raised; someone walks in front, so for 2-4 s the detector's box ends just
+    below the hips and the leg keypoints lose their confidence. Nothing went up. (MEVA dev, bus-station corridor:
+    the box bottom jumped up by 0.6 body heights in 0.2 s and the old rule read that as feet rising.)"""
+    s, v = Scene("arms_up_legs_hidden"), random_view(rng)
+    walk(s, v, v.x + 250, 2.0)
+    move(s, v, STAND, REACH, 0.5)
+    hold(s, v, REACH, 2.0)
+    for _ in range(round(float(rng.uniform(2.0, 4.0)) * s.fps)):
+        p = skeleton(REACH, v)
+        kps, box = p.kps.copy(), p.box.copy()
+        box[3] = kps[[11, 12], 1].mean() + 0.08 * (box[3] - box[1])   # the box now ends just under the hips
+        kps[list(LEGS), 2] = rng.uniform(0.03, 0.15, 4)
+        s.frame([Person(1, box, kps)])
+    hold(s, v, REACH, 2.0)
+    return Scenario("arms_up_legs_hidden", "climbing", False, s, None)
+
+
+def stand_up_and_stretch(rng) -> Scenario:
+    """Squat down, then stand up and stretch both arms over the head: the hips rise fast with the hands up, the
+    feet stay on the ground. (Why the climbing rule must not look at the hips alone.)"""
+    s, v = Scene("stand_up_and_stretch"), random_view(rng)
+    walk(s, v, v.x + 250, 2.0)
+    move(s, v, STAND, SQUAT, 1.0)
+    hold(s, v, SQUAT, 1.0)
+    move(s, v, SQUAT, REACH, float(rng.uniform(0.5, 0.9)))
+    hold(s, v, REACH, 3.0)
+    return Scenario("stand_up_and_stretch", "climbing", False, s, None)
+
+
+def _car_box(v: View, width: float = 520.0, height: float = 260.0) -> tuple:
+    """A car behind the person: its bottom edge is a little above the person's feet (the person is nearer)."""
+    return (v.x - width / 2 * v.scale, v.foot_y - (height + 10) * v.scale, v.x + width / 2 * v.scale, v.foot_y - 10 * v.scale)
+
+
+def hit_parked_car(rng) -> Scenario:
+    """The vandalism event: a person stands at a parked car and strikes it again and again for 2-4 s (the hands
+    move more than 3 body heights a second, on the car). Feet on the ground, head above the roof."""
+    s, v = Scene("hit_parked_car"), random_view(rng)
+    v.x += 250 * v.scale
+    car = [(CAR_ID, "car", _car_box(v))]
+    v.x -= 250 * v.scale
+    walk(s, v, v.x + 250 * v.scale, 2.0, objects=car)
+    hold(s, v, STAND, 1.0, objects=car)
+    t0 = s.t
+    for i in range(round(float(rng.uniform(2.0, 4.0)) * s.fps)):
+        s.frame([skeleton(replace(STAND, arm_deg=20 if i % 2 else 80), v)], car)
+    t1 = s.t
+    hold(s, v, STAND, 2.0, objects=car)
+    return Scenario("hit_parked_car", "vandalism", True, s, (t0, t1 + 1.0))
+
+
+def _person_in_car(v: View, car: tuple, arm_deg: float, rng) -> Person:
+    """Head, shoulders and arms of someone sitting in the car, as a detector sees them through the glass: a small
+    box in the window area, no hips or legs."""
+    seat = View(x=0.0, foot_y=0.0, scale=0.45 * v.scale, yaw_deg=v.yaw_deg, noise_px=v.noise_px, rng=v.rng)
+    p = skeleton(replace(STAND, arm_deg=arm_deg), seat)
+    kps = p.kps.copy()
+    upper = [i for i in range(11)]                       # nose, eyes, ears, shoulders, elbows, wrists
+    kps[11:, 2] = rng.uniform(0.02, 0.1, 6)             # hips, knees, ankles: hidden by the car body
+    centre = np.array([(car[0] + car[2]) / 2, car[1] + 0.42 * (car[3] - car[1])])
+    kps[:, :2] += centre - kps[upper, :2].mean(0)
+    pad = 6 * v.scale
+    box = np.array([kps[upper, 0].min() - pad, kps[upper, 1].min() - pad, kps[upper, 0].max() + pad, kps[upper, 1].max() + pad], np.float32)
+    return Person(1, box, kps)
+
+
+def driver_in_moving_car(rng) -> Scenario:
+    """A car drives through the view and the detector finds the DRIVER through the windscreen. The hands move
+    with the car, fast in the picture and "on a vehicle". (MEVA test, 2026-11-15: a false vandalism alert.)"""
+    s, v = Scene("driver_in_moving_car"), random_view(rng)
+    speed = float(rng.uniform(250, 450)) * v.scale       # pixels per second
+    v.x = 200.0
+    for _ in range(round(float(rng.uniform(2.5, 4.0)) * s.fps)):
+        v.x += speed / s.fps
+        car = _car_box(v)
+        s.frame([_person_in_car(v, car, 60, rng)], [(CAR_ID, "car", car)])
+    return Scenario("driver_in_moving_car", "vandalism", False, s, None)
+
+
+def passenger_waving_in_parked_car(rng) -> Scenario:
+    """Someone sits in a parked car and moves their hands fast (talking, waving): inside the car, not at it."""
+    s, v = Scene("passenger_waving_in_parked_car"), random_view(rng)
+    car = _car_box(v)
+    for i in range(round(float(rng.uniform(4.0, 6.0)) * s.fps)):
+        s.frame([_person_in_car(v, car, 30 if i % 2 else 120, rng)], [(CAR_ID, "car", car)])
+    return Scenario("passenger_waving_in_parked_car", "vandalism", False, s, None)
+
+
 SCENARIOS = [crouch_at_door, tie_shoe, waist_bend, lambda r: sit(r, True), lambda r: sit(r, False),
              fall, lambda r: fall(r, True), lie_down_slowly, sit_down, bend_to_pick_up,
              climb, stairs, reach_up, jump,
              bike_ridden_off, bike_carried_off_lost, bike_walk_past, bike_occluded, lambda r: bike_occluded(r, True),
              # Added 2026-11-08 (furniture zones); at the end so the earlier scenarios keep their random seeds.
              lie_down_on_bed, fall_beside_bed, fall_onto_bed]
+# Written 2026-11-15, NOT yet in SCENARIOS: with today's rules arms_up_legs_hidden fires 20/20 and the two
+# in-car look-alikes 20/20 (they reproduce the two false alerts), and hit_parked_car is found only 8/20. They join
+# the suite and the selftest together with the rule fixes (step C, in progress).
+PENDING_SCENARIOS = [arms_up_legs_hidden, stand_up_and_stretch, hit_parked_car, driver_in_moving_car,
+                     passenger_waving_in_parked_car]
 
 
 def draw_all(variants: int, seed: int = 0) -> list[Scenario]:
