@@ -15,6 +15,17 @@ Pushed history is never rewritten (other clones would break), so the corrections
 | `20e040b` (2026-11-08) | "Power cut (simulated): database survives, clips mostly do not" | **Its clip numbers were wrong** ("31-49 % of events keep a clip"). The simulator dropped every file call that strace splits over two lines (common with several threads), so it under-counted losses; with the parser fixed, the same code keeps 0 % in the worst case (67-81 of ~160 events in the typical ext4 case). | `5ef49c3`: parser fixed and tested, before/after re-run with the same simulator (0/157 -> 146/146), correction noted in `docs/metrics.md`. |
 | `6a7cd8d` (2026-11-08) | "Fall recall on the held-out set ... 27/76 -> shipped 28/76" | Correct, but the shipped fall model is NOT in the repository or the download (weights stay out of git), so a fresh install uses the rule alone (27/76). | `docs/limitations.md`, start-up log line (`182106f`). |
 
+## Batch 2026-11-15 (2): your two decisions, then A-E (in progress)
+  - [x] Decision 1 recorded (decisions.md): the day fine-tune stays unshipped, deliberately; no second attempt now.
+  - [x] Decision 2 recorded: run + fast-limb stay in the camera-motion veto; its only measured effect so far is the
+    video fall model on the pan-tilt camera.
+  - [ ] A: one end-to-end run of the whole accuracy pipeline over MEVA test + fresh (already seen, comparison only).
+  - [ ] B: a clean final MEVA test set, clip list committed before any download; nothing run on it.
+  - [ ] C: arms-raised-not-climbing and person-inside-a-vehicle: new recall-suite cases, climbing needs the hips to
+    rise, pose rules skip people inside a vehicle box; recall re-checked on the existing climb evidence.
+  - [ ] D: `homeguard selftest --recall` and the recall suite with the accuracy profile models.
+  - [ ] E: evidence_map, limitations, interview pack with everything decided (night decision when it lands).
+
 ## Batch 2026-11-15: day detector budget, night models, camera-motion veto (in progress)
 New instructions (2026-11-14 evening): cap the day fine-tune, move on to the night models, add a camera-motion veto.
   - [x] Day fine-tune capped (your compute-budget decision, decisions.md + dated amendment in accuracy_splits.yaml):

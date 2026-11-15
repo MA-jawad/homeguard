@@ -571,3 +571,23 @@ first name. Strangers: tracklets of people NOT in the gallery; any name on them 
 - **Evaluations:** caches hold no pictures, so a per-clip motion file (`scripts/meva_motion.py`) carries the moving
   times and `replay()` gates exactly like the live code. Caches themselves are built with the veto off.
 
+### 2026-11-15 (owner's decision): the day-detector fine-tune stays unshipped; no second attempt for now
+- **Decision (Jawad):** do NOT ship the fine-tuned yolo26x@960. It missed the pre-registered rule by 0.0011 (COCO part
+  of val -0.0061 against a limit of -0.005). The baseline, the stock yolo26x@960, stays in the accuracy profile.
+- **Why, in the owner's words:** "a pre-registered threshold I decline to bend for a 0.001 difference."
+- **This is deliberate, not an oversight:** the fine-tune is clearly better on crowded people (val +0.124; test, seen
+  once after the decision: CrowdHuman +0.096, MOT17 +0.063, COCO -0.003). Shipping it anyway would turn every later
+  "pre-registered rule" in this project into a suggestion. The price is paid knowingly.
+- **No second attempt for now.** The weights are kept (`~/hg-data/runs/train/day_x960/weights/best.pt`); a new try
+  would need a new, dated rule before any training.
+
+### 2026-11-15 (owner's decision): camera-motion veto scope confirmed
+- **Decision (Jawad):** running and fast-limb (vandalism) observations stay inside the veto, together with fall, fight,
+  climb and crouch: `motion_veto_kinds: [fall, fight, climb, crouch, run, fast_limb]`. All six come from the same
+  skeletons, and a moving picture fools them the same way.
+- **What is measured and what is not:** the veto's ONLY measured effect so far is on the video fall model on the
+  pan-tilt camera (14 -> 0 false firings, live code path). For the skeleton rules (climb, crouch, run, fast limb) and
+  the fight models no effect has been measured: on every clip set we have, they either did not fire during camera
+  moves or the camera never moved. For those kinds the veto is a precaution with a reasoned argument, not a
+  measured gain.
+
