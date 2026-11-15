@@ -71,6 +71,11 @@ class VideoActionDetector:
     def kinds(self) -> set[str]:
         return set(self.models)
 
+    def reset(self, camera: str) -> None:
+        """Drop this camera's frame buffer and firings (called while the camera itself is moving): a window that
+        contains a swinging picture must never be scored."""
+        self.cams.pop(camera, None)
+
     def update(self, camera: str, t: float, frame: np.ndarray, people: list) -> list[ActionObs]:
         """Feed every processed frame (BGR); returns the observations of the kinds that are firing now.
         people: objects with .track_id and .box (x1, y1, x2, y2), e.g. Person or TrackObs."""

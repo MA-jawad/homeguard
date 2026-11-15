@@ -35,7 +35,8 @@ def clip_start(stem: str) -> datetime:
     return datetime.fromisoformat(f"{day}T{hh}:{mm}:{ss}")
 
 
-def run_split(split: str, rules: Path, zones: Path, monitor_args: dict, use_seats: bool = True) -> tuple[list[Fired], float, int, list[str]]:
+def run_split(split: str, rules: Path, zones: Path, monitor_args: dict, use_seats: bool = True,
+              use_motion: bool = True) -> tuple[list[Fired], float, int, list[str]]:
     clips = load_yaml(CONFIG_DIR / "eval" / "meva_splits.yaml")[split]
     weights = data_dir() / "weights" / "actions" / "fight_gru_hardneg.pt"
     fired, seconds = [], 0.0
@@ -44,7 +45,11 @@ def run_split(split: str, rules: Path, zones: Path, monitor_args: dict, use_seat
         engine = RuleEngine.from_config(rules, zones)
         seat_file = eval_models.cache_dir("meva") / f"{c['stem']}.seats.json"
         seats = json.loads(seat_file.read_text()) if use_seats and seat_file.exists() else None
-        fired += replay(cache, c["stem"].split(".")[-1], engine, ActionMonitor(weights, **monitor_args), clip_start(c["stem"]), seats)
+        # Camera-motion veto: the moving times of this clip (scripts/meva_motion.py); no file = no veto, as before.
+        motion_file = data_dir() / "cache" / "meva" / f"{c['stem']}.motion.json"
+        moving = json.loads(motion_file.read_text()) if use_motion and motion_file.exists() else None
+        fired += replay(cache, c["stem"].split(".")[-1], engine, ActionMonitor(weights, **monitor_args), clip_start(c["stem"]),
+                        seats, moving=moving)
         seconds += cache.seconds
     return fired, seconds, len(clips), [r.id for r in engine.rules if r.when != "night"]
 
@@ -62,15 +67,16 @@ def main() -> None:
     parser.add_argument("--zones", type=Path, default=REPO_ROOT / "configs" / "eval" / "meva_zones.yaml")
     parser.add_argument("--monitor", nargs="*", default=[], help="ActionMonitor settings, e.g. crouch_mode=simple")
     parser.add_argument("--json", type=Path, help="also write the result here")
+    parser.add_argument("--no-motion-veto", action="store_true", help="ignore the clips' camera-motion files")
     args = parser.parse_args()
     setup_logging(level="ERROR")
     monitor_args = {k: yaml.safe_load(v) for k, v in (m.split("=", 1) for m in args.monitor)}
     out = {}
     for split in args.splits:
-        fired, seconds, n, ids = run_split(split, args.rules, args.zones, monitor_args)
+        fired, seconds, n, ids = run_split(split, args.rules, args.zones, monitor_args, use_motion=not args.no_motion_veto)
         table = per_rule_table(fired, seconds, ids)
         out[split] = {"clips": n, "hours": round(seconds / 3600, 3), "rules_file": args.rules.name, **routes_per_hour(fired, seconds),
-                      "per_rule": table, "fired": [f.__dict__ for f in fired]}
+                      "motion_veto": not args.no_motion_veto, "per_rule": table, "fired": [f.__dict__ for f in fired]}
         print(f"== {split}: {n} clips, {seconds / 3600:.2f} h, rules {args.rules.name}, monitor {monitor_args}")
         print("  ", {k: out[split][k] for k in ("instant_per_hour", "digest_per_hour", "review_per_hour")})
         for r in table:

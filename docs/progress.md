@@ -38,6 +38,22 @@ New instructions (2026-11-14 evening): cap the day fine-tune, move on to the nig
     epoch next to the MEVA cache job, val 0.5025 at epoch 5 and still rising; then `mixed_x960`, the val choice and
     the one test, all chained.
 
+  - [x] Camera-motion veto, code (`vision/camera_motion.py`, `pipeline.guarded_actions`, on by default,
+    `motion_veto*` in pipeline.yaml): per camera, phase correlation on a 160x90 copy gives the picture's global shift;
+    "moving" = speed >= 0.15 diagonals/s for 2 samples in a row AND the shift explains the change in at least half of
+    a 4x3 grid of cells; while moving the skeleton and video-model histories are cleared, and fall / fight / climb /
+    crouch / run / fast-limb observations are held back until 3 s after. 13 tests. Two things found on the way:
+    (1) OpenCV's phaseCorrelate multiplies its inputs by the window IN PLACE, which corrupted the stored previous
+    picture in my first version (fixed, regression test); (2) the first version would have vetoed 4 of 79 real
+    GMDCSA-24 falls: a person falling close to the camera in a plain room reads as a global shift. The grid check
+    was added for that and its threshold chosen on dev only; GMDCSA-24 then shows 0 of 160 clips with camera motion.
+  - [x] Cached evaluations now apply the same veto: caches stay veto-free, `scripts/meva_motion.py` writes each
+    clip's moving times, `homeguard.replay.replay(moving=...)` gates like the live pipeline (test). The accuracy
+    cache job had an early veto version switched on while I was still writing it (my working tree is what the
+    queue runs): it only ever fired on the pan-tilt camera, and those 7 clips are rebuilt by a queue job.
+  - [ ] Veto numbers (dev choice, then one run on the already-seen sets) and the live-path replay of the pan-tilt
+    clips with the real video models: running; metrics.md next.
+
 ## Batch 2026-11-14: audit after the shutdown, trainings resumed (in progress)
   - [x] Audit: the PC was shut down 2026-11-11 09:04 (orderly, system log) and was off most of Nov 11-14; not a tmux
     death. Repo clean and pushed, 284 tests pass, no corrupt checkpoint (zip CRC), no partial download, 813 GB free.

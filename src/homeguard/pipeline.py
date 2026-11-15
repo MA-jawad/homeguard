@@ -69,6 +69,11 @@ class PipelineConfig:
     fight_model: str = "actions/fight_gru_hardneg.pt"
     fall_model: str = "actions/fall_gru.pt"   # optional: used with the fall rule when the file exists
     fight_threshold: float = 0.7
+    # Camera-motion veto (vision/camera_motion.py): no pose-driven alerts while the camera itself moves.
+    motion_veto: bool = True
+    motion_min_speed: float = 0.15    # picture-diagonals per second
+    motion_hold_s: float = 3.0
+    motion_veto_kinds: tuple[str, ...] = ("fall", "fight", "climb", "crouch", "run", "fast_limb")
 
 
 def load_pipeline_config(path: Path | None = None, **overrides: object) -> PipelineConfig:
@@ -78,6 +83,8 @@ def load_pipeline_config(path: Path | None = None, **overrides: object) -> Pipel
     data["event_dir"] = Path(event_dir).expanduser() if event_dir else default_event_dir()
     data["cameras"] = tuple(data.get("cameras") or ())
     data["face_cameras"] = tuple(data.get("face_cameras") or ())
+    if "motion_veto_kinds" in data:
+        data["motion_veto_kinds"] = tuple(data["motion_veto_kinds"] or ())
     try:
         return PipelineConfig(**data)
     except TypeError as e:
@@ -190,6 +197,36 @@ def box_near_polygon(box: np.ndarray, polygon: np.ndarray, heights: float) -> bo
     return any(x1 <= px <= x2 and y1 <= py <= y2 for px, py in poly)
 
 
+def guarded_actions(motion, monitor, video, veto_kinds, camera: str, t: float, frame: np.ndarray,
+                    people: list | None, persons: list) -> list | None:
+    """The action observations of one frame, with the camera-motion veto applied (vision/camera_motion.py).
+
+    motion: CameraMotion or None (veto off); monitor: ActionMonitor (skeleton rules + GRUs); video: the whole-frame
+    video models or None; people: skeletons for this frame, or None when pose was not due (then nothing goes to the
+    rules, but the video models are still fed, they sample every frame); persons: tracked person boxes.
+    t is the frame's own time, not the wall clock: replayed footage runs at video speed.
+    - While the camera is MOVING, nothing is fed to the models and their motion histories are cleared: whatever a
+      swinging picture taught them is wrong.
+    - For motion_hold_s after that (veto), the models run again on clean frames but the kinds in veto_kinds are held
+      back, so nothing fires from a half-filled history or a tracker that is still settling."""
+    veto = moving_now = False
+    if motion is not None:
+        veto, moving_now = motion.update(camera, t, frame)
+        if moving_now:
+            monitor.reset_camera(camera)
+            if video is not None:
+                video.reset(camera)
+    video_obs = video.update(camera, t, frame, persons) if video is not None and not moving_now else []
+    if people is None:
+        return None
+    actions = [] if moving_now else monitor.update(camera, t, people)
+    if video is not None:  # the video model REPLACES the GRU/rule for its kinds (as evaluated)
+        actions = [a for a in actions if a.kind not in video.kinds()] + video_obs
+    if veto:
+        actions = [a for a in actions if a.kind not in veto_kinds]
+    return actions
+
+
 class Pipeline:
     def __init__(self, cfg: PipelineConfig, detector: Detector | None = None, engine: RuleEngine | None = None,
                  with_face: bool | None = None, with_reid: bool | None = None,
@@ -248,6 +285,10 @@ class Pipeline:
                      "rule OR GRU" if self.actions.fall_model is not None else "rule only (no trained fall model found)")
         # Accuracy profile: fine-tuned whole-frame video models for fight / fall, when their (never distributed)
         # weight files exist; otherwise the explainable rules and GRUs above stay in charge.
+        self.motion = None
+        if cfg.motion_veto:
+            from homeguard.vision.camera_motion import CameraMotion, MotionConfig
+            self.motion = CameraMotion(MotionConfig(min_speed=cfg.motion_min_speed, hold_s=cfg.motion_hold_s))
         self.video = None
         video_files = {k: weights_dir / "actions" / f for k, f in (mo.get("video_actions") or {}).items()}
         if self.actions is not None and video_files:
@@ -509,14 +550,12 @@ class Pipeline:
                                                   [(o.track_id, o.class_name, o.box) for o in observations])
         self.crossings[camera_id] = self.last_crossings
         events: list[Event] = self.engine.on_tracks(camera_id, now, wd, h, observations)
-        if self.video is not None:  # whole-frame video models see every processed frame (they sample 8 fps)
-            video_obs = self.video.update(camera_id, now.timestamp(), frame,
-                                          [o for o in observations if o.class_name == "person"])
-        if people is not None:  # the frame's own time, not the wall clock: replays run at video speed
-            actions = self.actions.update(camera_id, now.timestamp(), people)
-            if self.video is not None:  # the video model REPLACES the GRU/rule for its kinds (as evaluated)
-                actions = [a for a in actions if a.kind not in self.video.kinds()] + video_obs
-            events += self.engine.on_actions(camera_id, now, wd, h, actions, observations)
+        if self.actions is not None:
+            actions = guarded_actions(self.motion, self.actions, self.video, self.cfg.motion_veto_kinds, camera_id,
+                                      now.timestamp(), frame, people,
+                                      [o for o in observations if o.class_name == "person"])
+            if actions is not None:
+                events += self.engine.on_actions(camera_id, now, wd, h, actions, observations)
         check_tamper = w.mono - cam.last_tamper >= self.cfg.tamper_every_s
         if check_tamper:
             cam.last_tamper = w.mono

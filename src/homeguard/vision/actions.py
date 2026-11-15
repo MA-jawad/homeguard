@@ -458,6 +458,17 @@ class ActionMonitor:
         self.fall_score[key] = (count, score)
         return score >= self.fall_threshold and last >= self.fall_threshold
 
+    def reset_camera(self, camera: str) -> None:
+        """Forget this camera's motion history (called while the camera itself is moving, vision/camera_motion.py).
+        Everything learned from a moving picture is wrong: skeleton windows, "this track fell", the fall model's
+        window. Seats and furniture stay (they are refreshed by their own scan)."""
+        self.history.pop(camera, None)
+        self.features.pop(camera, None)
+        for store in (self.fall_hist, self.fall_score, self.fall_until, self.last_upright):
+            for key in [k for k in store if k[0] == camera]:
+                del store[key]
+        self.fallen = {k for k in self.fallen if k[0] != camera}
+
     def due(self, camera: str, t: float) -> bool:
         """Will update() use a sample at time t? If not, the pipeline skips the pose model for this
         camera's frame: at 20 fps that is every 2nd frame, at 30 fps 2 of every 3."""

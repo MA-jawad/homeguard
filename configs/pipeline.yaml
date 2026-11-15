@@ -34,6 +34,14 @@ pose_mode: frame           # frame = whole frame per camera | crops = one batche
 pose_imgsz: 320            # crops mode only (whole frames use 640, like the training data)
 fight_model: actions/fight_gru_hardneg.pt   # under weights_dir; if missing, the explainable rule is used
 fight_threshold: 0.7
+# Camera-motion veto: while the camera itself moves (a pan-tilt camera swinging, a knock), and for motion_hold_s
+# after, pose-driven alerts are held back; a moving picture looks like falling / fighting people to the models.
+# Speed is in picture-diagonals per second (phase correlation on a 160x90 copy, vision/camera_motion.py).
+# Cost: a real fall or fight DURING a camera move is not reported. false = off.
+motion_veto: true
+motion_min_speed: 0.15
+motion_hold_s: 3.0
+motion_veto_kinds: [fall, fight, climb, crouch, run, fast_limb]
 
 # Re-link briefly lost tracks (vision/relink.py): position = by predicted position + size (default);
 # reid = also require a matching OSNet appearance (slower, no better on MOT17); off.

@@ -15,8 +15,18 @@ jobs:
   - name: meva_cache_accuracy
     after: decide_day
     cmd: env HG_EVAL_MODELS=accuracy uv run --no-sync python scripts/meva_cache.py dev_seen dev_labelled test_unseen test_seen_cameras fresh
+  # Camera-motion veto (2026-11-15). The cache job above started while the veto was still being written and had an
+  # early version of it switched on, which only ever fired on the pan-tilt camera G339 (checked: 6 clips, all G339).
+  # Caches are meant to be veto-free, so those clips are rebuilt; then the moving times of every clip are written
+  # (CPU) and the rules runs below apply the final veto from them.
+  - name: meva_recache_g339_accuracy
+    after: meva_cache_accuracy
+    cmd: env HG_EVAL_MODELS=accuracy uv run --no-sync python scripts/meva_cache.py --redo .G339 test_unseen fresh
+  - name: meva_motion_files
+    after: meva_recache_g339_accuracy
+    cmd: uv run --no-sync python scripts/meva_motion.py dev_seen dev_labelled test_unseen test_seen_cameras fresh
   - name: meva_seats_accuracy
-    after: decide_day
+    after: meva_motion_files
     cmd: env HG_EVAL_MODELS=accuracy uv run --no-sync python scripts/meva_seats.py dev_seen dev_labelled test_unseen test_seen_cameras fresh
   - name: meva_rules_accuracy_dev
     after: meva_seats_accuracy
