@@ -543,3 +543,31 @@ first name. Strangers: tracklets of people NOT in the gallery; any name on them 
 - **Consequence for the night work:** the night and mixed candidates start from the shipped day model, i.e. the stock
   yolo26x, as pre-registered.
 
+### 2026-11-15: Camera-motion veto for pose-driven alerts
+- **Choice:** while the camera itself moves, and for 3 s after, fall / fight / climb / crouch / run / fast-limb
+  observations are held back and the models' motion histories are cleared (`vision/camera_motion.py`,
+  `pipeline.guarded_actions`; `motion_veto: true` in pipeline.yaml). Zone, line, bike and camera-health rules are not
+  touched: `camera_moved` still reports the move itself.
+- **Why:** the video fall model fired while a pan-tilt camera swung with nobody in view, and skeleton rules read a
+  moving picture as moving people. A veto on the cause is simpler and more honest than retraining a model to ignore it.
+- **How "moving" is measured:** phase correlation between consecutive 160x90 grey copies gives one global shift;
+  speed = shift per second in picture-diagonals. A sample moves if speed >= 0.15, the correlation peak >= 0.10, and
+  the shift explains the change in at least half of a 4x3 grid of cells; two such samples in a row = moving.
+- **Alternatives:** (a) mean frame difference: also fires on lighting changes and on one large moving person;
+  (b) optical flow of feature points with RANSAC: the textbook answer and more exact, but much more code to explain
+  and slower; (c) reuse the `camera_moved` tamper check: it compares against a reference view once a second and says
+  "the view is different now", not "it is moving right now"; (d) phase correlation alone: tried first, and it would
+  have vetoed 4 of 79 real falls (a person falling close to the camera in a plain room is the only detail that moves,
+  so the "global" shift is the person's). The grid check answers exactly that case.
+- **Where the thresholds come from:** dev only (MOT17 static and moving sequences, 2.83 h of fixed MEVA dev cameras,
+  CAUCAFall, simulated pans over dev frames). The already-seen sets (GMDCSA-24, the fight clips, MEVA test + fresh)
+  were then run once with the frozen settings. The first version's failure WAS found on GMDCSA-24, so its "0 clips
+  vetoed" afterwards is a re-check on the set that exposed the problem, not a clean test.
+- **Scope note:** you named fall, fight, climb and crouch. Running and fast limbs (vandalism) use the same skeletons
+  and are fooled the same way, so they are in `motion_veto_kinds` too; remove them there if you disagree.
+- **Costs, accepted:** a real fall or fight during a camera move is not reported; with too little detail in view
+  (a blank wall) the camera is never called moving; a slow drift under 0.15 diagonals/s is ignored; ~4 ms per
+  1080p frame on this (busy) CPU, up to 10 times a second per camera.
+- **Evaluations:** caches hold no pictures, so a per-clip motion file (`scripts/meva_motion.py`) carries the moving
+  times and `replay()` gates exactly like the live code. Caches themselves are built with the veto off.
+

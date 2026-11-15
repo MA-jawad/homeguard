@@ -1608,3 +1608,73 @@ line crossings 33/40 found (39 counted), events 33/38 correct on the tuned seque
 with 12 false. Raw: `~/hg-data/logs/eval_tracking_20261115_015513.json`, `eval_counting_mot17_20261115_020039.json`,
 `eval_events_mot17_20261115_020622.json`.
 
+## Camera-motion veto: dev choice, then one run on the already-seen sets (2026-11-15)
+
+Lab PC (`worker1`), CPU only for the scans (12 worker processes, **CPU shared** with two trainings' data loaders, so no
+speed numbers except the one marked). Method and thresholds: `src/homeguard/vision/camera_motion.py` (speed >= 0.15
+picture-diagonals/s, response >= 0.10, support >= 0.5 of a 4x3 grid, 2 samples in a row, hold 3 s).
+`uv run --no-sync python scripts/camera_motion_scan.py --list <clips> --out <json>` samples every clip 10 times a second,
+like the pipeline. Raw: `~/hg-data/logs/camera_motion_scan_20261115/*.json`.
+
+**Simulated pan (dev frames, known speed):** a 1280x720 window slid over real 1920x1080 MEVA dev frames from 4 cameras.
+Measured speed equals the true speed from 0.07 to 2.2 diagonals/s (e.g. true 0.27 -> 0.27, true 1.09 -> 1.09).
+
+**Dev (thresholds chosen here, nothing else looked at):**
+
+| Footage | Clips | Length | Clips with camera motion | Moving samples | Time under veto |
+|---|---|---|---|---|---|
+| MOT17 static cameras (02, 04, 09: busy streets) | 3 | 1.2 min | 0 | 0 | 0 s |
+| MOT17 moving cameras (05, 10, 11, 13: handheld / on a vehicle) | 4 | 2.4 min | 4 | 100 | 33.9 s (24 %) |
+| MEVA dev, fixed cameras | 34 | 2.83 h | 0 | 0 | 0 s |
+| CAUCAFall falls | 50 | 7.9 min | 0 | 0 | 0 s |
+| CAUCAFall daily activities | 50 | 8.5 min | 0 | 0 | 0 s |
+
+A walking, handheld camera (MOT17-05/10/11) is mostly slower than 0.15 diagonals/s and is only partly flagged; the
+vehicle camera (MOT17-13) is flagged for 79 of its samples. The veto is aimed at swings and knocks, not at slow drift.
+
+**Already-seen sets, ONE run with the frozen settings (comparison only):**
+
+| Footage | Clips | Length | Clips with camera motion | Moving samples | Time under veto |
+|---|---|---|---|---|---|
+| GMDCSA-24 falls | 79 | 8.9 min | 0 | 0 | 0 s |
+| GMDCSA-24 daily activities | 81 | 12.4 min | 0 | 0 | 0 s |
+| Surveillance Camera Fight, fight clips (~2 s each) | 150 | 5.4 min | 3 | 6 | 1.9 s (0.6 %) |
+| Surveillance Camera Fight, no-fight clips | 150 | 4.9 min | 1 | 2 | 0.5 s (0.2 %) |
+| MEVA test + fresh, 14 fixed cameras | 85 | 7.08 h | 0 | 0 | 0 s |
+| MEVA test + fresh, pan-tilt camera G339 | 7 | 0.58 h | 6 | 337 | 339 s (16 %) |
+
+- G339 is a patrol camera: it swings to a new view about every 16 s (17-18 moves per 5-minute clip). One of its 7
+  clips shows no move at all.
+- **Real events not lost, by construction:** on the 260 real fall / daily-activity clips and on every fixed camera
+  the veto is never active, so every earlier result on them (falls 28/76 and 74/76, 0/81 and 9/81 flagged, the MEVA
+  budgets) is unchanged. On the fight set, 3 of 150 fight clips have handheld camera motion: one (fi108) would be held
+  back for its whole 1.9 s, two only in their last 0.2 s.
+- **Caveat on GMDCSA-24:** the FIRST version of the measure (phase correlation alone) flagged 4 of its 79 fall clips,
+  at the moment of the fall (a person close to the camera in a plain room). The grid "support" check was added
+  because of that and its threshold set on dev; the 0 above is therefore a re-check on the set that exposed the
+  problem, not a clean test. CAUCAFall (dev) never showed it.
+
+**Live code path with the real video models** (`scripts/camera_motion_replay.py`, 2026-11-15 06:44-07:14, **GPU
+shared**; the same `pipeline.guarded_actions` + `VideoActionDetector` + `CameraMotion` as the live system, 10 frames
+a second, one made-up person always in view, so these are MODEL firings, not alerts). Raw:
+`~/hg-data/logs/camera_motion_replay_20261115.json`.
+
+| Clips | Fall model firings, veto off -> on | Fight model firings, veto off -> on | Time under veto |
+|---|---|---|---|
+| G339 pan-tilt, 7 clips (0.58 h) | **14 -> 0** | 2 -> 2 | 349.5 s (16.6 %), of which 33.7 s moving |
+| G329 stairwell, the 2 clips with earlier fight alarms | 0 -> 0 | 1 -> 1 | 0 s |
+
+Reading:
+- The fall model's false firings on the moving camera are gone (14 -> 0). Every one of them started within the
+  veto window of a camera move.
+- The two fight firings on G339 are NOT camera motion: they come about 7 s after the camera stopped (256.8 s and
+  137.8 s; last moves at 251.0 s and 131.3 s). The earlier write-up counted them as "camera movement" because they are
+  on the pan-tilt camera; measured, the veto explains 2 of the 6 earlier false firings (the two falls), not 4.
+- The live path fires MORE often on this camera than the 2026-11-11 test said (14 fall firings vs 2 in the same
+  clips): that test scored windows cut on a fixed grid from a cache, the live code samples 8 frames a second from
+  10. The earlier "0.4 fall alarms/h on the fresh days" therefore under-stated the live system on a moving camera.
+- Cost: 4.2 ms per 1080p frame (p50; p95 6.3 ms) for the motion check, measured on this CPU while it was busy
+  (load average 22), so an upper bound; it runs at most 10 times a second per camera.
+- Not measured: a real fall or fight during a camera move (none exists in any of these sets); cameras that shake
+  in wind; night footage.
+

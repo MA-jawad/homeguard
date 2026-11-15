@@ -51,8 +51,16 @@ New instructions (2026-11-14 evening): cap the day fine-tune, move on to the nig
     clip's moving times, `homeguard.replay.replay(moving=...)` gates like the live pipeline (test). The accuracy
     cache job had an early veto version switched on while I was still writing it (my working tree is what the
     queue runs): it only ever fired on the pan-tilt camera, and those 7 clips are rebuilt by a queue job.
-  - [ ] Veto numbers (dev choice, then one run on the already-seen sets) and the live-path replay of the pan-tilt
-    clips with the real video models: running; metrics.md next.
+  - [x] Veto numbers (metrics.md): dev: 0 moving moments on MOT17 static, 2.83 h of fixed MEVA dev cameras and 100
+    CAUCAFall clips; simulated pans measured exactly from 0.07 to 2.2 diagonals/s. One run on the already-seen sets:
+    never active on 160 GMDCSA-24 clips or 85 fixed-camera MEVA clips (7.08 h); active 16 % of the time on the
+    patrolling pan-tilt camera G339. Live code path with the real video models on G339: fall firings 14 -> 0, fight
+    2 -> 2 (those come ~7 s after the camera stopped: my earlier "4 of 6 were camera movement" was 2 of 6).
+  - [x] Night evaluator dry run: its own mAP equals Ultralytics' val on 4,654 images (0.5519 vs 0.5519), so its
+    built-in consistency check will not stop the unattended chain.
+  - [ ] Still to come, chained: night_x960 (training), mixed_x960, night val choice + the one test; MEVA budget with
+    the accuracy models and the veto (cache job running, then the G339 rebuild, motion files, seats, rules runs);
+    then the final ship table in evidence_map / limitations / interview pack.
 
 ## Batch 2026-11-14: audit after the shutdown, trainings resumed (in progress)
   - [x] Audit: the PC was shut down 2026-11-11 09:04 (orderly, system log) and was off most of Nov 11-14; not a tmux

@@ -84,6 +84,27 @@ What happened: the lab PC was switched off for three days in the middle of the d
 - **Re-runnable steps.** A step that *appends* to files is dangerous to repeat after a crash. The pseudo-label step
   now *replaces* earlier pseudo-labels, so running it twice gives the same files as running it once (idempotent).
 
+## Camera-motion veto (added 2026-11-15)
+
+- **The problem.** Pose rules and video models look for motion in the picture. If the camera itself swings (a pan-tilt
+  camera on patrol, a knock, wind), everything in the picture moves and they report falls and fights nobody had.
+- **Phase correlation.** Take two pictures a tenth of a second apart. If one is the other shifted by (dx, dy), their
+  Fourier transforms differ only by a phase ramp; dividing one by the other and transforming back gives a single
+  sharp peak at (dx, dy). OpenCV does this in one call. It needs no feature points, works on a tiny 160x90 copy, and
+  is hardly affected by brightness. The height of the peak ("response") says how well ONE shift fits.
+- **Speed in diagonals per second.** shift / picture diagonal / time: the same number for any resolution or frame
+  rate. 0.15 means the view slides by 15 % of its diagonal each second.
+- **The trap.** A big person moving in front of a plain wall is the only detail that changes, so the "global" shift
+  is really the person's. Found on real fall videos. The check: shift the old picture by (dx, dy) and see, cell by
+  cell on a 4x3 grid, whether the change disappears. A camera move is confirmed by most cells; a person only by the
+  cells they are in.
+- **Why a hold.** The models look back 1-2 s and the tracker needs a moment on the new view, so alerts stay held
+  back for 3 s after the last moving sample, and the histories are cleared while moving.
+- **An in-place surprise.** `cv2.phaseCorrelate(a, b, window)` multiplies a and b by the window in place. Storing
+  `b` as "the previous picture" then feeds a damaged picture into the next comparison. Found because a "no motion"
+  pair of frames showed a difference of 14 grey levels instead of 0.1. Lesson: check that a library call leaves its
+  inputs alone before you keep them.
+
 ## Interview questions
 
 1. **Why does a larger input help on MOT17 but hurt on COCO for the stock model?**
@@ -133,4 +154,21 @@ What happened: the lab PC was switched off for three days in the middle of the d
 14. **Why write a file to a temporary name and rename it?**
    Writing takes time; a crash in the middle leaves half a file under the real name. A rename only swaps a directory
    entry and either happens or does not, so readers see the old complete file or the new complete file, never half.
+15. **How do you tell a moving camera from moving people?**
+   Phase correlation gives the one shift that best aligns two consecutive small pictures. A camera move shifts the
+   whole picture, so undoing that shift makes old and new match in nearly every part; I check that on a 4x3 grid.
+   People moving change only their own part, and the still background contradicts the shift.
+16. **Your first version would have suppressed real fall alerts. How did you find out and what did you do?**
+   I re-ran the measurement on every real fall clip before switching it on. 4 of 79 clips showed "camera motion" at
+   the moment of the fall: a person close to the camera in a plain room. I added the grid check, chose its threshold
+   on development footage only, and re-ran: 0 of 160 clips. I report that this last check is on the set that exposed
+   the bug, so it is weaker evidence than an untouched test.
+17. **What does the veto cost?**
+   A real event during a camera move is not reported, and for 3 s after. On fixed cameras it was active 0 s in 9.9
+   hours of footage; on the patrol camera 16 % of the time. That is a property of a patrolling camera, and the
+   camera_moved alert still tells the user the camera moved.
+18. **The fine-tuned detector was much better on people and you did not ship it. Why?**
+   The rule written before training had two conditions; it passed one six times over and missed the other by 0.0011.
+   A limit that is waived when the miss is small is not a limit, and the test set had been looked at by then. I
+   reported both numbers and left the exception, or a second pre-registered attempt, to the owner.
 

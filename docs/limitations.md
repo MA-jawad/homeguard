@@ -40,10 +40,11 @@ not broken. Last checked: 2026-11-14 (accuracy profile: video models on a moving
 - **Fall (video model):** found 74 of 76 real falls on unseen videos, but also raised an alarm on **9 of 81 normal
   activities** (lying down, sitting), where the light profile raised none. It looks at the whole picture, so the alert
   names the lowest person in view, not necessarily the one who fell.
-- **Both video models react to a moving camera.** On 7.7 hours of normal outdoor CCTV they fired 6 times, 4 of them
-  while one pan-tilt camera was swinging (the other 2: a crowd in a narrow stairwell). A fixed camera is fine; on a
-  pan-tilt or shaking camera expect false fight reviews, and a false fall alert if a person is in view at that moment.
-  There is no "camera is moving" check yet.
+- **A moving camera silences the pose-driven alerts.** While the camera itself moves (a pan-tilt camera on patrol,
+  a knock) and for 3 seconds after, fall, fight, climb, crouch, running and vandalism alerts are held back, because a
+  moving picture looks like moving people to the models. A real event in those seconds is NOT reported. On a camera
+  that patrols every 16 seconds that was 16 % of the time. Zone, line, bike and "camera moved" alerts still work.
+  It does not notice slow drifting, and with almost no detail in view (a blank wall) it never calls the camera moving.
 - **Fight (video model):** about 0.75 review items per hour on unseen normal CCTV (light profile: 14 per hour), and
   0.4 per hour on four more days (the same as the light profile there); still review-only, and never tested on real
   CCTV fights.
