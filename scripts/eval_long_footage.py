@@ -19,7 +19,15 @@ checking by hand. Zone alerts (a stranger in the "driveway") are what those rule
 so they are reported apart.
 Results: printed, ~/hg-data/logs/eval_long_footage_<stamp>.json, and the "Long normal footage" section
 of docs/metrics.md (with --metrics). --from-json rebuilds the tables from a finished run without
-processing the video again. This job is not resumable: a stopped run starts again from the first clip.
+processing the video again.
+
+    uv run --no-sync python scripts/eval_long_footage.py --profile accuracy_cuda --name accuracy_e2e \
+        --split test_unseen test_seen_cameras fresh
+
+--profile runs the models of that hardware profile exactly as `homeguard run` loads them (detector, pose model,
+video fight / fall models when their weights exist); without it the light defaults of the config files are used, as
+in every run before 2026-11-15. --name makes a run restartable: finished clips are kept in
+~/hg-data/logs/eval_long_footage_<name>.partial.json and skipped when the same command is run again.
 """
 
 from __future__ import annotations
@@ -35,6 +43,7 @@ from pathlib import Path
 
 from homeguard.config import CONFIG_DIR, REPO_ROOT, data_dir, load_yaml
 from homeguard.evaluation import RULE_TO_EVENT, Fired, machine_line, markdown_table, per_rule_table, run_video, write_metrics_section
+from homeguard.storage import atomic
 
 NAME = re.compile(r"(\d{4}-\d{2}-\d{2})\.(\d{2})-(\d{2})-(\d{2})\..*?\.(\w+)\.(G\d+)\.")
 
@@ -53,7 +62,9 @@ def main() -> int:
     parser.add_argument("--folder", type=Path, default=data_dir() / "datasets" / "meva")
     parser.add_argument("--rules", type=Path, default=REPO_ROOT / "configs" / "eval" / "meva_rules.yaml")
     parser.add_argument("--zones", type=Path, default=REPO_ROOT / "configs" / "eval" / "meva_zones.yaml")
-    parser.add_argument("--split", default="dev_seen", help="a split of configs/eval/meva_splits.yaml")
+    parser.add_argument("--split", nargs="+", default=["dev_seen"], help="split(s) of configs/eval/meva_splits.yaml")
+    parser.add_argument("--profile", help="hardware profile (configs/profiles.yaml) whose models to run, e.g. accuracy_cuda")
+    parser.add_argument("--name", help="a name for the run: makes it restartable and names the result file")
     parser.add_argument("--fps", type=float, default=10.0, help="frames per second processed (live: ~10)")
     parser.add_argument("--max-clips", type=int)
     parser.add_argument("--metrics", action="store_true", help="write the results into docs/metrics.md")
@@ -103,33 +114,56 @@ def rule_kinds_of(rule) -> str | None:
 
 
 def run_all(args, rules, Pipeline, RuleEngine, load_pipeline_config) -> tuple[dict, list[Fired], float, Path]:
-    wanted = load_yaml(CONFIG_DIR / "eval" / "meva_splits.yaml")[args.split]
-    clips = [args.folder / Path(c["key"]).name for c in wanted][: args.max_clips]
-    if not all(c.exists() for c in clips):
+    splits = load_yaml(CONFIG_DIR / "eval" / "meva_splits.yaml")
+    clips = [(split, args.folder / Path(c["key"]).name) for split in args.split for c in splits[split]][: args.max_clips]
+    if not all(c.exists() for _, c in clips):
         raise SystemExit(f"clips of {args.split} missing in {args.folder}; run training/download_meva.py --splits")
-    fired: list[Fired] = []
-    per_clip, total_s = [], 0.0
+    # The models of a hardware profile, resolved exactly as `homeguard run` does it (main.py).
+    detector_overrides = model_overrides = None
+    notes: list[str] = []
+    if args.profile:
+        from homeguard.runtime.profiles import load_profiles, resolve_models
+        profile = next((p for p in load_profiles() if p.name == args.profile), None)
+        if profile is None:
+            raise SystemExit(f"no profile named {args.profile} in configs/profiles.yaml")
+        detector_overrides, model_overrides, notes = resolve_models(profile, data_dir() / "weights")
+    # Restartable when the run has a name: every finished clip is written to a partial file at once.
+    logs = data_dir() / "logs"
+    partial = logs / f"eval_long_footage_{args.name}.partial.json" if args.name else None
+    done: dict[str, dict] = json.loads(partial.read_text()) if partial and partial.exists() else {}
+    loaded: dict = {}
     started = time.monotonic()
-    for clip in clips:
+    for split, clip in clips:
+        if clip.name in done:
+            continue
         cam, start, site = clip_info(clip)
         cfg = load_pipeline_config(cameras=[cam], snapshots=False, event_dir=str(data_dir() / "tmp" / "eval_long"))
         # A fresh pipeline per clip: MEVA clips of one camera are not continuous in our selection.
         pipe = Pipeline(cfg, engine=RuleEngine.from_config(args.rules, args.zones), with_face=False,
-                        with_reid=False, with_actions=True, zones_path=args.zones)
+                        with_reid=False, with_actions=True, zones_path=args.zones,
+                        detector_overrides=detector_overrides, model_overrides=model_overrides)
+        loaded = {"detector": f"{pipe.detector.cfg.model}@{pipe.detector.cfg.imgsz}", "pose_model": pipe.cfg.pose_model,
+                  "video_models": sorted(pipe.video.kinds()) if pipe.video is not None else [],
+                  "camera_motion_veto": pipe.motion is not None}
         t0 = time.monotonic()
         events, seconds = run_video(pipe, cam, clip, start, args.fps)
-        fired += events
-        total_s += seconds
-        per_clip.append({"clip": clip.name, "camera": cam, "site": site, "seconds": round(seconds, 1),
-                         "events": len(events), "wall_s": round(time.monotonic() - t0, 1)})
-        print(per_clip[-1], sorted({f.rule_id for f in events}))
+        done[clip.name] = {"clip": clip.name, "split": split, "camera": cam, "site": site, "seconds": round(seconds, 1),
+                           "events": len(events), "wall_s": round(time.monotonic() - t0, 1),
+                           "fired": [f.__dict__ for f in events]}
+        print({k: v for k, v in done[clip.name].items() if k != "fired"}, sorted({f.rule_id for f in events}), flush=True)
+        if partial:
+            atomic.write_text(partial, json.dumps(done))
+    per_clip = [{k: v for k, v in done[c.name].items() if k != "fired"} for _, c in clips]
+    fired = [Fired(**f) for _, c in clips for f in done[c.name]["fired"]]
+    total_s = sum(c["seconds"] for c in per_clip)
     result = {"date": datetime.now().isoformat(timespec="seconds"), "machine": machine_line(),
               "command": "uv run python scripts/eval_long_footage.py " + shlex.join(sys.argv[1:]),
-              "clips": len(clips), "hours": round(total_s / 3600, 3), "fps": args.fps,
-              "wall_minutes": round((time.monotonic() - started) / 60, 1), "per_clip": per_clip,
+              "splits": args.split, "profile": args.profile or "config defaults (light)", "profile_notes": notes,
+              "models_loaded": loaded, "clips": len(clips), "hours": round(total_s / 3600, 3), "fps": args.fps,
+              "wall_minutes_this_session": round((time.monotonic() - started) / 60, 1), "per_clip": per_clip,
               "fired": [f.__dict__ for f in fired]}
-    return result, fired, total_s, data_dir() / "logs" / f"eval_long_footage_{datetime.now():%Y%m%d_%H%M%S}.json"
-
+    stamp = args.name or f"{datetime.now():%Y%m%d_%H%M%S}"
+    return result, fired, total_s, logs / f"eval_long_footage_{stamp}.json"
 
 if __name__ == "__main__":
     raise SystemExit(main())

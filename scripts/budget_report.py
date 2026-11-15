@@ -38,8 +38,23 @@ def report(result: dict) -> dict:
         "per_day": {d: {"hours": round(seconds_per_day[d] / 3600, 2), **{k: round(v / seconds_per_day[d] * 3600, 2)
                                                                        for k, v in c.items()}}
                     for d, c in sorted(per_day.items())},
+        "per_split": per_split(result),
         "instant_alerts": [{"clip": f["clip"], "rule": f["rule_id"], "t": f["t"]} for f in fired if route(f["severity"]) == INSTANT],
+        "review_items": [{"clip": f["clip"], "rule": f["rule_id"], "t": f["t"]} for f in fired if route(f["severity"]) == DASHBOARD],
     }
+
+
+def per_split(result: dict) -> dict:
+    """Routes per hour for each split of the run (runs before 2026-11-15 had one split and no split field)."""
+    split_of = {c["clip"]: c.get("split", "all") for c in result["per_clip"]}
+    seconds: Counter = Counter()
+    for c in result["per_clip"]:
+        seconds[split_of[c["clip"]]] += c["seconds"]
+    counts: dict[str, Counter] = defaultdict(Counter)
+    for f in result["fired"]:
+        counts[split_of[f["clip"]]][route(f["severity"])] += 1
+    return {s: {"hours": round(seconds[s] / 3600, 2), **{r: counts[s][r] for r in (INSTANT, DIGEST, DASHBOARD)}}
+            for s in seconds}
 
 
 def main() -> None:

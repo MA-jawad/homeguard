@@ -34,3 +34,10 @@ jobs:
   - name: meva_rules_accuracy_test_seen
     after: meva_rules_accuracy_dev
     cmd: env HG_EVAL_MODELS=accuracy uv run --no-sync python scripts/meva_rules_eval.py test_unseen test_seen_cameras fresh
+  # 2026-11-15 (A): ONE end-to-end run of the complete accuracy pipeline (detector, pose, video fight / fall models,
+  # camera-health rules, camera-motion veto, policy) over the already-seen MEVA test and fresh clips: comparison only.
+  # Restartable (finished clips are kept), so retries after a shutdown cost nothing.
+  - name: accuracy_e2e_meva
+    retries: 10
+    cmd: uv run --no-sync python scripts/eval_long_footage.py --profile accuracy_cuda --name accuracy_e2e_20261115 --split test_unseen test_seen_cameras fresh
+
