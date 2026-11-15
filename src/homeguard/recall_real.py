@@ -143,7 +143,8 @@ def score_clip(clip: RealClip, cache_path: Path, seats_path: Path, monitor_args:
 
 def pipe_factory():
     from homeguard.pipeline import Pipeline, load_pipeline_config
-    cfg = load_pipeline_config(cameras=["replay"], snapshots=False, pose_scope="all",
+    # motion_veto off: a cache stores what the models saw; these clips are fixed cameras (0 moving moments in all 260).
+    cfg = load_pipeline_config(cameras=["replay"], snapshots=False, pose_scope="all", motion_veto=False,
                                event_dir=str(data_dir() / "tmp" / "recall_cache"), pose_model=eval_models.pose_model())
     return Pipeline(cfg, with_face=False, with_reid=False, with_actions=True, detector_overrides=eval_models.detector_overrides() or {"backend": "torch"})
 

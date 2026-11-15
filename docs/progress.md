@@ -42,7 +42,12 @@ Pushed history is never rewritten (other clones would break), so the corrections
     by a car / truck / bus box is left out of every skeleton rule. Dev replay: accuracy models' instant alerts 1 -> 0.
     Dev has no real driver example (0.01 % of person boxes are "surrounded", and those are people behind cars).
     Selftest plays the new cases and the vandalism rule: PASS. 3 new unit tests.
-  - [ ] D: `homeguard selftest --recall` and the recall suite with the accuracy profile models.
+  - [x] D: `homeguard selftest --recall` PASS (27 rows, incl. the 5 new scenarios and the vandalism rule) and the whole
+    recall suite for the light models and for the accuracy profile's models (x@960 + x-pose), new rules (metrics.md).
+    Accuracy models: fall RULE on real falls 7 -> 13 of 50 (dev) and 27 -> 31 of 76 (seen test), 0/131 false; semi
+    climb 25/30 (27/30 light; the old feet-only rule also gives 25/30 there), vandalism event 25/30, every look-alike
+    0. One fault in my new semi-synthetic look-alike found and fixed (it fired 1/28 with the accuracy skeletons
+    because one source track already had hidden legs; now only frames with visible ankles are used: 0/28).
   - [ ] E: evidence_map, limitations, interview pack with everything decided (night decision when it lands).
 
 ## Batch 2026-11-15: day detector budget, night models, camera-motion veto (in progress)

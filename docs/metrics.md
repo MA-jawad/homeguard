@@ -1843,3 +1843,50 @@ its top, bottom >= 15 % above its bottom; `RuleEngine.on_actions`).
 - Known limits that remain: vandalism by someone standing on the far side of a tall van (only the head shows, inside
   the van's box) is now left out; a slow climb under 0.3 body heights a second is still missed (3 of 30, 3 of 20).
 
+## Recall suite and selftest with the accuracy profile's models (2026-11-15)
+
+Lab PC (`worker1`), 2026-11-15 22:16-23:04, **GPU shared** with a ReID training and the end-to-end MEVA run (accuracy
+only). `uv run --no-sync python scripts/recall_suite.py all` for the light models and
+`HG_EVAL_MODELS=accuracy ... all` for the accuracy profile's detector and pose model (stock yolo26x@960 +
+yolo26x-pose), both with the rules of commit 92a945a (hips condition, inside-a-vehicle exclusion). Raw:
+`~/hg-data/logs/recall_suite_20261115_221607.json` (light), `..._230207.json` (accuracy), and the two `semi` re-runs
+`..._230341.json` / `..._230356.json` after a fix to one scenario's construction (below).
+`uv run --no-sync homeguard selftest --recall`: PASS, 27 rows (rules only, so the same for every profile).
+
+What this covers for the accuracy profile: the SKELETON rules (crouch, climb, vandalism, the fall rule) and the bike
+rule. It does NOT cover the video fall and fight models, which replace the fall rule / fight GRU in that profile when
+their weights exist: those are in "video action models" above (falls 48/50 dev, 74/76 test; 4/50 and 9/81 daily
+activities flagged). The fall rows below are therefore the accuracy profile's FALLBACK, and what a new install gets.
+
+| Evidence | Rule | Scenario | Kind | Light models | Accuracy models |
+|---|---|---|---|---|---|
+| synthetic (27 scenarios, 20 draws each) | all | | | events and look-alikes as in the selftest | identical (no model involved) |
+| semi | climbing | real_walker_climbs | event | 27/30 | 25/30 |
+| semi | climbing | real_person_arms_up_legs_hidden | look-alike | 0/28 | 0/28 |
+| semi | vandalism | real_person_hits_parked_car | event | 23/30 | 25/30 |
+| semi | vandalism | real_person_in_moving_car | look-alike | 0/25 | 0/25 |
+| semi | vandalism | real_person_waving_in_parked_car | look-alike | 0/30 | 0/30 |
+| semi | fall | real_walker_falls | event | 30/30 | 30/30 |
+| semi | crouching_at_door | real_squat_retimed 6-12 s / 2-3 s | event / look-alike | 10/10, 0/10 | not built: the one labelled dev squat is tied to a light-model track id |
+| semi | bike_moved | ridden off / lost while carried / hidden | event / event / look-alike | 6/6, 6/6, 0/6 | 9/9, 9/9, 0/9 |
+| real | fall (rule only) | CAUCAFall falls (dev) | event | 7/50 | **13/50** |
+| real | fall (rule only) | GMDCSA-24 falls (test, already seen) | event | 27/76 | **31/76** |
+| real | fall (rule only) | CAUCAFall + GMDCSA-24 daily activities | look-alike | 0/131 | 0/131 |
+| real | crouching_at_door | CAUCAFall Kneel (nobody stays low 5 s) | event | alert 0/10, state 7/10 | alert 1/10, state 6/10 |
+| real | crouching_at_door | CAUCAFall Pick up object | event | alert 0/10, state 1/10 | alert 0/10, state 1/10 |
+| real | crouching_at_door | CAUCAFall Hop, Sit down, Walk | look-alike | 0/30 alerts | 0/30 alerts |
+
+Reading:
+- The bigger models help the fall RULE a little on real falls (7 -> 13 of 50, 27 -> 31 of 76) with still 0 false
+  alarms on 131 daily-activity clips. Far below the video fall model (48/50, 74/76), which has its own false alarms.
+- Climbing with the accuracy models' skeletons: 25/30 (light 27/30). The hips condition is not the cause: the old
+  feet-only rule also finds 25/30 on these skeletons. The misses are slow climbs at the rule's 0.3 body heights/s.
+- **One scenario construction error found and fixed.** With the accuracy models' skeletons the new look-alike
+  "arms up, legs hidden" first fired 1 of 28. Cause: one source track (a person in the G329 stairwell) starts with
+  its OWN legs hidden; the scene is rebuilt by lining frames up at the bottom of the box, so that frame put the hips
+  half a body lower than the next ones, and the built scene really contained hips that rose. The scenario now uses
+  only source frames with visible ankles (as its name says: legs visible, then hidden): 0/28 for both model sets.
+  It was a fault of the test case, not a person who climbed; it is reported here because a failing test was changed.
+- Still no real video of climbing, of crouching at a lock for 5 s, or of vandalism: for those three, the evidence is
+  synthetic and semi-synthetic for both profiles.
+

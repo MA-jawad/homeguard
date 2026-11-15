@@ -272,6 +272,14 @@ def _raise_arms(kps: np.ndarray, h: float, rng) -> np.ndarray:
 
 
 def semi_arms_up_legs_hidden(w: Walker, rng) -> Scenario:
+    # Only source frames in which the person's own legs are visible. The scene is rebuilt "in place" by lining the
+    # frames up at the bottom of the box; a source frame whose legs are ALREADY hidden has its box ending at the
+    # hips, so lining it up moves the hips of the built scene by half a body. With the accuracy models' skeletons one
+    # source (a person in the G329 stairwell, legs hidden in its first frames) did exactly that and the look-alike
+    # "fired" 1 of 28: an error of this construction, not a person who rose.
+    legs = [(b, k) for b, k in w.frames if k[[15, 16], 2].min() >= 0.3]
+    if len(legs) >= 10:
+        w = Walker(w.clip, w.width, w.height, legs)
     s = _scene("real_person_arms_up_legs_hidden", w)
     h = body_height(Person(1, w.frames[-1][0], w.frames[-1][1]))
     hidden = round(float(rng.uniform(2.0, 4.0)) * 10)
