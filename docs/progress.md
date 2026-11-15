@@ -2,7 +2,7 @@
 
 Short status for reading on a phone. Detailed numbers: `docs/metrics.md`; choices: `docs/decisions.md`.
 
-_Last update: 2026-11-15 (day fine-tune capped and stopped; night models next; live numbers in `docs/training_log.md`)_
+_Last update: 2026-11-16 (A-E done: end-to-end number, clean final set registered, two rule fixes, night and day decisions; queues idle)_
 
 ## Reading the git log: commits whose message is not the whole story
 
@@ -15,7 +15,7 @@ Pushed history is never rewritten (other clones would break), so the corrections
 | `20e040b` (2026-11-08) | "Power cut (simulated): database survives, clips mostly do not" | **Its clip numbers were wrong** ("31-49 % of events keep a clip"). The simulator dropped every file call that strace splits over two lines (common with several threads), so it under-counted losses; with the parser fixed, the same code keeps 0 % in the worst case (67-81 of ~160 events in the typical ext4 case). | `5ef49c3`: parser fixed and tested, before/after re-run with the same simulator (0/157 -> 146/146), correction noted in `docs/metrics.md`. |
 | `6a7cd8d` (2026-11-08) | "Fall recall on the held-out set ... 27/76 -> shipped 28/76" | Correct, but the shipped fall model is NOT in the repository or the download (weights stay out of git), so a fresh install uses the rule alone (27/76). | `docs/limitations.md`, start-up log line (`182106f`). |
 
-## Batch 2026-11-15 (2): your two decisions, then A-E (in progress)
+## Batch 2026-11-15 (2): your two decisions, then A-E (done 2026-11-16)
   - [x] Decision 1 recorded (decisions.md): the day fine-tune stays unshipped, deliberately; no second attempt now.
   - [x] Decision 2 recorded: run + fast-limb stay in the camera-motion veto; its only measured effect so far is the
     video fall model on the pan-tilt camera.
@@ -23,11 +23,11 @@ Pushed history is never rewritten (other clones would break), so the corrections
     and night. On val the night-only model gains +0.110 at night but loses 0.214 by day; routed +0.103 / -0.033;
     mixed +0.050 / -0.0146 (limit -0.01: missed by 0.0046). Clean NightOwls test, seen once after the decision:
     day model 0.418, night-only 0.532, mixed 0.517, routed 0.507. Fourth night attempt stopped by the day guard.
-  - [ ] A: one end-to-end run of the whole accuracy pipeline over MEVA test + fresh (already seen, comparison only):
-    RUNNING since 18:41 in the side queue (`accuracy_e2e_meva`, restartable, ~6.5 min per clip next to a training,
-    92 clips), at commit 5f05662, i.e. BEFORE the step-C rule changes. `eval_long_footage.py` now loads a hardware
-    profile's models exactly as `homeguard run` does (checked on one clip: accuracy_day.pt@960, x-pose, video fall +
-    fight, veto on).
+  - [x] A: ONE end-to-end run of the complete accuracy pipeline over MEVA test + fresh (92 clips, 7.67 h; 2026-11-15
+    18:41 to 2026-11-16 01:02; already seen, comparison only; code before the step-C fixes): 11 instant alerts
+    (1.43/h) = 6 real camera moves + 4 real bike ride-offs + **1 false** (the driver seen through a windscreen):
+    **0.13 false instant alerts per hour**; 0 fall alerts; 1 false fight review item; digest 27.5/h. The earlier
+    summed figure had the same counts and is marked SUPERSEDED in metrics.md, still visible.
   - [x] B: clean final MEVA test set registered BEFORE download: `configs/eval/meva_final_split.yaml`, 57 clips,
     4.75 h, 2018-03-05 (56) + 2018-03-14 (1: that day has a single file), 14 zoned cameras, four clips per camera,
     from bucket file names and sizes only. Not downloaded (0 files on disk), not run. Its own file so no script can
@@ -48,7 +48,14 @@ Pushed history is never rewritten (other clones would break), so the corrections
     climb 25/30 (27/30 light; the old feet-only rule also gives 25/30 there), vandalism event 25/30, every look-alike
     0. One fault in my new semi-synthetic look-alike found and fixed (it fired 1/28 with the accuracy skeletons
     because one source track already had hidden legs; now only frames with visible ankles are used: 0/28).
-  - [ ] E: evidence_map, limitations, interview pack with everything decided (night decision when it lands).
+  - [x] E: evidence_map.md (new "What ships" table with every decision and why, the measured headline number, updated
+    rule rows), limitations.md and the interview pack updated: day-detector decision, night decision, the end-to-end
+    number, the veto scope and its one measured effect, and that climbing, crouching at a lock and vandalism have NO
+    real-video recall evidence. CLAUDE.md status updated.
+  - Also: the RandPerson ReID run finished (val mAP 0.841 on the Market val ids; the Market-only fine-tune had 0.946,
+    the public weights 0.711). Not tested on MEVID (that test was already used once) and not shipped.
+  - Left open, on purpose: the clean final MEVA set is not downloaded and not run; the two rule fixes are not
+    re-measured on the used-up test clips; no night CCTV video exists in any of the data.
 
 ## Batch 2026-11-15: day detector budget, night models, camera-motion veto (in progress)
 New instructions (2026-11-14 evening): cap the day fine-tune, move on to the night models, add a camera-motion veto.

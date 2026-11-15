@@ -48,11 +48,24 @@ tuned on, on 5 hours of public footage from four days it had never seen, 0.60 al
 | Accuracy models on MEVA, rule replay (x@960 + x-pose) | real bike ride-offs found **1 -> 4** on 2.67 h of test (all checked by eye); new false instant alerts: 1 climbing (dev), 1 vandalism (test), 0 on 5 h of fresh | already-seen splits, frozen rules, comparison only | camera-health rules and video models not in this replay |
 | Camera-motion veto (phase correlation + grid check) | pan-tilt camera, live code path: fall-model false firings **14 -> 0**, fight 2 -> 2 (those come 7 s after the camera stopped); never active on 9.9 h of fixed cameras or on 260 real fall / daily clips; first version would have vetoed 4/79 real falls, caught before shipping | thresholds on dev (MOT17, MEVA dev, CAUCAFall, simulated pans); other sets run once, already seen | ~4 ms per 1080p frame (busy CPU) |
 | Day detector fine-tune (yolo26x@960, COCO + CrowdHuman + MOT20, 4 epochs under a compute cap) | val: people in crowds **0.465 -> 0.589**, COCO 4-class 0.5519 -> 0.5458 = -0.0061 against a pre-registered limit of -0.005: **not shipped, missed by 0.0011**. Test once: COCO -0.003, CrowdHuman +0.096, MOT17 +0.063 | pre-registered split and rule; test looked at after the decision | 16 GB GPU, ~24 GPU-hours |
-| Night detector candidates (night-only, mixed) | training: `docs/training_log.md` | pre-registered splits; NightOwls half never seen = clean test | same |
+| Night detector candidates (yolo26x@960 from the day model; night-only, mixed 1:1, routed by brightness) | val night score 0.372 -> **0.482 / 0.422 / 0.475**, but day 0.552 -> 0.338 / 0.537 / 0.519; limit -0.01: **nothing ships** (mixed missed by 0.0046). Clean NightOwls test once: 0.418 -> 0.532 / 0.517 / 0.507 | pre-registered splits and rule; NightOwls half never seen before = clean night test | 16 GB GPU, ~17 GPU-hours |
+| **Whole accuracy pipeline, end to end, one run** | 11 instant alerts in 7.67 h: 6 real camera moves, 4 real bike ride-offs, **1 false (0.13/h)**; 0 fall alerts; 1 false review item | MEVA test + fresh, **already seen, comparison only**; code before the two rule fixes | 6.2 h of processing on a shared GPU |
+| Two false alerts fixed without touching the clips that showed them | look-alikes with the old rules 20/20, 28/28 (arms up, legs hidden), 20/20, 13/25, 30/30 (person inside a car) -> **0**; events unchanged (climb 17/20 and 27/30, hit a car 20/20 and 23/30) | new synthetic and semi-synthetic cases (real dev skeletons and car tracks) | none (rules only) |
+| Recall suite with the accuracy models | fall rule on real falls 7 -> 13 of 50, 27 -> 31 of 76, 0/131 false; semi climb 25/30 | CAUCAFall (dev), GMDCSA-24 (seen test) | - |
 
 Story for the interview: "bigger" was tested, not assumed. It won where the data matched the job (video fight/fall,
 bigger detector input for small CCTV people) and lost where it did not (ReID on other cameras, a face model on blurry
 faces); the rules for shipping were written before each result.
+
+Two results I am asked about most, and the honest answers:
+- **"Your fine-tuned detector was +0.12 better on people and you threw it away?"** It missed a limit I had written
+  down before training by 0.0011. I reported both numbers and the owner decided not to bend a pre-registered threshold
+  for a 0.001 difference. The night models went the same way (the mixed one missed by 0.0046). If limits move when
+  the miss is small, none of my other numbers mean anything.
+- **"What is your false alarm rate?"** One false phone alert in 7.67 hours, measured in one end-to-end run of the
+  whole pipeline on daytime campus footage I had already used, so it is a comparison figure, not a clean test. A clean
+  test set of 4.75 hours is registered in git before download and has not been run. And for three alert types
+  (climbing, crouching at a lock, vandalism) I have NO real-video recall evidence at all.
 
 ## 3. Methodology: why the numbers can be trusted
 
@@ -73,6 +86,14 @@ faces); the rules for shipping were written before each result.
 - **Night detector, try 1** (ExDark only): night +0.062 mAP but day -0.304. Rejected by the rule written before
   training (day may drop at most 0.01).
 - **Night detector, try 2** (ExDark + COCO mix): night +0.120, day -0.048. Rejected by the same rule.
+- **Night detector, try 4** (2026-11-15: yolo26x at 960, ExDark + 13,000 NightOwls frames; night-only, mixed and
+  brightness-routed): night +0.110 / +0.050 / +0.103, day -0.214 / -0.0146 / -0.033. Rejected by the same kind of
+  rule; on a night test never seen before the gain held (0.418 -> 0.532), which makes the rejection cost something.
+- **Day detector fine-tune** (COCO + CrowdHuman + MOT20): crowded people +0.124, COCO -0.0061 against -0.005. Not
+  shipped; training was also capped at 4 epochs as a compute decision, so "it cannot help" is not what this shows.
+- **Camera-motion veto, first version** (phase correlation alone): would have vetoed 4 of 79 real falls (a person
+  close to the camera in a plain room moves the whole "picture"). Caught by re-checking real clips before switching
+  it on; a grid check was added.
 - **Batched detection across cameras**: 8.05 vs 8.54 fps per camera and +240 MB VRAM. Off.
 - **Batched pose crops**: slower than whole-frame pose once more than ~2 people need a skeleton. Off by default.
 - **First crouch rule** (hips near knees): 10 of 10 alerts on MEVA were people sitting. Replaced.

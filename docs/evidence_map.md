@@ -1,4 +1,29 @@
-# Evidence map (2026-11-08, accuracy profile added 2026-11-11, fresh-day video results 2026-11-14, detector decision and camera-motion veto 2026-11-15)
+# Evidence map (last full update 2026-11-16)
+
+## What ships, and what was decided not to ship (as of 2026-11-16)
+
+| Part | Ships | Decided against, and why |
+|---|---|---|
+| Detector, light profiles | yolo26m@640 (public weights) | - |
+| Detector, accuracy profile, **day** | the **stock yolo26x@960** | the fine-tune (COCO + CrowdHuman + MOT20): crowded people +0.124 on val, but COCO -0.0061 against a pre-registered limit of -0.005. Missed by 0.0011. **Owner's decision 2026-11-15: not shipped, the threshold is not bent; no second attempt for now.** Test, seen once after the decision: COCO -0.003, CrowdHuman +0.096, MOT17 +0.063 |
+| Detector, **night** | the same day model (no night model) | night-only: night +0.110, day -0.214 · routed by brightness: +0.103, -0.033 · mixed: +0.050, -0.0146 (limit -0.01, missed by 0.0046). Rule applied as written; fourth night attempt stopped by the day guard. Clean NightOwls test, seen once: day model 0.418, night-only 0.532, mixed 0.517 |
+| Pose | s-pose (light), x-pose (accuracy) | - |
+| Fall, accuracy profile | VideoMAE fall model when its weights exist, else the rule (+ GRU) | - (it won on dev by the pre-registered rule; its cost, 9/81 daily activities flagged, is listed below) |
+| Fight | review list only, never the phone; GRU (light) or VideoMAE (accuracy) | sending fights to the phone: precision on real CCTV unproven |
+| Body ReID | public MSMT17 OSNet-AIN | Market-1501 fine-tune: strangers given a family name 0.6 -> 4.4 % on MEVID. A RandPerson variant trained to val mAP 0.841 (Market val; the Market-only fine-tune had 0.946) and was not tested on MEVID: not shipped |
+| Face | buffalo_l | antelopev2: worse on small and blurred faces |
+| Camera-motion veto | on by default; holds back fall, fight, climb, crouch, **run and fast-limb (vandalism)** while the camera moves and 3 s after (**owner confirmed the scope 2026-11-15**) | - . Its ONLY measured effect: the video fall model on the pan-tilt camera, 14 -> 0 false firings. For the skeleton rules and the fight models nothing is measured: a precaution with an argument, not a measured gain |
+| Rule fixes of 2026-11-15 | climbing also needs the hips to rise; people inside a car / truck / bus box are left out of skeleton rules | validated on new synthetic and semi-synthetic cases only, NOT re-run on the test clip that showed the error |
+
+**The headline false-alarm number** (accuracy profile, ONE end-to-end run of the complete pipeline, already-seen MEVA
+test + fresh clips, comparison only, code from before the two rule fixes): 11 instant alerts in 7.67 h (1.43/h), of
+which **1 false = 0.13 per hour** (a driver seen through a windscreen), 6 real camera moves and 4 real bike
+ride-offs; 1 review item (false). Light profile, unseen days at the time (2026-11-08): 0.60 instant/h, 0 false.
+A clean final test (57 clips, 4.75 h, 2018-03-05 and 03-14) is registered and has NOT been downloaded or run.
+
+**No real-video recall evidence exists for climbing, crouching at a lock, or vandalism**, in either profile. For
+those three the evidence is synthetic stick figures and real skeletons edited into the event. That is the largest
+hole in this table.
 
 For each alert rule: what evidence exists, the numbers with the data and split they come from, and what is still
 unproven. Details, commands and dates for every number: `docs/metrics.md`. Kinds of evidence:
@@ -10,12 +35,12 @@ pre-registered and run once with the frozen system (0.60 instant alerts/h overal
 |---|---|---|---|
 | **fall** (instant) | syn: sideways 20/20, toward camera 0/20 · semi: 30/30 · real **dev** CAUCAFall 32/50 (rule + GRU, GRU by 5-fold CV) · real **test** GMDCSA-24 **28/76** (frozen rule alone 27/76) | real: 0/50 dev + **0/81 test** daily-activity clips · fresh: 0 in 5 h (rule; GRU not yet on fresh) · MEVA test caches: 0 GRU alarms in 2.67 h | falls along the camera axis; outdoor falls; night; the GRU fires on 17/40 synthetic slow lie-downs (two draws); bed/sofa exclusion: drawn zones work (unit test), auto-detected beds hid 11/28 real test falls so `furniture: auto` is off |
 | **crouching_at_door** (instant) | syn: 19/20 (6-15 s squats) · semi: one real dev squat re-timed, 10/10 · real: CAUCAFall kneeling seen 7/10 but never 5 s long, alert 0/10 | first held-out split: 12 -> 0 alerts after the fix · fresh: 0 · syn look-alikes (tie shoe, bend, sit) 0 · MEVA dev sitting read as crouch 91 -> 0 frames (seat map) | **no real crouch at a lock exists in any public set**: needs staged clips |
-| **climbing** (instant) | syn: 15/20 (slow climbs near 0.3 body heights/s missed) · semi: 27/30 · real: **none** | fresh: 0 · syn look-alikes (stairs, reach up, jump) 0 | everything real: no public climbing video found |
+| **climbing** (instant) | syn: 15/20 (slow climbs near 0.3 body heights/s missed) · semi: 27/30 · real: **none** | fresh: 0 · syn look-alikes (stairs, reach up, jump, **arms up with the legs hidden, stand up and stretch**) 0 · semi look-alike (real person, arms up, legs hidden) 0/28; with the rule as it was before 2026-11-15 the legs-hidden cases fired 20/20 and 28/28 | **everything real: no public climbing video found**; a person walking away from a steep camera with raised arms |
 | **bike_moved** (instant) | syn: 40/40 · semi: 12/12 (one real parked bike) · real: 1/1 ride-off on the first held-out split (G638) | first held-out split: 1 false (bike hidden 5 s), fixed on dev -> syn 10/10 -> 0/20, semi 6/6 -> 0/6 · fresh: 0 | real theft with a lost detection; motorbikes; night |
 | **fight** (review list only) | real: GRU F1 0.69 (5-fold CV, Surveillance Camera Fight, 300 clips); 0 public fight clips lost by the 2.0 body-height pair limit | first held-out split 14.2 review items/h · fresh: 0.4/h, hand-checked **2/2 false** | precision on real CCTV (RWF-2000 needs an agreement); never sent to the phone for this reason |
 | **camera_moved** (instant) | real: 3/3 on fresh and 3/3 on the first held-out split were real pan-tilt moves (by eye) | fresh: 0 false | a fixed camera nudged slightly; thresholds on home cameras |
 | **camera_covered**, **camera_offline** (instant) | unit tests only | fresh: 0 | real covering / power loss of a camera |
-| **vandalism** (instant) | unit tests only (fast wrists ON a vehicle or zone) | fresh: 0 · first held-out split: 0 | **no real evidence**: UCF-Crime not downloaded |
+| **vandalism** (instant) | syn: hitting a parked car 20/20 · semi: a real person at a real parked car, wrists striking it, 23/30 · real: **none** | fresh: 0 · first held-out split: 0 · syn and semi look-alikes (driver in a moving car, person waving in a parked car) 0/20, 0/20, 0/25, 0/30; before the 2026-11-15 fix they fired 20/20, 20/20, 13/25, 30/30 | **everything real: no vandalism video** (UCF-Crime not downloaded); a vandal on the far side of a tall van is now left out; dev footage holds no real driver example |
 | **running_at_night** (digest) | unit tests only | not active on daytime MEVA | everything at night |
 | **person_in_driveway_day** / **loitering_at_porch** (digest) | zone logic unit-tested; the events are by definition what happens | fresh: 11.8/h and 0.2/h in the digest (busy campus views; a home drive is quieter) | the right zone size per home |
 | **driveway / gate at night** (instant) | zone and line logic unit-tested | **none at night**: MEVA is daytime; the night detector fine-tunes were rejected | night false alarms (headlights, IR, cats) |
@@ -31,11 +56,15 @@ yolo26x-pose, and whole-frame VideoMAE models for fight and fall that replace th
 |---|---|---|---|
 | **fall** (instant) | real **dev** CAUCAFall **48/50** (5-fold CV by actor) · real **test** (already seen) GMDCSA-24 **74/76** (light profiles 28/76) | **9/81** GMDCSA-24 and 4/50 CAUCAFall daily-activity clips flagged (light profiles 0) · MEVA dev 0/h (optimistic: same-day negatives in training) · MEVA test 0 in 2.67 h · fresh: 2 model firings in 5 h, both while the pan-tilt camera moved; **camera-motion veto (2026-11-15): on the pan-tilt camera's 7 clips, live code path, fall firings 14 -> 0**; the veto is never active on the 260 real fall / daily clips or on any fixed camera (9.9 h) | a real fall DURING a camera move (held back by design); lying down on a bed or sofa vs a fall (the 9/81); outdoor falls; night; which person fell (whole-frame model: the lowest box is named) |
 | **fight** (review list only) | real: CV F1 **0.844** (precision 0.79, recall 0.90) on Surveillance Camera Fight, same folds as the GRU (0.687) | MEVA test (already seen): **0.75 review items/h** (light profiles 14.2/h), both on a pan-tilt camera · fresh: 0.4/h, 2/2 false by eye (people in a narrow stairwell), the same rate as the GRU there · the 2 firings on the pan-tilt camera come ~7 s after it stopped, so the camera-motion veto does not remove them | recall on real CCTV fights (RWF-2000 / UBI-Fights need an agreement) |
-| pose-driven rules (crouch, climb, vandalism) | x-pose +0.087 OKS; dev falls 7 -> 8/50, kneel 0 -> 1/10 (rule only) | with x@960 + x-pose (2026-11-15, already-seen splits): MEVA dev 1 false climbing in 2.83 h (raised arms), test 1 false vandalism in 2.67 h (a driver seen through a windscreen), fresh 0 in 5 h | same as the light profiles: no real crouch / climb / vandalism video |
+| pose-driven rules (crouch, climb, vandalism) and the fall RULE (the fallback) | recall suite with x@960 + x-pose (2026-11-15): fall rule on real falls 13/50 dev and 31/76 seen test (light 7/50, 27/76); semi climb 25/30, vandalism event 25/30; kneel alert 1/10 | fall rule 0/131 daily-activity clips; every look-alike 0; MEVA with the OLD rules: 1 false climbing in 2.83 h of dev (raised arms), 1 false vandalism in 2.67 h of test (a driver), 0 in 5 h of fresh; after the fixes: dev replay 1 -> 0, the test clip deliberately not re-run | no real crouch / climb / vandalism video; whether the two fixes hold on unseen footage (the clean final set) |
 | **bike_moved** (instant) | real: **4 ride-offs found** on MEVA test (2.67 h, all four checked by eye; light profile: 1, a different one) | 0 false bike alerts on dev + test + fresh (10.5 h) | how many ride-offs there are in total (nobody counted them); real theft; night |
-| detector, tracking, counting, MEVA budget | detector = **stock yolo26x@960** (the fine-tune was not shipped: val COCO -0.0061 vs limit -0.005, although people +0.124; test once: COCO -0.003, CrowdHuman +0.096, MOT17 +0.063). With it: MOT17 static HOTA 37.4 -> 42.5; line crossings found 31/40 -> 33/40; event replay recall 79 -> 87 % on the tuned sequences but 86 -> 82 % on the held-out one (differences of 1-3 events) | event replay precision 75 -> 79 % tuned, 61 -> 60 % held out; MEVA budget with the accuracy models: running | whether a better detector changes alerts at all: events are limited by identity switches, not detections |
+| detector, tracking, counting | detector = **stock yolo26x@960**, day and night (see "What ships"). With it: MOT17 static HOTA 37.4 -> 42.5; line crossings found 31/40 -> 33/40; event replay recall 79 -> 87 % on the tuned sequences but 86 -> 82 % on the held-out one (differences of 1-3 events) | event replay precision 75 -> 79 % tuned, 61 -> 60 % held out | whether a better detector changes alerts at all: events are limited by identity switches, not detections; night CCTV video |
+| **whole pipeline, end to end** | 10 real instant alerts found in 7.67 h (6 camera moves, 4 bike ride-offs) | **1 false instant alert in 7.67 h (0.13/h)**, 1 false review item; 0 fall alerts with the video fall model on (one run, already-seen clips, before the two rule fixes) | the same on footage nobody has seen: the clean final set; night; continuous running |
 
-How to read it in an interview: the instant-alert budget on unseen days is measured (0.60/h, 0 false), so the system
-is quiet. Whether it is also **sensitive** is proven on real video only for falls (~0.37 on the held-out set) and for one
-bike ride-off; crouch, climb and vandalism are proven not inert (`homeguard selftest --recall`) but not proven on real
-footage. The fix for that is staged clips (docs/recording_guide.md) or NTU RGB+D (agreement needed, docs/data_requests.md).
+How to read it in an interview: the system is quiet, and that is measured: 0.60 instant alerts an hour with 0 false
+on days unseen at the time (light profile), and 1 false in 7.67 h in one end-to-end run of the accuracy profile on
+clips already used. Whether it is also **sensitive** is proven on real video for falls (28/76 with the rule, 74/76
+with the video model that also flags 9/81 daily activities) and for bikes being taken (4 ride-offs found). Crouch,
+climb and vandalism are proven not inert (`homeguard selftest --recall`) and quiet on look-alikes, but NOT proven on
+real footage. Night is not proven at all. The fixes for that are staged clips (docs/recording_guide.md), NTU RGB+D
+(agreement needed, docs/data_requests.md), and the clean final MEVA set for one honest last number.

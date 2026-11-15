@@ -1727,12 +1727,12 @@ Reading:
 - **Camera-motion veto at rule level: no change on these splits** (same counts with `--no-motion-veto` for both model
   sets). The skeleton rules did not fire on the pan-tilt camera's moves here; the veto's measured effect is on the
   video fall model (14 -> 0 firings on that camera, previous section).
-- **Putting the accuracy profile's instant alerts together for test + fresh (7.67 h), as a sum of parts measured
-  separately, not one end-to-end run:** 4 real bike ride-offs + 1 false vandalism from these rules; 0 from the video
-  fall model (its only firings were on the moving camera, now vetoed; live path); 6 real "camera moved" alerts from
-  the camera-health rules (unchanged, pan-tilt camera). False instant alerts: 1 in 7.67 h (0.13/h). The light
-  profile on the same footage: 2 false in 7.67 h before its bike fix (0.37/h on the first split, 0 on fresh).
-- Not done: one end-to-end run of the full accuracy pipeline (video models + veto + camera health) over these clips.
+- **SUPERSEDED on 2026-11-16 by one measured end-to-end run (section "Accuracy profile, end to end", further down).**
+  Kept for the record, it was a SUM OF PARTS measured separately, not a run:
+  ~~4 real bike ride-offs + 1 false vandalism from these rules; 0 from the video fall model (its only firings were
+  on the moving camera, now vetoed; live path); 6 real "camera moved" alerts from the camera-health rules. False
+  instant alerts: 1 in 7.67 h (0.13/h).~~ The measured run gives the same counts.
+- ~~Not done: one end-to-end run of the full accuracy pipeline over these clips.~~ Done 2026-11-16, see below.
 
 ## Accuracy batch: night detector candidates, choice on val, then the test sets once (2026-11-15)
 
@@ -1889,4 +1889,59 @@ Reading:
   It was a fault of the test case, not a person who climbed; it is reported here because a failing test was changed.
 - Still no real video of climbing, of crouching at a lock for 5 s, or of vandalism: for those three, the evidence is
   synthetic and semi-synthetic for both profiles.
+
+## Accuracy profile, end to end: ONE measured run of the whole pipeline (2026-11-16) — already-seen splits, comparison only
+
+**Already-seen splits, comparison only.** MEVA test_unseen + test_seen_cameras (2018-03-15) and fresh (2018-03-09/11/
+12/13): 92 five-minute clips, 7.668 h. Every one of these clips has been run and looked at before; nothing here is a
+clean test. The clean one is reserved and untouched (`configs/eval/meva_final_split.yaml`).
+
+`uv run --no-sync python scripts/eval_long_footage.py --profile accuracy_cuda --name accuracy_e2e_20261115 --split
+test_unseen test_seen_cameras fresh` (queue job, 2026-11-15 18:41 to 2026-11-16 01:02, lab PC `worker1`, RTX 2000 Ada
+16 GB, **GPU shared** with two trainings and two evaluations, so no speed claims; 6.24 h of processing for 7.67 h of
+video). Report: `uv run --no-sync python scripts/budget_report.py ~/hg-data/logs/eval_long_footage_accuracy_e2e_20261115.json`.
+Code: commit 5f05662, i.e. BEFORE the two rule fixes of 92a945a (hips condition, inside-a-vehicle exclusion).
+
+What ran, as `homeguard run` loads it for this profile (recorded in the result file): detector `accuracy_day.pt` at
+960 (byte-identical to the stock yolo26x), yolo26x-pose, the VideoMAE fall and fight models, ByteTrack with
+re-linking, every rule including the camera-health rules, the camera-motion veto, the alert policy (instant / digest
+/ review). A fresh pipeline per clip, 10 frames a second. Recognition off: everybody is a stranger.
+
+| Route (events/policy.py) | Count | Per hour |
+|---|---|---|
+| all notifications if every event were sent | 223 | 29.1 |
+| **instant (phone)** | **11** | **1.43** |
+| daily digest (191 driveway by day, 20 loitering) | 211 | 27.5 |
+| review list only (fight) | 1 | 0.13 |
+
+| Split | Hours | Instant | Digest | Review |
+|---|---|---|---|---|
+| test_unseen (2018-03-15, cameras not in dev) | 1.50 | 5 | 124 | 0 |
+| test_seen_cameras (2018-03-15) | 1.17 | 3 | 24 | 0 |
+| fresh (4 days) | 5.00 | 3 | 63 | 1 |
+
+**Every instant alert and the review item:**
+
+| Rule | Count | What they are | Verdict |
+|---|---|---|---|
+| camera_moved | 6 | the pan-tilt camera G339, one per clip, 14-27 s into the clip (the same six clips whose alerts were checked by eye in the 2026-11-06 and 2026-11-08 budgets; the motion scan shows the camera swinging there) | real |
+| bike_moved | 4 | G638 14:55 at 198 s, G638 15:15 at 284 s, G341 15:00 at 132 s, G436 15:00 at 182 s: the same four moments checked by eye on 2026-11-15 (a person takes a standing bicycle and moves or rides it) | real |
+| vandalism | 1 | G340 15:00 at 90 s: a driver seen through the windscreen of a moving car | **false** |
+| fall | 0 | no fall alert at all in 7.67 h, with the video fall model on | - |
+| fight (review) | 1 | G329 2018-03-12 10:40 at 217 s: five people walking down the stairwell (checked by eye 2026-11-14) | false |
+
+**The headline number: 1 false instant alert in 7.67 h = 0.13 per hour** (10 of the 11 instant alerts are real events:
+6 camera moves, 4 bikes taken). It equals the earlier sum of parts, so the parts did add up. With so few events the
+uncertainty is wide: 1 in 7.67 h is compatible with anything from about 0.003 to 0.73 per hour (95 %).
+
+Compared with the light profile on the same footage (full-pipeline budgets of 2026-11-06 and 2026-11-08, before
+their fixes were all in): instant 8 in 7.67 h (5 + 3), of which 1 false then (a hidden bike, since fixed) and 1 real
+bike ride-off; fight review items 38 + 2. The accuracy profile: 11 instant, 1 false, 4 real ride-offs; 1 review item.
+
+Not in this number, said plainly:
+- The run is from before the two rule fixes. The one false alert is exactly the case the "inside a vehicle" fix is
+  for, so 0 is EXPECTED now, but that is NOT measured: the fixes were deliberately not re-run on these used-up clips.
+- Daytime only. No night footage exists in MEVA.
+- The digest (27.5 events an hour, a person in a "driveway" zone on a busy campus) was not checked by eye.
+- A fresh pipeline per clip: nothing here tests hours of continuous running.
 

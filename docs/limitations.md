@@ -2,7 +2,7 @@
 
 Read this before you install. It is written for a home owner, not a developer. Every number comes from a measured run
 (`docs/metrics.md`, with the machine, command and date); "not tested" means nobody has tried it yet, so it is unknown,
-not broken. Last checked: 2026-11-14 (accuracy profile: video models on a moving camera).
+not broken. Last checked: 2026-11-16 (detector and night decisions, the whole-system run, two rule fixes).
 
 ## The short version
 
@@ -47,7 +47,18 @@ not broken. Last checked: 2026-11-14 (accuracy profile: video models on a moving
   It does not notice slow drifting, and with almost no detail in view (a blank wall) it never calls the camera moving.
 - **It sees more, so it also mis-reads more.** With the big detector, 4 real bike ride-offs were found where the
   light profile found 1, but two new false instant alerts appeared in 5.5 hours of normal footage: a person raising
-  both arms was called "climbing", and a driver seen through the windscreen of a moving car was called "vandalism".
+  both arms was called "climbing" (somebody walked in front and hid their legs), and a driver seen through the
+  windscreen of a moving car was called "vandalism". Both rules were changed on 2026-11-15 (climbing now needs the
+  hips to rise; people inside a vehicle are ignored). That was checked on made-up and edited cases only, not on new
+  real footage, so treat it as likely fixed, not proven fixed.
+- **The one whole-system number so far:** in a single run of the complete accuracy profile over 7.7 hours of daytime
+  campus footage that had been used before, 11 alerts went to the phone: 6 real camera moves, 4 real bikes taken,
+  1 false (the driver above). That is about one false phone alert every 8 hours, on footage the system had already
+  been tuned around. A clean test on unseen footage is prepared and has not been run.
+- **The detector is the public yolo26x, by day and by night.** A detector trained here saw crowded people clearly
+  better but lost a hair too much on everyday objects for the limit fixed beforehand, and was not shipped. Three
+  night detectors were better at night and worse by day, and were not shipped either. So night detection is the day
+  model's: clearly weaker than by day.
 - **Fight (video model):** about 0.75 review items per hour on unseen normal CCTV (light profile: 14 per hour), and
   0.4 per hour on four more days (the same as the light profile there); still review-only, and never tested on real
   CCTV fights.
@@ -69,11 +80,11 @@ not broken. Last checked: 2026-11-14 (accuracy profile: video models on a moving
 | **Person / vehicle in a zone, line crossing** | Works on real footage. It cannot tell a delivery driver from a burglar: every person counts. At night, detection was measured on still photos (ExDark: clearly weaker than by day), never on night CCTV video. |
 | **Loitering** | Counts time in a zone. Cannot judge intent: a neighbour chatting at your gate for a minute is "loitering". Sent in the daily digest, not instantly. |
 | **Fall** | Caught 28 of 76 real falls on unseen videos (0 false alarms on 81 daily-life clips). Misses falls **toward or away from the camera**, slow collapses, and falls where the person is soon hidden. Not tested outdoors or at night. A slow lie-down on a sofa can trigger it if a learned fall model is present (17 of 40 synthetic lie-downs); draw an `exclude_zones` zone around beds and sofas. The learned fall model is **not included** in the download: a new install uses the simpler rule only. |
-| **Crouching at a door** | **Never tested on a real crouch at a lock** (no public video exists). Proven only to fire on synthetic figures and to stay quiet on people sitting. |
-| **Climbing a wall or gate** | **Never tested on real climbing video** (none public). Misses slow climbs. |
-| **Bike or motorbike taken** | One real ride-off caught; a real theft where the bike is carried off was never filmed. Motorbikes and night not tested. |
+| **Crouching at a door** | **Never tested on a real crouch at a lock** (no public video exists). Proven only to fire on synthetic figures and one re-timed real squat, and to stay quiet on people sitting. |
+| **Climbing a wall or gate** | **Never tested on real climbing video** (none public): only stick figures and edited real skeletons. Misses slow climbs. Needs the person's hips to be visible. Someone walking away from a steep camera with raised arms may still be read as climbing. |
+| **Bike or motorbike taken** | Real ride-offs caught on footage (1 with the light models, 4 with the accuracy models, nobody knows how many there were in total); it cannot tell the owner from a thief. A real theft where the bike is carried off was never filmed. Motorbikes and night not tested. |
 | **Fighting** | **Not reliable.** It goes to a review list on the dashboard and never to your phone. On unseen footage both items it listed were false (two people walking side by side). |
-| **Vandalism** | **No real evidence at all.** It looks for fast arm movement on a parked vehicle or a marked zone. |
+| **Vandalism** | **No real video evidence at all**: only stick figures and edited real skeletons. It looks for fast arm movement on a vehicle or a marked zone. People inside a vehicle are ignored, which also ignores someone standing behind a tall van with only their head showing. |
 | **Running at night** | Not tested at night. |
 | **Camera covered / moved / offline** | Covering and power loss were tested in code only, not with a real camera. A camera nudged slightly may not be noticed. |
 | **Line counting (in/out totals)** | Daily totals were within 8 % on a public street video, but individual crossings are missed (71 % found), so per-person counts are rough. |
@@ -103,8 +114,10 @@ not broken. Last checked: 2026-11-14 (accuracy profile: video models on a moving
 - Something standing in front of a counting line (a pillar, a bush, a parked car): counts fell from 38 to 22 of 40.
 - The camera knocked a few degrees after you drew zones: about a third of line crossings and alerts lost; redraw.
 - Rain and sensor noise: people's tracks break more often (ID switches nearly doubled); counts barely change.
-- A dark scene without IR: about 10 % more people missed. A night-tuned detector was tried three times and rejected
-  each time because it made daytime detection worse.
+- A dark scene without IR: about 10 % more people missed. A night-tuned detector was tried four times (the last
+  time with a big model and 16,000 night images) and rejected each time because it made daytime detection worse than
+  the limit fixed beforehand. On night footage it had never seen, the best of them scored 0.53 against the shipped
+  model's 0.42: the gain is real, and you do not get it.
 - A low-resolution stream (640 px wide) costs little.
 
 ## Storage and reliability
