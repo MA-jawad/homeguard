@@ -45,6 +45,9 @@ not broken. Last checked: 2026-11-14 (accuracy profile: video models on a moving
   moving picture looks like moving people to the models. A real event in those seconds is NOT reported. On a camera
   that patrols every 16 seconds that was 16 % of the time. Zone, line, bike and "camera moved" alerts still work.
   It does not notice slow drifting, and with almost no detail in view (a blank wall) it never calls the camera moving.
+- **It sees more, so it also mis-reads more.** With the big detector, 4 real bike ride-offs were found where the
+  light profile found 1, but two new false instant alerts appeared in 5.5 hours of normal footage: a person raising
+  both arms was called "climbing", and a driver seen through the windscreen of a moving car was called "vandalism".
 - **Fight (video model):** about 0.75 review items per hour on unseen normal CCTV (light profile: 14 per hour), and
   0.4 per hour on four more days (the same as the light profile there); still review-only, and never tested on real
   CCTV fights.

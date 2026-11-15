@@ -1678,3 +1678,59 @@ Reading:
 - Not measured: a real fall or fight during a camera move (none exists in any of these sets); cameras that shake
   in wind; night footage.
 
+## Accuracy profile on MEVA: rule replay with the accuracy models and the camera-motion veto (2026-11-15)
+
+Lab PC (`worker1`, RTX 2000 Ada 16 GB), queue jobs 2026-11-15 02:06-11:09, **GPU shared** with the night detector
+training (accuracy only, no speed numbers). `HG_EVAL_MODELS=accuracy` = stock yolo26x@960 + yolo26x-pose
+(`configs/eval/model_sets.yaml`). Caches: `scripts/meva_cache.py` (veto off; the 7 pan-tilt clips rebuilt), seat maps:
+`scripts/meva_seats.py`, camera-motion files: `scripts/meva_motion.py`, then
+`uv run --no-sync python scripts/meva_rules_eval.py <splits>` with the frozen rules. Baseline rows (yolo26m@640 +
+s-pose) re-run the same day from the existing caches with the same script. Raw: `~/hg-data/logs/`
+`meva_rules_accuracy_20261115_110712.json` (dev), `..._110857.json` (test + fresh), `meva_rules_baseline_veto_20261115.json`,
+and the two `*_noveto_20261115.json` runs.
+
+What this replay covers: every rule that works from tracks and skeletons (zones, lines, bikes, climb, crouch, fall rule
++ GRU, vandalism, fight GRU). NOT covered: the camera-health rules (they need pictures; they added 3 + 3 real
+"camera moved" alerts on the pan-tilt camera in the full-pipeline budgets) and the video fight / fall models (their
+firings are in the sections above). So this is one part of the accuracy profile's budget, not the whole.
+Every split here was used before: comparison only, nothing tuned.
+
+| Split (hours) | Model set | Instant alerts | per h | Digest per h | Fight GRU review items per h |
+|---|---|---|---|---|---|
+| dev_seen + dev_labelled (2.83 h) | light (m@640, s-pose) | 0 | 0 | 45.9 | 12.4 |
+| | **accuracy (x@960, x-pose)** | 1 (climbing, false) | 0.35 | 44.4 | 10.9 |
+| test_unseen + test_seen_cameras (2.67 h) | light | 1 (bike ride-off, real) | 0.37 | 48.0 | 14.2 |
+| | **accuracy** | 5 (4 bike ride-offs, all real; 1 vandalism, false) | 1.87 | 55.5 | 12.4 |
+| fresh (5.0 h) | light (full pipeline 2026-11-08, for reference) | 0 from these rules | 0 | 12.0 | 0.4 |
+| | **accuracy** | 0 | 0 | 12.6 | 0.6 |
+
+**Every instant alert of the accuracy set, checked by eye on 2026-11-15** (frames with the cached boxes drawn, plus
+close-up crops of the bikes):
+
+| Split | Clip, time | Rule | What happens | Verdict |
+|---|---|---|---|---|
+| dev | 2018-03-07 17:00 G508, 193 s | climbing | a bus-station corridor; a standing person lifts both arms to their head | **false** |
+| test | 2018-03-15 14:55 G638, 198 s | bike_moved | a person goes to a bicycle parked at a planter and moves it | real |
+| test | 2018-03-15 15:15 G638, 284 s | bike_moved | a person standing with a bicycle at a bin gets on and rides across the square | real |
+| test | 2018-03-15 15:00 G341, 132 s | bike_moved | a person at a bicycle parked beside the transit building gets on and rides off | real |
+| test | 2018-03-15 15:00 G436, 182 s | bike_moved | a person takes a standing bicycle at a bus stop and rides off | real |
+| test | 2018-03-15 15:00 G340, 90 s | vandalism | a car drives into view; the DRIVER is detected through the windscreen, on a "vehicle" | **false** |
+
+Reading:
+- **Bike ride-offs found on real footage: 1 -> 4** with the bigger detector at 960 (small bikes 40-100 px wide that
+  yolo26m@640 did not hold as tracks). MEVA is acted footage: these are people taking a bike, which is what the rule
+  is for; whether a real owner or a thief, the system cannot know. The light profile's one alert (G638 15:15, 118 s)
+  is a different moment that the accuracy set did not flag, so neither finds every one.
+- **New false instant alerts with the accuracy models: 2 in 5.5 h of dev + test (0.36/h), 0 in 5 h of fresh:**
+  a raised-arms "climb" and a driver inside a moving car read as someone at a vehicle. Both come from seeing MORE
+  (smaller people, people through glass). Not fixed: these splits are used up; noted in docs/limitations.md.
+- **Camera-motion veto at rule level: no change on these splits** (same counts with `--no-motion-veto` for both model
+  sets). The skeleton rules did not fire on the pan-tilt camera's moves here; the veto's measured effect is on the
+  video fall model (14 -> 0 firings on that camera, previous section).
+- **Putting the accuracy profile's instant alerts together for test + fresh (7.67 h), as a sum of parts measured
+  separately, not one end-to-end run:** 4 real bike ride-offs + 1 false vandalism from these rules; 0 from the video
+  fall model (its only firings were on the moving camera, now vetoed; live path); 6 real "camera moved" alerts from
+  the camera-health rules (unchanged, pan-tilt camera). False instant alerts: 1 in 7.67 h (0.13/h). The light
+  profile on the same footage: 2 false in 7.67 h before its bike fix (0.37/h on the first split, 0 on fresh).
+- Not done: one end-to-end run of the full accuracy pipeline (video models + veto + camera health) over these clips.
+

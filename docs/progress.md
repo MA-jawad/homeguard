@@ -58,9 +58,15 @@ New instructions (2026-11-14 evening): cap the day fine-tune, move on to the nig
     2 -> 2 (those come ~7 s after the camera stopped: my earlier "4 of 6 were camera movement" was 2 of 6).
   - [x] Night evaluator dry run: its own mAP equals Ultralytics' val on 4,654 images (0.5519 vs 0.5519), so its
     built-in consistency check will not stop the unattended chain.
-  - [ ] Still to come, chained: night_x960 (training), mixed_x960, night val choice + the one test; MEVA budget with
-    the accuracy models and the veto (cache job running, then the G339 rebuild, motion files, seats, rules runs);
-    then the final ship table in evidence_map / limitations / interview pack.
+  - [x] MEVA with the accuracy models (x@960 + x-pose) and the veto, rule replay (side queue finished 11:09; the 7
+    pan-tilt clips were rebuilt veto-free first). Instant alerts, every one checked by eye: test 5 in 2.67 h = 4 REAL
+    bike ride-offs (the light profile found 1) + 1 false vandalism (a driver seen through a windscreen); dev 1 false
+    climbing (raised arms); fresh 0 in 5 h. The veto changes nothing at rule level on these splits; its effect is on
+    the video fall model. Baseline rows re-run the same day. metrics.md, evidence_map, limitations, interview pack.
+  - [ ] Still to come, chained: `night_x960` (epoch 11 of 20, best val 0.5367 at epoch 7; it stops when the best is 5
+    epochs back), `mixed_x960`, the night val choice and the one test; then the night rows of the ship table.
+    Not done and not queued: one end-to-end run of the whole accuracy pipeline (video models + veto + camera health)
+    over the MEVA clips; the budget above is a sum of parts measured separately.
 
 ## Batch 2026-11-14: audit after the shutdown, trainings resumed (in progress)
   - [x] Audit: the PC was shut down 2026-11-11 09:04 (orderly, system log) and was off most of Nov 11-14; not a tmux
