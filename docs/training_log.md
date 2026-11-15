@@ -19,3 +19,4 @@ and are for selection only; test numbers are in `docs/metrics.md`.
 | night_x960 | done | 12/20 | 2026-11-15 12:05 |  | val mAP50-95 0.5367 @ ep 7 | night: from the shipped day model, ExDark(12 cls)+NightOwls only; stopped: training ended (all epochs, or Ultralytics' early stopping) |
 | mixed_x960 | done | 6/20 | 2026-11-15 18:54 |  | val mAP50-95 0.5473 @ ep 1 | mixed: from the shipped day model, night + an equal fixed draw of day images; stopped: training ended (all epochs, or Ultralytics' early stopping) |
 | night_choice | done |  | 2026-11-15 19:20 | ships day | {"night": {"day": 0.372, "night": 0.4821, "mixed": 0.4219, "routed": 0.4748}, "day": {"day": 0.5519, "night": 0.3379, "mixed": 0.5373, "routed": 0.5185}} | router grey<89.0, bal. acc 0.867 (val) |
+| night_test | done |  | 2026-11-15 19:49 | {"day_as_day": 0.818, "night_as_night": 0.9302} |  | test scored once |
