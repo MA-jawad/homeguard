@@ -1698,7 +1698,7 @@ Every split here was used before: comparison only, nothing tuned.
 | Split (hours) | Model set | Instant alerts | per h | Digest per h | Fight GRU review items per h |
 |---|---|---|---|---|---|
 | dev_seen + dev_labelled (2.83 h) | light (m@640, s-pose) | 0 | 0 | 45.9 | 12.4 |
-| | **accuracy (x@960, x-pose)** | 1 (climbing, false) | 0.35 | 44.4 | 10.9 |
+| | **accuracy (x@960, x-pose)** | 1 (climbing, false) | 0.35 | 44.5 | 10.9 |
 | test_unseen + test_seen_cameras (2.67 h) | light | 1 (bike ride-off, real) | 0.37 | 48.0 | 14.2 |
 | | **accuracy** | 5 (4 bike ride-offs, all real; 1 vandalism, false) | 1.87 | 55.5 | 12.4 |
 | fresh (5.0 h) | light (full pipeline 2026-11-08, for reference) | 0 from these rules | 0 | 12.0 | 0.4 |
