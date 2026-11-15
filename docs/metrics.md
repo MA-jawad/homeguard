@@ -1788,3 +1788,58 @@ Reading:
   listed in docs/decisions.md.
 - Not measured: night CCTV video. ExDark is photos; NightOwls is a car camera at night.
 
+## Two false alerts fixed on evidence that is not the splits they appeared on (2026-11-15)
+
+The two new false instant alerts of the accuracy models (a raised-arms "climb", MEVA dev; a driver seen through a
+windscreen read as "vandalism", MEVA test) were NOT fixed by re-running those clips. New look-alike and event cases
+were added to the recall suite first, shown to reproduce the errors with the old rules, then the rules were changed.
+Lab PC, CPU only (rules on skeletons, no models). Commands: `uv run --no-sync python scripts/recall_suite.py synthetic`
+/ `semi`; the before/after pair below ran the same 20 synthetic draws (seeds 1000-1019) and the same semi-synthetic
+clips with the three rule files of commit e5be8f9 ("before") and with the new ones. Raw:
+`~/hg-data/logs/recall_climb_vandal_{before,after}_20261115.json`.
+
+Causes, from the numbers of the dev clip (accuracy cache, 2018-03-07 17:00 G508, track 2):
+- **Climbing:** a passer-by hid the person's legs. The detector's box bottom jumped from y 694 to 585 in 0.2 s
+  (+0.6 body heights) while the hip keypoints moved 14 px (0.05). The rule only looked at the box bottom.
+- **Vandalism:** the rule asks for hands moving faster than 3 body heights a second on a vehicle. A driver's "body" is
+  a small box in the window area that travels with the car.
+
+Changes: (1) `climbing()` now also needs the HIPS to rise by more than 0.2 of the tallest box of the second, besides
+the feet's 0.3 (`vision/actions.py`); (2) a person whose box is surrounded by a car / truck / bus box is left out of
+every skeleton rule (`events/geometry.py inside_vehicle`: >= 90 % inside, top >= 10 % of the vehicle's height below
+its top, bottom >= 15 % above its bottom; `RuleEngine.on_actions`).
+
+| Evidence | Rule | Scenario | Kind | Before | After |
+|---|---|---|---|---|---|
+| synthetic | climbing | climb_gate | event | 17/20 | 17/20 |
+| synthetic | climbing | walk_up_stairs | look-alike | 0/20 | 0/20 |
+| synthetic | climbing | reach_up_shelf | look-alike | 0/20 | 0/20 |
+| synthetic | climbing | jump_hands_up | look-alike | 0/20 | 0/20 |
+| synthetic | climbing | **arms_up_legs_hidden** (new) | look-alike | **20/20** | **0/20** |
+| synthetic | climbing | stand_up_and_stretch (new) | look-alike | 0/20 | 0/20 |
+| synthetic | vandalism | hit_parked_car (new) | event | 20/20 | 20/20 |
+| synthetic | vandalism | **driver_in_moving_car** (new) | look-alike | **20/20** | **0/20** |
+| synthetic | vandalism | **passenger_waving_in_parked_car** (new) | look-alike | **20/20** | **0/20** |
+| semi (real dev skeletons) | climbing | real_walker_climbs | event | 27/30 | 27/30 |
+| semi | climbing | **real_person_arms_up_legs_hidden** (new) | look-alike | **28/28** | **0/28** |
+| semi (real dev skeletons + real dev car tracks) | vandalism | real_person_hits_parked_car (new) | event | 23/30 | 23/30 |
+| semi | vandalism | **real_person_in_moving_car** (new) | look-alike | **13/25** | **0/25** |
+| semi | vandalism | **real_person_waving_in_parked_car** (new) | look-alike | **30/30** | **0/30** |
+| semi | bike_moved, crouching_at_door, fall (6 scenarios) | | | unchanged | unchanged |
+
+- **Recall on the existing climb evidence is not lost:** synthetic 17/20 and semi-synthetic 27/30, both as before.
+  With the hip threshold at 0.3 (the same as the feet) one of the 30 real-skeleton climbs was lost (hip keypoints
+  jitter more than a box edge); 0.2 loses none and still rejects all 28 look-alikes. That number was chosen on these
+  dev-sourced clips. The dev clip's own value is 0.05.
+- **Dev replay after the change** (`scripts/meva_rules_eval.py dev_seen dev_labelled`, 2.83 h): accuracy models
+  instant alerts 1 -> 0 (the false climb is gone), light models 0 -> 0; digest and review counts identical.
+- **"Inside a vehicle" on real dev footage:** of 548,081 person boxes in the dev caches (accuracy models), 47 (0.01 %)
+  are surrounded by a car box, 4 tracks for half a second or more; looked at, those four are people standing behind
+  or at a vehicle, not drivers. So the exclusion costs almost nothing on dev, and dev holds NO real driver example:
+  the evidence that it catches drivers is synthetic and semi-synthetic only.
+- **Not done on purpose:** the two fixes were not re-run on the MEVA test clip that showed the vandalism error
+  (that split is used up). The clean final set (configs/eval/meva_final_split.yaml) will show whether they hold.
+- `homeguard selftest --recall` now also plays the five new scenarios and the vandalism rule: PASS (27 rows).
+- Known limits that remain: vandalism by someone standing on the far side of a tall van (only the head shows, inside
+  the van's box) is now left out; a slow climb under 0.3 body heights a second is still missed (3 of 30, 3 of 20).
+

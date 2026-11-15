@@ -293,17 +293,39 @@ def still_down(p: Person, getting_up_ratio: float = 1.2) -> bool:
     return (p.box[3] - p.box[1]) / max(p.box[2] - p.box[0], 1.0) < getting_up_ratio
 
 
-def climbing(track: list[Person], fps: float = FPS) -> bool:
-    """Climbing a wall or gate: for at least a second the feet rise (image y goes up) while the hands
-    are above the head, with little sideways movement. Walking up stairs keeps the hands low."""
+def hip_y(p: Person) -> float | None:
+    """Image y of the hips (mean of the hip keypoints that are visible), or None when neither is."""
+    seen = p.kps[list(HIPS), 2] >= 0.3
+    return float(p.kps[list(HIPS), 1][seen].mean()) if seen.any() else None
+
+
+def climbing(track: list[Person], fps: float = FPS, min_hip_rise: float = 0.2) -> bool:
+    """Climbing a wall or gate: for at least a second the BODY rises while the hands are above the head, with little
+    sideways movement. Walking up stairs keeps the hands low.
+
+    "The body rises" is checked twice, and both must hold within the second:
+    - the FEET (bottom of the box) go up by more than 0.3 body heights, exactly as before 2026-11-15;
+    - the HIPS (keypoints) go up by more than min_hip_rise of the tallest box of that second.
+    Feet alone are not enough: when somebody walks in front of a person, the detector's box loses the legs and its
+    bottom jumps up although nobody moved. With raised arms that was a false "climbing" alert (MEVA dev: box bottom
+    +0.6 body heights in 0.2 s, hips +0.05). Hips alone are not enough either: standing up from a squat and
+    stretching lifts the hips, not the feet.
+    Why 0.2 and the tallest box: hip keypoints jitter more than a box edge, so they are asked for less than the feet
+    (with 0.3 one real-skeleton climb of 30 was lost, with 0.2 none: dev sources); and a box cut short by an occluder
+    must not make a small hip movement look large. No visible hips at the start or the end of the second = no
+    evidence = not climbing."""
     n = int(fps)
     if len(track) < n:
         return False
     recent = track[-n:]
-    rise = (recent[0].box[3] - recent[-1].box[3]) / body_height(recent[-1])
-    sideways = abs((recent[-1].box[0] + recent[-1].box[2]) - (recent[0].box[0] + recent[0].box[2])) / 2 / body_height(recent[-1])
+    height = body_height(recent[-1])
+    feet_rise = (recent[0].box[3] - recent[-1].box[3]) / height
+    hips_before, hips_now = hip_y(recent[0]), hip_y(recent[-1])
+    tallest = max(body_height(p) for p in recent)
+    hips_rise = (hips_before - hips_now) / tallest if hips_before is not None and hips_now is not None else 0.0
+    sideways = abs((recent[-1].box[0] + recent[-1].box[2]) - (recent[0].box[0] + recent[0].box[2])) / 2 / height
     hands_up = np.mean([hands_above_head(p) for p in recent])
-    return bool(rise > 0.3 and hands_up >= 0.5 and sideways < 0.5)
+    return bool(feet_rise > 0.3 and hips_rise > min_hip_rise and hands_up >= 0.5 and sideways < 0.5)
 
 
 # ---- learned fall model (training/train_fall_gru.py) -------------------------------------------------

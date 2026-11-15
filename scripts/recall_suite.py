@@ -27,7 +27,7 @@ from homeguard.config import REPO_ROOT, data_dir
 from homeguard.evaluation import DAY_START, machine_line, markdown_table, write_metrics_section
 from homeguard.recall_scenarios import found, run_scenario
 
-SUITE_RULES = ("crouching_at_door", "climbing", "fall", "bike_moved")
+SUITE_RULES = ("crouching_at_door", "climbing", "fall", "bike_moved", "vandalism")
 
 
 def score(scenarios, evidence: str, monitor_args: dict | None = None) -> list[dict]:

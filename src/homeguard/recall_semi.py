@@ -9,6 +9,12 @@ days), and only the event is made up:
           10 % of its lowest) played back and forth to last 6-12 s. One person only, so this is weak evidence of anything but timing;
 - bike:   a real parked bicycle track, a real person moved next to it, then both leave together (ridden off),
           or the bike vanishes (lost by the detector while carried), or a control where the person only hides it.
+Added 2026-11-15 for two false alerts seen on real footage (the clip of the first one is not used as a source):
+- arms up, legs hidden: a real person in place, wrists and elbows moved above the head, then for 2-4 s the box cut
+          just under the hips and the leg keypoints' confidence taken away (a passer-by in front): must NOT be a climb;
+- at a car: a real parked car track from dev; the real person stands at it and their wrists strike it (vandalism
+          event), or only their head, shoulders and arms are kept, shrunk and put in the car's window area, with
+          a parked car (hands waving) or a real MOVING car track (the driver): must NOT be vandalism.
 """
 
 from __future__ import annotations
@@ -20,13 +26,14 @@ import numpy as np
 
 from homeguard import eval_models
 from homeguard.config import CONFIG_DIR, data_dir, load_yaml
-from homeguard.recall_scenarios import BIKE_ID, Scenario, found, run_scenario
+from homeguard.recall_scenarios import BIKE_ID, CAR_ID, LEGS, Scenario, found, run_scenario
 from homeguard.replay import load_cache
 from homeguard.synth import Scene
 from homeguard.vision.actions import Person, body_height, upright
 
 DEV = ("dev_seen", "dev_labelled")
 REAL_CROUCH = ("2018-03-07.16-55-00.17-00-00.bus.G340", 29, 90.8, 92.4)  # configs/eval/meva_crouch_labels.yaml
+FALSE_CLIMB_CLIP = "2018-03-07.17-00-00.17-05-00.bus.G508"   # where the false climbing alert was: not a source
 
 
 @dataclass
@@ -224,10 +231,149 @@ def semi_bike(bike: tuple, w: Walker, rng, mode: str) -> Scenario:
     return Scenario(s.name, "bike_moved", False, s, None, note=stem.split(".")[-1])
 
 
+def find_cars(max_each: int = 6) -> tuple[list[tuple], list[tuple]]:
+    """Real car tracks from the dev cache: PARKED (still for 30 s, at least 150 px wide) and MOVING (a 4 s stretch in
+    which the box travels more than a fifth of the picture width). Each: (clip, width, height, boxes at 10 fps)."""
+    parked, moving = [], []
+    for stem in dev_stems():
+        cache = load_cache(eval_models.cache_dir("meva") / f"{stem}.pkl.gz")
+        tracks: dict[int, list] = {}
+        for f in cache.frames:
+            for tid, name, box in f.tracks:
+                if name == "car":
+                    tracks.setdefault(tid, []).append((f.t, np.asarray(box, np.float32)))
+        took_parked = took_moving = False
+        for seq in tracks.values():
+            b = np.array([x[1] for x in seq])
+            if len(b) < 40 or b[0, 2] - b[0, 0] < 150:
+                continue
+            cx = (b[:, 0] + b[:, 2]) / 2
+            if not took_parked and len(b) >= 300 and np.abs(b[:300] - b[0]).max() < 0.02 * cache.width:
+                parked.append((stem, cache.width, cache.height, b[:300]))
+                took_parked = True
+            for start in range(0, len(b) - 40, 10):
+                gap = seq[start + 40][0] - seq[start][0]
+                if not took_moving and gap < 4.3 and abs(cx[start + 40] - cx[start]) > 0.2 * cache.width:
+                    moving.append((stem, cache.width, cache.height, b[start:start + 40]))
+                    took_moving = True
+    return parked[:max_each], moving[:max_each]
+
+
+def _raise_arms(kps: np.ndarray, h: float, rng) -> np.ndarray:
+    """The same edit as in semi_climb: elbows and wrists moved above the head."""
+    k = kps.copy()
+    nose = k[0, :2] if k[0, 2] >= 0.3 else k[5:7, :2].mean(0) - [0, 0.15 * h]
+    for side, (elbow, wrist) in enumerate(((7, 9), (8, 10))):
+        dx = (-1) ** side * 0.08 * h
+        k[elbow, :2] = nose + [dx, -0.15 * h] + rng.normal(0, 2, 2)
+        k[wrist, :2] = nose + [dx, -0.35 * h] + rng.normal(0, 2, 2)
+        k[[elbow, wrist], 2] = np.maximum(k[[elbow, wrist], 2], 0.5)
+    return k
+
+
+def semi_arms_up_legs_hidden(w: Walker, rng) -> Scenario:
+    s = _scene("real_person_arms_up_legs_hidden", w)
+    h = body_height(Person(1, w.frames[-1][0], w.frames[-1][1]))
+    hidden = round(float(rng.uniform(2.0, 4.0)) * 10)
+    for i, (box, kps) in enumerate(_frames_in_place(w, 20 + hidden + 20)):
+        k = _raise_arms(kps, h, rng)
+        b = box.copy()
+        b[1] = min(b[1], k[[9, 10], 1].min() - 5)
+        if 20 <= i < 20 + hidden:      # a passer-by in front: no legs in the box, no confident leg keypoints
+            hips = k[[11, 12], 1][k[[11, 12], 2] >= 0.3]
+            b[3] = (hips.mean() if len(hips) else (b[1] + b[3]) / 2) + 0.08 * h
+            k[list(LEGS), 2] = rng.uniform(0.03, 0.15, 4)
+        s.frame([Person(1, b.astype(np.float32), k.astype(np.float32))])
+    return Scenario(s.name, "climbing", False, s, None, note=w.clip.split(".")[-1])
+
+
+def _place_at(w: Walker, target_foot: np.ndarray, height_px: float):
+    """A function that moves one of the walker's frames so the feet stand at target_foot and the body is height_px tall."""
+    ref_box = w.frames[-1][0]
+    foot = np.array([(ref_box[0] + ref_box[2]) / 2, ref_box[3]])
+    scale = height_px / max(float(ref_box[3] - ref_box[1]), 1.0)
+
+    def place(box, kps):
+        k = kps.copy()
+        k[:, :2] = (kps[:, :2] - foot) * scale + target_foot
+        b = np.r_[(box[:2] - foot) * scale + target_foot, (box[2:] - foot) * scale + target_foot]
+        return b.astype(np.float32), k.astype(np.float32)
+    return place
+
+
+def semi_hit_parked_car(car: tuple, w: Walker, rng) -> Scenario:
+    """The real person stands at the real parked car (feet on the ground just in front of it, head above its roof)
+    and strikes it: the wrists jump between two points on the car body 10 times a second for 2-4 s."""
+    stem, width, height, boxes = car
+    s = Scene("real_person_hits_parked_car", width, height)
+    cb = boxes[0]
+    car_h = cb[3] - cb[1]
+    place = _place_at(w, np.array([(cb[0] + cb[2]) / 2, cb[3] + 0.05 * car_h]), 1.25 * car_h)
+    still = _frames_in_place(w, 100)
+    for i in range(20):
+        b, k = place(*still[i])
+        s.frame([Person(1, b, k)], [(CAR_ID, "car", tuple(map(float, boxes[i % len(boxes)])))])
+    t0 = s.t
+    for i in range(round(float(rng.uniform(2.0, 4.0)) * 10)):
+        b, k = place(*still[20 + i])
+        chest = k[5:7, :2].mean(0)
+        reach = np.array([0.3 * car_h, 0.0]) if i % 2 else np.array([0.05 * car_h, 0.45 * car_h])
+        for side, wrist in enumerate((9, 10)):
+            k[wrist, :2] = chest + reach + [0, 6 * side] + rng.normal(0, 2, 2)
+            k[wrist, 2] = max(k[wrist, 2], 0.5)
+        s.frame([Person(1, b, k)], [(CAR_ID, "car", tuple(map(float, boxes[(20 + i) % len(boxes)])))])
+    t1 = s.t
+    for i in range(20):
+        b, k = place(*still[60 + i])
+        s.frame([Person(1, b, k)], [(CAR_ID, "car", tuple(map(float, boxes[i % len(boxes)])))])
+    return Scenario(s.name, "vandalism", True, s, (t0, t1 + 1.0), note=stem.split(".")[-1])
+
+
+def semi_person_inside_car(car: tuple, w: Walker, rng, moving: bool) -> Scenario:
+    """Head, shoulders and arms of the real person, shrunk and put in the window area of a real car track. Parked car:
+    the hands wave fast. Moving car: nothing is edited, the person simply travels with the car (a driver)."""
+    stem, width, height, boxes = car
+    s = Scene("real_person_in_moving_car" if moving else "real_person_waving_in_parked_car", width, height)
+    still = _frames_in_place(w, len(boxes))
+    upper = list(range(11))
+    for i, cb in enumerate(boxes):
+        car_h, car_w = cb[3] - cb[1], cb[2] - cb[0]
+        box, kps = still[i]
+        k = kps.copy()
+        seen = k[upper, 2] >= 0.3
+        if not seen.any():
+            seen = np.ones(len(upper), bool)
+        span = max(float(np.ptp(k[upper, 1][seen])), 1.0)
+        scale = 0.3 * car_h / span                                     # head-to-elbows fills ~30 % of the car's height
+        centre = np.array([cb[0] + 0.55 * car_w, cb[1] + 0.42 * car_h])
+        k[:, :2] = (k[:, :2] - k[upper, :2][seen].mean(0)) * scale + centre
+        k[11:, 2] = rng.uniform(0.02, 0.1, 6)                         # hips and legs: hidden by the car body
+        if not moving:                                                # waving: wrists jump 10 times a second
+            sway = 0.12 * car_h * (1 if i % 2 else -1)
+            k[[9, 10], 0] += sway
+            k[[9, 10], 2] = np.maximum(k[[9, 10], 2], 0.5)
+        pts = k[upper, :2][seen]
+        b = np.array([pts[:, 0].min() - 4, pts[:, 1].min() - 4, pts[:, 0].max() + 4, pts[:, 1].max() + 4], np.float32)
+        s.frame([Person(1, b, k.astype(np.float32))], [(CAR_ID, "car", tuple(map(float, cb)))])
+    return Scenario(s.name, "vandalism", False, s, None, note=stem.split(".")[-1])
+
+
 def semi_synthetic() -> list[dict]:
     walkers, bikes, crouch = find_sources()
     rng = np.random.default_rng(1)
     scenarios = [semi_fall(w, rng) for w in walkers] + [semi_climb(w, rng) for w in walkers]
+    # 2026-11-15, with their own random stream so every earlier scenario keeps its draw.
+    rng_new = np.random.default_rng(2)
+    others = [w for w in walkers if w.clip != FALSE_CLIMB_CLIP]
+    scenarios += [semi_arms_up_legs_hidden(w, rng_new) for w in others]
+    parked_cars, moving_cars = find_cars()
+    for i, car in enumerate(parked_cars):
+        for j in range(5):
+            w = others[(5 * i + j) % len(others)]
+            scenarios += [semi_hit_parked_car(car, w, rng_new), semi_person_inside_car(car, w, rng_new, moving=False)]
+    for i, car in enumerate(moving_cars):
+        for j in range(5):
+            scenarios.append(semi_person_inside_car(car, others[(5 * i + j + 2) % len(others)], rng_new, moving=True))
     if crouch:
         scenarios += [semi_crouch(crouch, float(h)) for h in rng.uniform(6, 12, 10)]
         scenarios += [semi_crouch(crouch, float(h)) for h in rng.uniform(2, 3, 10)]

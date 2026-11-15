@@ -328,7 +328,7 @@ def hit_parked_car(rng) -> Scenario:
     hold(s, v, STAND, 1.0, objects=car)
     t0 = s.t
     for i in range(round(float(rng.uniform(2.0, 4.0)) * s.fps)):
-        s.frame([skeleton(replace(STAND, arm_deg=20 if i % 2 else 80), v)], car)
+        s.frame([skeleton(replace(STAND, arm_deg=0 if i % 2 else 88), v)], car)   # full swings, 5 a second
     t1 = s.t
     hold(s, v, STAND, 2.0, objects=car)
     return Scenario("hit_parked_car", "vandalism", True, s, (t0, t1 + 1.0))
@@ -376,12 +376,11 @@ SCENARIOS = [crouch_at_door, tie_shoe, waist_bend, lambda r: sit(r, True), lambd
              climb, stairs, reach_up, jump,
              bike_ridden_off, bike_carried_off_lost, bike_walk_past, bike_occluded, lambda r: bike_occluded(r, True),
              # Added 2026-11-08 (furniture zones); at the end so the earlier scenarios keep their random seeds.
-             lie_down_on_bed, fall_beside_bed, fall_onto_bed]
-# Written 2026-11-15, NOT yet in SCENARIOS: with today's rules arms_up_legs_hidden fires 20/20 and the two
-# in-car look-alikes 20/20 (they reproduce the two false alerts), and hit_parked_car is found only 8/20. They join
-# the suite and the selftest together with the rule fixes (step C, in progress).
-PENDING_SCENARIOS = [arms_up_legs_hidden, stand_up_and_stretch, hit_parked_car, driver_in_moving_car,
-                     passenger_waving_in_parked_car]
+             lie_down_on_bed, fall_beside_bed, fall_onto_bed,
+             # Added 2026-11-15 (two false alerts on real footage; the vandalism rule joins the suite). Before the
+             # rule fixes of that day the three look-alikes among them fired 20/20 each.
+             arms_up_legs_hidden, stand_up_and_stretch, hit_parked_car, driver_in_moving_car,
+             passenger_waving_in_parked_car]
 
 
 def draw_all(variants: int, seed: int = 0) -> list[Scenario]:
@@ -426,7 +425,7 @@ def selftest(variants: int = 10, seed: int = 0, rules_path=None) -> tuple[bool, 
 
     import yaml
     data = yaml.safe_load(Path(rules_path or RULES).read_text())
-    tested = {sc_rule for sc_rule in ("crouching_at_door", "climbing", "fall", "bike_moved")}
+    tested = {sc_rule for sc_rule in ("crouching_at_door", "climbing", "fall", "bike_moved", "vandalism")}
     present = {r["id"] for r in data.get("rules", [])}
     # Keep only the tested rules: the others are not scored here, and their zones live on the user's cameras,
     # which the test zones file does not have (found by the fresh-clone test: selftest crashed right after init).

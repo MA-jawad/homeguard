@@ -380,3 +380,60 @@ def test_bare_yaml_off_and_bad_values():
     (d / "r.yaml").write_text("rules:\n  - {id: f, type: action, action: fall, furniture: sometimes}\n")
     with pytest.raises(ConfigError, match="furniture"):
         load_rules(d / "r.yaml", d / "z.yaml")
+
+
+# ---- 2026-11-15: two false alerts seen on real footage ------------------------------------------------------------
+
+def _standing(top: float, bottom: float, hips_y: float, hands_up: bool = True, legs_conf: float = 0.9) -> Person:
+    """A person 100 px wide: box from top to bottom, hips at hips_y, both wrists above or below the head."""
+    k = np.zeros((17, 3), np.float32)
+    k[:, 2] = 0.9
+    k[0:5, :2] = [350, top + 40]                                 # nose, eyes, ears
+    k[[5, 6], 1] = top + 70                                      # shoulders
+    k[[9, 10], :2] = [[340, top + 5 if hands_up else top + 150], [360, top + 5 if hands_up else top + 150]]
+    k[[11, 12], :2] = [[340, hips_y], [360, hips_y]]
+    k[[13, 14, 15, 16], 2] = legs_conf
+    return Person(1, np.array([300, top, 400, bottom], np.float32), k)
+
+
+def test_climbing_needs_the_hips_to_rise_not_only_the_bottom_of_the_box():
+    from homeguard.vision.actions import climbing
+
+    # A real climb: box, feet and hips all go up 12 px a frame (0.4 body heights a second), hands up.
+    climb = [_standing(400 - 12 * i, 700 - 12 * i, 560 - 12 * i) for i in range(12)]
+    assert climbing(climb)
+    # Somebody walks in front: the box suddenly ends at the hips, the hips stay where they were (MEVA dev, 2026-11-15).
+    hidden = [_standing(400, 700, 560)] * 6 + [_standing(400, 590, 558, legs_conf=0.05)] * 6
+    assert not climbing(hidden)
+    # No visible hips at all: no evidence, so no climb.
+    blind = [_standing(400 - 12 * i, 700 - 12 * i, 560 - 12 * i) for i in range(12)]
+    for p in blind:
+        p.kps[[11, 12], 2] = 0.1
+    assert not climbing(blind)
+
+
+def test_inside_vehicle_means_surrounded_by_the_car_not_standing_at_it():
+    from homeguard.events.geometry import inside_vehicle
+
+    car = (100, 300, 700, 560)                                   # 600 x 260
+    assert inside_vehicle((380, 370, 450, 440), car)             # a driver's head and shoulders in the window area
+    assert not inside_vehicle((380, 250, 460, 580), car)         # standing in front: head above the roof, feet on the ground
+    assert not inside_vehicle((380, 280, 450, 420), car)         # behind the car: the head shows above the roof
+    assert not inside_vehicle((380, 420, 450, 570), car)         # crouching at the door: feet below the car's bottom edge
+    assert not inside_vehicle((650, 370, 760, 440), car)         # only half inside the car's box
+    assert not inside_vehicle((800, 370, 870, 440), car)         # somewhere else
+
+
+def test_people_inside_a_vehicle_are_left_out_of_the_skeleton_rules():
+    rule = Rule("vandalism", "vandalism", "cam", severity="high", min_score=3.0, debounce_s=0.2)
+    car = TrackObs(7, "car", (100, 300, 700, 560))
+    at_car = TrackObs(1, "person", (380, 250, 460, 580))         # standing in front of it, hands on it
+    driver = TrackObs(2, "person", (380, 370, 450, 440))         # head and shoulders in the window area
+    vandal = [([Obs("fast_limb", (1,), 5.0, ((420.0, 400.0),))], [at_car, car])] * 4
+    inside = [([Obs("fast_limb", (2,), 5.0, ((420.0, 420.0),))], [driver, car])] * 4
+    assert [e.track_id for e in run(engine(rule), vandal)] == [1]
+    assert run(engine(rule), inside) == []
+    # The same holds for an action rule: a "fall" of someone inside a car is not reported.
+    fall = Rule("fall", "action", "cam", action="fall", severity="high", debounce_s=0.2)
+    assert run(engine(fall), [([Obs("fall", (2,))], [driver, car])] * 4) == []
+    assert len(run(engine(fall), [([Obs("fall", (1,))], [at_car, car])] * 4)) == 1

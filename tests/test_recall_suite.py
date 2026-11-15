@@ -15,7 +15,8 @@ def draws(make, n=3):
     return [make(np.random.default_rng(100 + i)) for i in range(n)]
 
 
-@pytest.mark.parametrize("make", [R.crouch_at_door, R.fall, R.climb, R.bike_ridden_off, R.bike_carried_off_lost])
+@pytest.mark.parametrize("make", [R.crouch_at_door, R.fall, R.climb, R.bike_ridden_off, R.bike_carried_off_lost,
+                                  R.hit_parked_car])
 def test_rule_fires_on_its_event(make):
     hits = [R.found(sc, R.run_scenario(sc)) for sc in draws(make)]
     assert sum(hits) >= 2, hits  # random views include hard ones; most must be found
@@ -23,7 +24,10 @@ def test_rule_fires_on_its_event(make):
 
 @pytest.mark.parametrize("make", [R.tie_shoe, R.waist_bend, lambda r: R.sit(r, True), R.lie_down_slowly, R.sit_down,
                                   R.stairs, R.reach_up, R.jump, R.bike_walk_past, R.bike_occluded,
-                                  lambda r: R.bike_occluded(r, True)])
+                                  lambda r: R.bike_occluded(r, True),
+                                  # 2026-11-15: both fired on real footage before the fixes
+                                  R.arms_up_legs_hidden, R.stand_up_and_stretch, R.driver_in_moving_car,
+                                  R.passenger_waving_in_parked_car])
 def test_rule_quiet_on_look_alike(make):
     assert not any(R.found(sc, R.run_scenario(sc)) for sc in draws(make))
 

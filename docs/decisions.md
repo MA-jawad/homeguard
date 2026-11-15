@@ -622,3 +622,20 @@ first name. Strangers: tracklets of people NOT in the gallery; any name on them 
 - **Consequence for users:** at night the detector is the day model: about 0.42 mAP on night footage against about
   0.53 by day. Night alerts stay unproven (docs/limitations.md).
 
+### 2026-11-15: Climbing needs the hips to rise; people inside a vehicle are left out of the skeleton rules
+- **Choice 1:** `climbing()` = feet rise > 0.3 body heights in a second (as before) AND hips rise > 0.2 of the tallest
+  box of that second AND hands above the head AND little sideways movement. **Alternatives:** hips only (fails on
+  "stand up from a squat and stretch": hips rise, feet do not); ignore frames whose ankle keypoints are not confident
+  (also drops real climbs seen from behind a wall); a longer debounce (the false case lasted over a second).
+- **Choice 2:** an action whose person is INSIDE a car, truck or bus box (surrounded on all sides) is dropped before
+  any `action` or `vandalism` rule sees it. **Alternatives:** require the vehicle to be parked (the live pipeline
+  already computes pose only near parked vehicles, but a passenger waving in a parked car fails the same way);
+  measure wrist speed relative to the shoulders instead of in the picture (better physics, and it would also cover a
+  jogger passing a car, but it changes every fast-limb number measured so far: left for later, written here).
+- **How they were validated:** new synthetic and semi-synthetic cases that reproduce both errors with the old rules
+  (20/20, 28/28, 13/25, 30/30) and pass with the new ones (0), with the event cases unchanged (docs/metrics.md).
+  Not by re-running the test clip that showed the vandalism error.
+- **Thresholds:** 0.2 for the hips was chosen on dev-sourced semi-synthetic clips (0.3 lost one climb in 30). The
+  three "surrounded" margins (90 %, 10 %, 15 %) were set from geometry before any run and checked on dev footage
+  only for how rarely they apply (0.01 % of person boxes).
+

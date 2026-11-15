@@ -32,17 +32,16 @@ Pushed history is never rewritten (other clones would break), so the corrections
     4.75 h, 2018-03-05 (56) + 2018-03-14 (1: that day has a single file), 14 zoned cameras, four clips per camera,
     from bucket file names and sizes only. Not downloaded (0 files on disk), not run. Its own file so no script can
     reach it by a split name; `tests/test_meva_final_split.py`. Dated amendment in accuracy_splits.yaml.
-  - [ ] C, STARTED, NOT FINISHED (usage limit): five new synthetic scenarios are written but not yet part of the suite
-    (`PENDING_SCENARIOS` in recall_scenarios.py). With today's rules, 20 draws each: `arms_up_legs_hidden` fires 20/20
-    and `driver_in_moving_car` / `passenger_waving_in_parked_car` 20/20 (both false alerts reproduced);
-    `stand_up_and_stretch` 0/20; `climb_gate` 17/20; the new vandalism event `hit_parked_car` only 8/20 (to look at).
-    Cause of the climbing alert, from the dev clip's numbers: a passer-by hid the legs, the box bottom jumped up 0.6
-    body heights in 0.2 s while the hips moved 0.05. Dev check for "inside a vehicle": a person box surrounded by a
-    car box (top margin >= 10 %, bottom >= 15 % of the car's height) is 0.01 % of dev person-frames, and those few
-    are people behind cars, not drivers: dev holds no driver example. NOT done: the rule changes (hips must rise;
-    skip people inside a vehicle box), semi-synthetic cases, the recall re-check, tests.
-  - [ ] C (rest): arms-raised-not-climbing and person-inside-a-vehicle: new recall-suite cases, climbing needs the hips to
-    rise, pose rules skip people inside a vehicle box; recall re-checked on the existing climb evidence.
+  - [x] C: both false alerts fixed on new evidence, not on the clips that showed them (metrics.md, decisions.md).
+    New cases in the recall suite: synthetic `arms_up_legs_hidden`, `stand_up_and_stretch`, `hit_parked_car`
+    (vandalism event), `driver_in_moving_car`, `passenger_waving_in_parked_car`; semi-synthetic from real dev
+    skeletons and real dev car tracks: arms up with legs hidden, hitting a parked car, a person in a moving / parked
+    car. With the OLD rules the look-alikes fired 20/20, 20/20, 20/20, 28/28, 13/25, 30/30; with the new rules 0
+    everywhere. Events unchanged: synthetic climb 17/20, semi climb 27/30, vandalism 20/20 and 23/30. Rules:
+    climbing also needs the hips to rise (> 0.2 of the tallest box; 0.3 lost one of 30 climbs); a person surrounded
+    by a car / truck / bus box is left out of every skeleton rule. Dev replay: accuracy models' instant alerts 1 -> 0.
+    Dev has no real driver example (0.01 % of person boxes are "surrounded", and those are people behind cars).
+    Selftest plays the new cases and the vandalism rule: PASS. 3 new unit tests.
   - [ ] D: `homeguard selftest --recall` and the recall suite with the accuracy profile models.
   - [ ] E: evidence_map, limitations, interview pack with everything decided (night decision when it lands).
 

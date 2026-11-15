@@ -85,3 +85,22 @@ class LineSideTracker:
 
     def forget(self, key: object) -> None:
         self.last_clear.pop(key, None)
+
+
+def inside_vehicle(person_box, vehicle_box) -> bool:
+    """Is this person INSIDE the vehicle (a driver or passenger seen through the glass), not standing at it?
+
+    True when the person's box is surrounded by the vehicle's box: at least 90 % of it lies inside, its top is at
+    least 10 % of the vehicle's height below the vehicle's top, and its bottom at least 15 % above the vehicle's
+    bottom. Someone standing in front of a car has their feet on the ground, at or below the car's bottom edge;
+    someone behind it shows their head above the roof. Only a person in a seat has the car all around them.
+    Why it matters: skeleton rules measure movement in body heights, and a driver's "body" is a small box that
+    moves with the car, so every drive-by looked like fast hands on a vehicle (a false vandalism alert on MEVA).
+    Boxes are (x1, y1, x2, y2) in pixels, y growing downward."""
+    px1, py1, px2, py2 = (float(v) for v in person_box)
+    vx1, vy1, vx2, vy2 = (float(v) for v in vehicle_box)
+    area = max((px2 - px1) * (py2 - py1), 1e-6)
+    overlap = max(0.0, min(px2, vx2) - max(px1, vx1)) * max(0.0, min(py2, vy2) - max(py1, vy1))
+    height = vy2 - vy1
+    return overlap / area >= 0.9 and py1 - vy1 >= 0.10 * height and vy2 - py2 >= 0.15 * height
+

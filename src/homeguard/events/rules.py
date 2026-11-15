@@ -23,13 +23,14 @@ from pathlib import Path
 import numpy as np
 
 from homeguard.config import CONFIG_DIR, ConfigError, load_yaml
-from homeguard.events.geometry import LineSideTracker, Point, anchor, point_in_polygon, unit_point
+from homeguard.events.geometry import LineSideTracker, Point, anchor, inside_vehicle, point_in_polygon, unit_point
 from homeguard.events.tamper import TamperConfig, TamperMonitor
 from homeguard.events.trigger import Edge, Trigger
 
 log = logging.getLogger(__name__)
 
 FORGET_S = 600.0
+ENCLOSING_VEHICLES = ("car", "truck", "bus")   # vehicles a person can sit INSIDE (not a bicycle or motorcycle)
 RULE_TYPES = {"zone_intrusion", "line_crossing", "loitering", "object_moved",
               "camera_offline", "camera_covered", "camera_moved", "action", "vandalism"}
 ACTIONS = {"fight", "crouch", "climb", "fall", "run"}
@@ -451,6 +452,11 @@ class RuleEngine:
         ts = now.timestamp()
         by_id = {t.track_id: t for t in tracks}
         geo = self.geometry.get(camera, CameraGeometry())
+        # People sitting INSIDE a vehicle are left out of every skeleton rule: what shows of them through the glass
+        # is a small box that moves with the car, which read as fast hands on a vehicle (events/geometry.py).
+        cabins = [t.box for t in tracks if t.class_name in ENCLOSING_VEHICLES]
+        actions = [a for a in actions
+                   if not any(inside_vehicle(by_id[i].box, c) for i in a.track_ids if i in by_id for c in cabins)]
         events: list[Event] = []
         for rule in self.rules:
             if not rule.applies_to(camera) or rule.type not in ("action", "vandalism") or not self._active(rule, now):
