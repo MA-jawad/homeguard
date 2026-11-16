@@ -71,9 +71,15 @@ def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("--per-site", type=int, default=2, help="clips per site per hour folder (2 -> 16 clips)")
     parser.add_argument("--splits", action="store_true", help="also fetch every clip of configs/eval/meva_splits.yaml")
+    parser.add_argument("--file", type=Path, help="fetch every clip listed in this split file (e.g. the clean final "
+                        "set, configs/eval/meva_final_split.yaml: only when its one run is about to be made)")
     args = parser.parse_args()
     out = data_dir() / "datasets" / "meva"
     out.mkdir(parents=True, exist_ok=True)
+    if args.file:
+        listed = [c for v in load_yaml(args.file).values() for c in v]
+        fetch_all([(c["key"], c["bytes"]) for c in listed], out)
+        return
     if args.splits:
         split_clips = [c for v in load_yaml(CONFIG_DIR / "eval" / "meva_splits.yaml").values() for c in v]
         fetch_all([(c["key"], c["bytes"]) for c in split_clips], out)

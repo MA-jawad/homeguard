@@ -40,4 +40,9 @@ jobs:
   - name: accuracy_e2e_meva
     retries: 10
     cmd: uv run --no-sync python scripts/eval_long_footage.py --profile accuracy_cuda --name accuracy_e2e_20261115 --split test_unseen test_seen_cameras fresh
+  # 2026-11-16: THE clean final test, ONCE. Pre-registered clips (configs/eval/meva_final_split.yaml), the complete
+  # accuracy pipeline, code frozen in the commit that added this job. Restartable; the result file records the commit.
+  - name: final_test_meva
+    retries: 10
+    cmd: uv run --no-sync python scripts/eval_long_footage.py --profile accuracy_cuda --name final_test_20261116 --splits-file configs/eval/meva_final_split.yaml --split final
 

@@ -62,7 +62,9 @@ def main() -> int:
     parser.add_argument("--folder", type=Path, default=data_dir() / "datasets" / "meva")
     parser.add_argument("--rules", type=Path, default=REPO_ROOT / "configs" / "eval" / "meva_rules.yaml")
     parser.add_argument("--zones", type=Path, default=REPO_ROOT / "configs" / "eval" / "meva_zones.yaml")
-    parser.add_argument("--split", nargs="+", default=["dev_seen"], help="split(s) of configs/eval/meva_splits.yaml")
+    parser.add_argument("--split", nargs="+", default=["dev_seen"], help="split(s) of the splits file")
+    parser.add_argument("--splits-file", type=Path, default=CONFIG_DIR / "eval" / "meva_splits.yaml",
+                        help="the clean final set lives in its own file (configs/eval/meva_final_split.yaml) and must be named here on purpose")
     parser.add_argument("--profile", help="hardware profile (configs/profiles.yaml) whose models to run, e.g. accuracy_cuda")
     parser.add_argument("--name", help="a name for the run: makes it restartable and names the result file")
     parser.add_argument("--fps", type=float, default=10.0, help="frames per second processed (live: ~10)")
@@ -109,15 +111,25 @@ def main() -> int:
     return 0
 
 
+def code_version() -> dict:
+    """The git commit the run was made with, and whether src/, configs/ or scripts/ had uncommitted changes then:
+    a number is only as frozen as the code that produced it."""
+    import subprocess
+
+    def git(*args: str) -> str:
+        return subprocess.run(["git", "-C", str(REPO_ROOT), *args], capture_output=True, text=True).stdout.strip()
+    return {"commit": git("rev-parse", "HEAD"), "uncommitted_code_changes": bool(git("status", "--porcelain", "--", "src", "configs", "scripts"))}
+
+
 def rule_kinds_of(rule) -> str | None:
     return RULE_TO_EVENT.get((rule.type, rule.action))
 
 
 def run_all(args, rules, Pipeline, RuleEngine, load_pipeline_config) -> tuple[dict, list[Fired], float, Path]:
-    splits = load_yaml(CONFIG_DIR / "eval" / "meva_splits.yaml")
+    splits = load_yaml(args.splits_file)
     clips = [(split, args.folder / Path(c["key"]).name) for split in args.split for c in splits[split]][: args.max_clips]
     if not all(c.exists() for _, c in clips):
-        raise SystemExit(f"clips of {args.split} missing in {args.folder}; run training/download_meva.py --splits")
+        raise SystemExit(f"clips of {args.split} missing in {args.folder}; run training/download_meva.py --splits (or --file)")
     # The models of a hardware profile, resolved exactly as `homeguard run` does it (main.py).
     detector_overrides = model_overrides = None
     notes: list[str] = []
@@ -132,6 +144,7 @@ def run_all(args, rules, Pipeline, RuleEngine, load_pipeline_config) -> tuple[di
     partial = logs / f"eval_long_footage_{args.name}.partial.json" if args.name else None
     done: dict[str, dict] = json.loads(partial.read_text()) if partial and partial.exists() else {}
     loaded: dict = {}
+    version = code_version()  # read at the start: this is the code the process actually runs
     started = time.monotonic()
     for split, clip in clips:
         if clip.name in done:
@@ -158,7 +171,7 @@ def run_all(args, rules, Pipeline, RuleEngine, load_pipeline_config) -> tuple[di
     total_s = sum(c["seconds"] for c in per_clip)
     result = {"date": datetime.now().isoformat(timespec="seconds"), "machine": machine_line(),
               "command": "uv run python scripts/eval_long_footage.py " + shlex.join(sys.argv[1:]),
-              "splits": args.split, "profile": args.profile or "config defaults (light)", "profile_notes": notes,
+              "code": version, "splits_file": args.splits_file.name, "splits": args.split, "profile": args.profile or "config defaults (light)", "profile_notes": notes,
               "models_loaded": loaded, "clips": len(clips), "hours": round(total_s / 3600, 3), "fps": args.fps,
               "wall_minutes_this_session": round((time.monotonic() - started) / 60, 1), "per_clip": per_clip,
               "fired": [f.__dict__ for f in fired]}

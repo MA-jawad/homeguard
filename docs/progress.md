@@ -15,6 +15,16 @@ Pushed history is never rewritten (other clones would break), so the corrections
 | `20e040b` (2026-11-08) | "Power cut (simulated): database survives, clips mostly do not" | **Its clip numbers were wrong** ("31-49 % of events keep a clip"). The simulator dropped every file call that strace splits over two lines (common with several threads), so it under-counted losses; with the parser fixed, the same code keeps 0 % in the worst case (67-81 of ~160 events in the typical ext4 case). | `5ef49c3`: parser fixed and tested, before/after re-run with the same simulator (0/157 -> 146/146), correction noted in `docs/metrics.md`. |
 | `6a7cd8d` (2026-11-08) | "Fall recall on the held-out set ... 27/76 -> shipped 28/76" | Correct, but the shipped fall model is NOT in the repository or the download (weights stay out of git), so a fresh install uses the rule alone (27/76). | `docs/limitations.md`, start-up log line (`182106f`). |
 
+## Batch 2026-11-16: the clean final test, final report, README (in progress)
+  - [x] Code FROZEN for the final test in the commit that adds this line (its hash is in the result file and in
+    metrics.md). Nothing in src/, configs/ or scripts/ changes until the run has finished. Before the freeze only
+    plumbing was added: `eval_long_footage.py --splits-file` (the final list must be named on purpose) and a record of
+    the git commit in every result; `download_meva.py --file`. 319 tests pass, `homeguard selftest --recall` PASS.
+  - [ ] Download the 57 pre-registered clips, run the complete accuracy pipeline over them ONCE, check every alert
+    by eye, report whatever comes out; nothing is tuned afterwards.
+  - [ ] docs/final_report.md, README for a public repo, GPU hours + datasets and sizes in metrics.md, a last check
+    that nothing is running and every weight file is accounted for (checksums).
+
 ## Batch 2026-11-15 (2): your two decisions, then A-E (done 2026-11-16)
   - [x] Decision 1 recorded (decisions.md): the day fine-tune stays unshipped, deliberately; no second attempt now.
   - [x] Decision 2 recorded: run + fast-limb stay in the camera-motion veto; its only measured effect so far is the
