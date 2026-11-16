@@ -20,6 +20,12 @@ Pushed history is never rewritten (other clones would break), so the corrections
     metrics.md). Nothing in src/, configs/ or scripts/ changes until the run has finished. Before the freeze only
     plumbing was added: `eval_long_footage.py --splits-file` (the final list must be named on purpose) and a record of
     the git commit in every result; `download_meva.py --file`. 319 tests pass, `homeguard selftest --recall` PASS.
+  - [x] 57 of 57 clips downloaded AFTER the freeze commit `4861033` (sizes equal the registered ones, 8.0 GB); the one
+    run started 10:38 with the GPU idle (queue job `final_test_meva`, restartable).
+  - [x] Compute and data accounting in metrics.md: 89.2 GPU job hours in the queues (65.9 training, of which 13.0
+    produced something that ships; 23.2 evaluation), 152 GB of datasets in 18 sets. `docs/weights_manifest.md`:
+    every weight file with its role and SHA-256; 10 of 10 public models match their known hashes; 12 of 12 remaining
+    download checksums verify (41 archives were deleted after unpacking); 0 mismatches.
   - [ ] Download the 57 pre-registered clips, run the complete accuracy pipeline over them ONCE, check every alert
     by eye, report whatever comes out; nothing is tuned afterwards.
   - [ ] docs/final_report.md, README for a public repo, GPU hours + datasets and sizes in metrics.md, a last check

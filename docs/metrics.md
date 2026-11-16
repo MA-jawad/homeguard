@@ -1945,3 +1945,68 @@ Not in this number, said plainly:
 - The digest (27.5 events an hour, a person in a "driveway" zone on a busy campus) was not checked by eye.
 - A fresh pipeline per clip: nothing here tests hours of continuous running.
 
+## Compute and data used (accounting, 2026-11-16)
+
+**GPU hours.** One GPU: RTX 2000 Ada, 16 GB, 70 W, in a shared lab PC. These are WALL-CLOCK hours of GPU jobs, taken
+from the job queues' own logs (`~/hg-data/logs/run_queue*.log`, each job from its start line to the next line; the
+two jobs cut by the 2026-11-11 shutdown are counted up to the shutdown at 09:04). Several jobs often ran at once
+and another project used the same GPU part of the time, so this is not exclusive GPU time, and summing overlapping
+jobs counts those hours twice. The final-test run is added in its own section.
+
+| Training job (accuracy batch, 2026-11-10 to 16) | Hours | Result |
+|---|---|---|
+| day detector fine-tune `day_x960` (4 finished epochs = 23.7 h; the rest: a first start at the wrong batch size, the epoch lost to the shutdown, label scans) | 26.7 | not shipped |
+| night detector `night_x960` (12 epochs) | 9.8 | not shipped |
+| mixed day+night detector `mixed_x960` (6 epochs) | 6.8 | not shipped |
+| video fall / fight models, Stage B (4 fine-tunes, 5 folds + final each) | 12.4 | the two "+ HMDB-51" models ship in the accuracy profile |
+| video backbones, Stage A features (TimeSformer, MViT) | 0.6 | used to pick VideoMAE |
+| OSNet-AIN on Market-1501 (80 epochs) | 2.3 | not shipped |
+| OSNet-AIN + RandPerson (30 epochs, plus 0.65 h lost to the shutdown) | 7.4 | not shipped |
+| **Training total** | **65.9** | |
+
+| Evaluation and data-preparation jobs in the queues | Hours |
+|---|---|
+| MEVA caches with the accuracy models (126 clips) + rebuild of 7 | 8.7 |
+| end-to-end accuracy run on MEVA test + fresh (92 clips) | 6.4 |
+| pose-x MEVA dev cache and recall suite | 1.9 |
+| pseudo-labelling for the day and night training sets | 1.4 |
+| video model tests (MEVA test, fresh, GMDCSA-24) | 1.7 |
+| MEVID ReID embedding and scoring | 1.1 |
+| night choice on val + the one night test | 0.9 |
+| everything else (tracking, counting, events, seats, rule replays, ship decision; partly CPU only) | 1.1 |
+| **Evaluation / data total** | **23.2** |
+
+**Queue jobs in all: 89.2 h** (65.9 training + 23.2 evaluation). Not in the queues, timed from their own logs: the
+stock detector sweep 0.35 h, the camera-motion replay 0.5 h, the recall suite with the accuracy models 0.8 h; short
+interactive checks are not counted. Before the accuracy batch: four night fine-tunes of yolo26m, 1.3 h together
+(from their run folders' timestamps); the evaluations of phases 0-9 were not logged as GPU hours.
+Share of training time that produced something that ships: 12.4 + 0.6 = 13.0 of 65.9 h (20 %). The other 80 % bought
+the knowledge that those models should not ship.
+
+**Datasets on disk** (`~/hg-data/datasets`, 152 GB; sizes from `du --apparent-size`, 2026-11-16). All public; licences
+and what may be shown are in `docs/licenses.md`. Gated sets were not used (`docs/data_requests.md`).
+
+| Dataset | Size | Used for | Licence in one word |
+|---|---|---|---|
+| MEVID (Kitware) | 28 GB | identity handover test | not stated; evaluation only |
+| MEVA (Kitware / IARPA) | 25 GB (183 five-minute clips: dev 34, test 32, fresh 60, final 57) | false-alarm budgets, semi-synthetic sources, the final test | CC BY 4.0 |
+| CrowdHuman | 21 GB | day detector training / val / test | non-commercial |
+| COCO train2017 | 19 GB | day detector training (80 classes) and val | CC BY 4.0 annotations, Flickr images |
+| NightOwls (17,064 frames read out of the 185 GB set) | 18 GB | night detector training / val / clean test | non-commercial |
+| MOT20 | 9.5 GB | day detector training / val | CC BY-NC-SA 3.0 |
+| HMDB-51 | 8.0 GB | extra windows for the video models | CC BY 4.0 |
+| CAUCAFall | 7.9 GB | fall dev set | CC BY 4.0 |
+| RandPerson (synthetic people) | 2.8 GB | extra ReID training | Apache-2.0 repo |
+| ExDark | 2.6 GB | night training / val / (seen) test | non-commercial annotations |
+| GMDCSA-24 | 2.1 GB | fall test | CC BY 4.0 |
+| MEVA annotations | 1.8 GB | activity labels (dev only) | CC BY 4.0 |
+| COCO val2017 | 1.8 GB | detector and pose benchmarks | CC BY 4.0 annotations, Flickr images |
+| MOT17 | 0.85 GB | tracking, counting, event replay, robustness | CC BY-NC-SA 3.0 |
+| COCO train subset (3,500 images) | 0.54 GB | night attempts 2 and 3 | as COCO |
+| LFW | 0.18 GB | face verification | research use |
+| Surveillance Camera Fight | 0.17 GB | fight models | MIT repo, YouTube clips |
+| Market-1501 | 0.14 GB | ReID test and fine-tune | research use |
+
+Caches built from them: 25 GB, of which 24 GB are the decoded video windows for the video models. Run folders
+(checkpoints): 7.9 GB. Weights: 2.9 GB (manifest with checksums: `docs/weights_manifest.md`). Logs: 97 MB.
+
