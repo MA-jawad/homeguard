@@ -68,9 +68,21 @@ Libraries: from the installed packages' metadata (`importlib.metadata`, versions
 | NightOwls (University of Oxford) | **Non-commercial use only, no redistribution, cite the dataset**; derivative works allowed only as abstract representations (nightowls-dataset.org/download, read 2026-11-10). No registration | night detector training (official training) + val/test (official validation split in two by video) | No. Direct links on thor.robots.ox.ac.uk. Trained weights are non-commercial. |
 | RandPerson (Wang et al., ACM MM 2020) | Repo licence Apache-2.0; the dataset's own terms are not stated separately. **Synthetic people** (no real person) | extra ReID training source | No. Google Drive subset (132,145 images) linked from github.com/VideoObjectSearch/RandPerson. |
 | HMDB-51 (Kuehne et al., ICCV 2011) | **CC BY 4.0** (official page serre.lab.brown.edu/hmdb51.html, read 2026-11-10) | action-model fine-tune (fall_floor, punch, kick, hit, push, normal actions) | No. Official Google Drive file; the official page also lists the ZIP repack `MichiganNLP/hmdb`. Credit "HMDB51, H. Kuehne et al., CC BY 4.0". |
-| BDD100K, LLVIP, Roboflow Universe | Account or request form | **Not used** (docs/data_requests.md) | — |
+| UCF-Crime (Sultani et al., CVPR 2018) | **No licence stated by the authors** (crcv.ucf.edu/projects/real-world: only "© CRCV"; checked 2026-11-17). The copy used (Hugging Face `jinmang2/ucf_crime`, not gated) is tagged CC0-1.0 by its uploader, which is not the authors' grant. Real surveillance footage of crimes from YouTube / LiveLeak. | **Evaluation only** (vandalism, stealing, burglary, robbery, fighting, normal; 2026-11-17) | **No.** Not redistributed; no frames in the repo or docs; numbers only. |
+| Street Scene (MERL, 2019) | **CC BY-SA 4.0** (Zenodo record 10870472, checked 2026-11-17) | loitering false alarms and recall (2026-11-17) | No frames in the repo; if one is ever shown, CC BY-SA attribution and share-alike apply to that figure. |
+| CamNuvem (de Paula et al., Sensors 2022) | **No licence stated for the data** (the article is CC BY 4.0; the data are "openly available" in the authors' Google Drive folder, checked 2026-11-17). Robbery videos collected from social media. | **Evaluation only** (2026-11-17) | **No.** |
+| HMDB-51 "climb" and look-alike classes | **CC BY 4.0** (see above) | climbing rule recall on real video (2026-11-17) | No frames shown. |
+| LLVIP (Jia et al., ICCV 2021 workshop) | **Non-commercial use only**; access through a form that asks for name, email and institution (bupt-ai-cz.github.io/LLVIP, checked 2026-11-17) | **Not used**: the form needs your personal details, so it is yours to fill in (data_requests.md) | — |
+| TJU-DHD / TJU-Ped (Pang et al., IEEE TIP 2021) | Repository: MIT (code); **dataset terms not stated**. Files on a OneDrive that answers 403 without a sign-in (checked 2026-11-17) | **Not used** (data_requests.md) | — |
+| BDD100K | BSD-3-Clause toolkit; the data need a registered account on the BDD site, which did not resolve on 2026-11-17 | **Not used** (data_requests.md) | — |
+| XD-Violence (Wu et al., ECCV 2020) | **No licence stated**; videos on OneDrive (403 without sign-in) and Baidu (client and account) (checked 2026-11-17). Mostly film and YouTube footage | **Not used** (data_requests.md) | — |
+| UBI-Fights | Request form; the project site refused connections on 2026-11-16 | **Not used** (data_requests.md) | — |
+| Wall Security Dataset (IEEE DataPort, DOI 10.21227/5w0z-7y48) | **CC BY 4.0**, but downloading needs an IEEE DataPort subscription and login (checked 2026-11-17) | **Not used** (data_requests.md) | — |
+| Roboflow Universe climbing sets (e.g. "climb01") | Listed as CC BY 4.0; download needs a Roboflow account / API key; images, not video | **Not used** (data_requests.md) | — |
+| RWF-2000 | The authors ask that it NOT be redistributed; copies on other sites (incl. Roboflow) are not authorised | **Never use a mirror.** Agreement with the authors only (data_requests.md) | — |
+| NTU RGB+D 60 / 120 | Registration and approval at rose1.ntu.edu.sg | **Not used**, agreement only (data_requests.md) | — |
 | DukeMTMC-reID | Withdrawn by its authors over privacy | **Not used** | — |
-| RWF-2000, UCF-Crime, Hockey/Movies Fight, NTU RGB+D | See `docs/data_requests.md` | not used yet | — |
+| Hockey / Movies Fight | See `docs/data_requests.md` | not used | — |
 
 ## Recommended licence for this repository: **AGPL-3.0-or-later**
 

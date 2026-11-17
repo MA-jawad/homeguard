@@ -15,7 +15,18 @@ Pushed history is never rewritten (other clones would break), so the corrections
 | `20e040b` (2026-11-08) | "Power cut (simulated): database survives, clips mostly do not" | **Its clip numbers were wrong** ("31-49 % of events keep a clip"). The simulator dropped every file call that strace splits over two lines (common with several threads), so it under-counted losses; with the parser fixed, the same code keeps 0 % in the worst case (67-81 of ~160 events in the typical ext4 case). | `5ef49c3`: parser fixed and tested, before/after re-run with the same simulator (0/157 -> 146/146), correction noted in `docs/metrics.md`. |
 | `6a7cd8d` (2026-11-08) | "Fall recall on the held-out set ... 27/76 -> shipped 28/76" | Correct, but the shipped fall model is NOT in the repository or the download (weights stay out of git), so a fresh install uses the rule alone (27/76). | `docs/limitations.md`, start-up log line (`182106f`). |
 
-## Batch 2026-11-16: the clean final test, final report, README (in progress)
+## Batch 2026-11-17: night routing reopened, real-video evidence for climbing / vandalism / theft / fight (in progress)
+  - [x] Access and licences checked for every set named (licenses.md, data_requests.md with updated draft emails).
+    Reachable unattended: UCF-Crime (Hugging Face copy, no licence from the authors: evaluation only), Street Scene
+    (CC BY-SA 4.0), CamNuvem (authors' Drive, no licence: evaluation only), HMDB-51 (on disk). NOT reachable without
+    you: LLVIP (form with your details), TJU-DHD and XD-Violence (OneDrive 403 without sign-in), BDD100K (account; site
+    down), Wall Security (IEEE DataPort subscription), Roboflow (account), UBI-Fights (form; site down). RWF-2000 and
+    NTU RGB+D stay agreement-only; no mirror is used.
+  - [x] PRE-REGISTERED before any download or run: `configs/eval/real_video_splits.yaml` (climbing on HMDB-51 with an
+    official dev/test split, UCF-Crime, Street Scene, CamNuvem, and the NEW night-routing rule). decisions.md: your
+    deliberate override of the 2026-11-15 night rule for a routed setup; HMDB-51 as the climbing source.
+
+## Batch 2026-11-16: the clean final test, final report, README (done 2026-11-17)
   - [x] Code FROZEN for the final test in the commit that adds this line (its hash is in the result file and in
     metrics.md). Nothing in src/, configs/ or scripts/ changes until the run has finished. Before the freeze only
     plumbing was added: `eval_long_footage.py --splits-file` (the final list must be named on purpose) and a record of

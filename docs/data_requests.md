@@ -2,53 +2,61 @@
 
 Gated datasets that would close a measured gap in HomeGuard. Claude never works around an access process (no
 unofficial mirrors of gated data). Send each request from your **college address**; most labs only approve
-academic emails. Links checked 2026-11-08. Fill in the `[brackets]`.
+academic emails. Links checked 2026-11-08 and again 2026-11-17. Fill in the `[brackets]`.
 
 Who you are in every email: `[Your name]`, final-year student, `[Department, College, University]`; supervisor
 `[Supervisor name, email]` (copy them: it speeds up approval). Project: HomeGuard, an open-source self-hosted home
 CCTV system (non-commercial, research and teaching use). Data stays on a university machine, is never redistributed,
 and only aggregate results are published.
 
-## Priority order
+## Priority order (updated 2026-11-17)
 
-| # | Dataset | Gap it closes (docs/evidence_map.md) | How to apply | Typical wait |
+Tried unattended on 2026-11-17 and found to need YOU (an account, a form with your details, an institutional
+subscription, or the authors' agreement). Claude does not create accounts, fill forms with your personal details, or
+use unofficial mirrors of gated data.
+
+| # | Dataset | Gap it closes (docs/evidence_map.md) | What is needed from you | Typical wait |
 |---|---|---|---|---|
-| 1 | **NTU RGB+D 60 / 120** | No real crouch, fall-variety or kick/push skeletons: crouch recall is unproven on real people, fall recall is ~0.37 | Account + online form: https://rose1.ntu.edu.sg/dataset/actionRecognition/ (Login/Signup, then "Request (Account Required)", accept the Release Agreement) | days-weeks |
-| 2 | **RWF-2000** | Fight precision on real CCTV: today 2/2 review items false on unseen footage | No public process now: the repo says the videos are "currently not available" for privacy reasons. Ask the authors (GitHub issue, or the corresponding author's address on the paper, arXiv 1911.05913) | unknown |
-| 3 | **UBI-Fights** | Same as RWF-2000: 80 h of real fight / normal CCTV, frame-level labels | Google form: https://docs.google.com/forms/d/e/1FAIpQLSfAkOfiPS3tGy2MFgQAPRMIjRu8L6eBmGiqS-lHqPWSHbJmjA/viewform (from the lab page https://socia-lab.di.ubi.pt/EventDetection; academic, non-commercial; instructions arrive by email, not automatic) | days |
-| 4 | **VIRAT Video Dataset (ground, release 2.0)** | Long normal outdoor footage for false alarms per hour beyond MEVA | Click-through "VIRAT Video Dataset Usage Agreement" on https://data.kitware.com/#collection/56f56db28d777f753209ba9f/folder/56f57e748d777f753209bed6 (terms: https://viratdata.org/resources/VIRAT-Video-Data-Set-Protection-Agreement-1-4-11.pdf). Every person with access must agree. Questions: viratdata@public.kitware.com | immediate |
-| 5 | **MSMT17** | Multi-camera body re-identification (15 cameras, indoor + outdoor), to check the handover thresholds beyond Market-1501 / MEVID | Sign `RELEASE_AGREEMENT-MSMT17.pdf` (from https://www.pkuvmc.com/dataset/dataset.html) and email it to slzhang.jdl@pku.edu.cn; the link comes back by email | days |
-| 6 | **BDD100K** (night subset: ~27k night images with person / car / bike / motorcycle boxes) | Night detection: the largest licence-clear-for-research low-light set; would add road-side night scenes to ExDark + NightOwls | Free account on https://bdd-data.berkeley.edu/ (register, accept the BDD100K licence, then download "100K Images" + "Detection 2020 Labels") | immediate after sign-up |
-| 7 | **LLVIP** (15k visible + infrared pairs, night pedestrians from SURVEILLANCE cameras) | The closest public match to a night CCTV camera; also IR night mode | Form on https://bupt-ai-cz.github.io/LLVIP/ (name, email, institution, agree to the terms); the link arrives by email. Non-commercial | days |
-| 8 | **Roboflow Universe** CCTV / motorcycle sets | CCTV-angle vehicles and two-wheelers (the user asked for them) | Needs a free Roboflow account: create one, copy the API key into `.env` as `ROBOFLOW_API_KEY=...` (Claude never reads .env; the training script will). Then tell Claude which datasets (each has its own licence, check each is CC BY 4.0 or similar) | immediate |
+| 1 | **LLVIP** (15k visible + infrared pairs, night pedestrians from SURVEILLANCE cameras) | Night: no night CCTV video at all today; the closest public match, incl. IR night mode | Fill the form on https://bupt-ai-cz.github.io/LLVIP/ (name, email, institution; non-commercial). The link arrives by email in seconds. Put the archive in `~/hg-data/datasets/llvip/` | minutes |
+| 2 | **Wall Security Dataset** (456 videos, normal vs wall-crossing, day and night, 348 MB, CC BY 4.0) | Climbing: the only public set of people crossing a wall, incl. night | IEEE DataPort subscription. Check whether your college library gives institutional access (log in through it at https://ieee-dataport.org/documents/wall-security-datasetvideos); otherwise an IEEE membership includes it | minutes if the college subscribes |
+| 3 | **NTU RGB+D 60 / 120** | Real crouch, fall and fight skeletons | Register at https://rose1.ntu.edu.sg/dataset/actionRecognition/ and submit the request (draft 1 below) | days to weeks |
+| 4 | **RWF-2000** | Fight precision on real CCTV | Agreement with the authors ONLY (draft 2). **Do not use any mirror**: the authors ask that it not be redistributed, and copies such as the Roboflow one carry that warning | weeks, uncertain |
+| 5 | **UBI-Fights** (80 h, frame-level labels) | Fight recall on real CCTV | The Google form linked from http://socia-lab.di.ubi.pt/EventDetection/ (the site refused connections on 2026-11-16; try again) (draft 3) | days |
+| 6 | **TJU-DHD / TJU-Ped** (day and night traffic and campus, high resolution) | Night and day pedestrians from fixed cameras | The OneDrive links in https://github.com/tjubiit/TJU-DHD need a sign-in (403 for anonymous downloads). Open them in your browser and download, or email the maintainer for a direct link (draft 6) | days |
+| 7 | **BDD100K** (night subset ~27k images) | Night road-side scenes | Register on the BDD100K site (it did not resolve on 2026-11-17; https://bdd-data.berkeley.edu/) | instant once the site works |
+| 8 | **XD-Violence** (test set) | Fight and violence in varied footage | OneDrive answers 403 without a sign-in; Baidu needs a Baidu account. Download in your browser from https://roc-ng.github.io/XD-Violence/ | minutes |
+| 9 | **Roboflow Universe** climbing / CCTV sets | Images only (the climbing rule needs video); low value | A free Roboflow account and its API key in `.env` as `ROBOFLOW_API_KEY=...` | minutes |
+| 10 | **VIRAT ground 2.0** | More long normal outdoor footage | Click-through agreement on https://data.kitware.com (yours to accept) | instant |
+| 11 | **MSMT17** | Multi-camera ReID | Signed agreement by email (draft 5) | weeks |
 
-Not gated, so no email needed (Claude can fetch them when a task needs them): **UCF-Crime** (vandalism, stealing;
-https://www.crcv.ucf.edu/projects/real-world/, the site refused connections on 2026-11-01 and 2026-11-08);
-**NightOwls** (night pedestrians, direct links on https://www.nightowls-dataset.org/download/, non-commercial, no
-redistribution; a better night test than ExDark); **MEVA / MEVID** (in use, CC BY 4.0); **ExDark**, **GMDCSA-24**,
-**CAUCAFall** (in use).
+Reached unattended on 2026-11-17, no request needed: **UCF-Crime** (the Hugging Face copy; no licence stated by the
+authors, so evaluation only), **Street Scene** (MERL, Zenodo, CC BY-SA 4.0), **CamNuvem** (the authors' public Google
+Drive folder; no licence stated, evaluation only), **HMDB-51** (already on disk, CC BY 4.0).
 
-Still no public data at all: **climbing a wall or gate**, **crouching at a lock**, **bike theft**: record your own
+Still no public data at all: **crouching at a lock**, **bike theft at a home**: record your own
 (docs/recording_guide.md), at home and with consent, never on the lab PC.
 
 ## Draft emails
 
-### 1. NTU RGB+D (paste into the form's "purpose" box)
+### 1. NTU RGB+D (register at rose1.ntu.edu.sg first, then paste into the form's "purpose" box)
 > I am a final-year student at [College, University], building HomeGuard, an open-source, non-commercial home
 > security research project supervised by [Supervisor]. I would like to use NTU RGB+D 60/120 skeleton data to evaluate
-> and train small temporal models for falls, crouching and fighting from 2D/3D pose. The data will be stored only on a
+> and train small temporal models for falls, crouching, fighting and climbing-like movements from 2D/3D pose. So far
+> these alerts are only tested on synthetic figures and public sport videos, never on recorded indoor actions. The data will be stored only on a
 > university machine, not redistributed, and no derived dataset will be released; publications will cite both NTU
 > RGB+D papers and include the required acknowledgement. Thank you.
 
-### 2. RWF-2000 (GitHub issue on mchengny/RWF2000-Video-Database-for-Violence-Detection, or email to the corresponding author)
+### 2. RWF-2000 (GitHub issue on mchengny/RWF2000-Video-Database-for-Violence-Detection, or email to the corresponding author). Agreement only: never a mirror
 > Subject: Request for access to RWF-2000 for academic research
 >
 > Dear Dr. [name],
 > I am a final-year student at [College, University] working on HomeGuard, an open-source, non-commercial home CCTV
 > research project (supervisor: [name, email]). I would like to evaluate a pose-based fight detector on RWF-2000;
 > today it is only tested on small public sets and produces false alarms on real CCTV. I understand the videos were
-> withdrawn for privacy reasons. If access is possible under an agreement, I will sign it, keep the data on a
-> university machine, not redistribute or modify it, use it for research only, and cite your ICPR paper.
+> withdrawn for privacy reasons, and I have deliberately not used any of the copies that circulate online. If access
+> is possible under an agreement, I will sign it, keep the data on a university machine, not redistribute or modify
+> it, use it for research only, and cite your ICPR paper. Today the detector is tested on short public clips and on
+> unseen campus footage (0 false alerts in 4.75 h), but its precision on real CCTV fights is unknown.
 > Kind regards, [Your name], [college email]
 
 ### 3. UBI-Fights (form; if it asks for a message)
@@ -67,6 +75,21 @@ Still no public data at all: **climbing a wall or gate**, **crouching at a lock*
 > like to test how reliably body re-identification carries a person's identity between cameras. The data will stay on
 > a university machine and will not be redistributed. Thank you for making the dataset available.
 > Kind regards, [Your name], [college email]
+
+### 6. TJU-DHD (email to the maintainer listed in the GitHub README)
+> Subject: Download link for TJU-DHD / TJU-Ped for academic research
+>
+> Dear Dr. [name],
+> I am a final-year student at [College, University] (supervisor: [name, email]) working on HomeGuard, an open-source,
+> non-commercial home CCTV research project. I would like to evaluate night-time pedestrian detection on TJU-Ped-traffic.
+> The OneDrive links in the repository ask for a sign-in from outside Tianjin University; would a direct download be
+> possible? The data will stay on a university machine, will not be redistributed, and your TIP 2021 paper will be cited.
+> Kind regards, [Your name], [college email]
+
+### 7. LLVIP, UBI-Fights (forms): purpose text to paste
+> Academic, non-commercial use for HomeGuard, an open-source home CCTV research project at [College, University]
+> (supervisor [name]). Purpose: measure [night-time person detection | fight detection] on real surveillance video.
+> No redistribution; data kept on a university machine; the dataset paper will be cited.
 
 ## When something arrives
 

@@ -1,0 +1,80 @@
+# Real-video evaluations of 2026-11-17, PRE-REGISTERED before any of these clips was downloaded (UCF-Crime, Street Scene,
+# CamNuvem) or run through HomeGuard (HMDB-51 climb and its look-alikes are on disk since 2026-11-10, used only as
+# extra windows for the video fall / fight models, never for the climbing rule; the classes below were never used at
+# all except climb_stairs, see note). Changing anything here afterwards must be a new, dated entry below.
+#
+# Common to every part: the system is the SHIPPED accuracy profile (accuracy_cuda: stock yolo26x@960, yolo26x-pose,
+# VideoMAE fall + fight, camera-motion veto, policy), the code frozen in the commit that adds this file, rules =
+# configs/eval/meva_rules.yaml (the shipped rules applied camera-wide). These cameras have no drawn zones unless stated,
+# so zone rules (driveway, porch, loitering, crouching_at_door, bike spot) are inactive there; camera-wide rules work:
+# fall, climbing, fight (review), vandalism (on a vehicle), bike_moved, camera health, running at night.
+# Every instant alert and review item of a test run is checked by eye. Nothing is tuned on a TEST part.
+
+climbing_hmdb51:
+  why: >
+    The two climbing sets named by the owner are not reachable without an account (Wall Security Dataset: IEEE DataPort
+    subscription; Roboflow "climbing" sets: Roboflow account / API key; and they are images, while the rule needs
+    video). HMDB-51 (CC BY 4.0, on disk) has a "climb" class of 109 real videos (rock and wall climbing, climbing
+    walls, ropes, roofs). Not intruders at a gate: sport and amateur footage, often a moving hand-held camera. It is
+    real video of people climbing, which the project has never had.
+  events: climb
+  look_alikes: [climb_stairs, pullup, jump, handstand, stand]
+  split: "official HMDB-51 split 1: label 1 = DEV, label 2 = TEST (30 videos per class), label 0 = not used"
+  note: "climb_stairs windows were negatives in the VIDEO model training (fight / fall), never in anything climbing-related."
+  measure:
+    recall: "share of climb videos with >= 1 climbing alert (instant), whole clip"
+    false_alarms: "share of look-alike videos with >= 1 climbing alert"
+    also: "the same with the camera-motion veto off, to show how much a moving hand-held camera hides (diagnostic only)"
+  ship_rule: >
+    The rule as shipped is measured on DEV first. If its DEV recall is below 0.5, a skeleton model (GRU over 2 s of
+    x-pose keypoints, as the fall GRU) is trained on DEV only (5 folds by video for the choice) and OR-ed with the rule.
+    It replaces the rule-only setup if, on DEV (cross-validated), recall rises by >= 0.15 with look-alike false alarms
+    not above the rule's + 0.02, AND it adds 0 climbing alerts on MEVA dev (2.83 h). TEST is then scored ONCE for both
+    and reported, not acted on.
+
+ucf_crime:
+  source: "Hugging Face jinmang2/ucf_crime (not gated, uploader's tag CC0-1.0; the authors state no licence): evaluation only, nothing redistributed, no frames in the repo."
+  categories: [Vandalism, Stealing, Burglary, Robbery, Fighting]
+  test: >
+    The official test videos of those five categories and all Normal test videos, as listed in
+    UCF_Crimes-Train-Test-Split/Temporal_Anomaly_Annotation_for_Testing_Videos.txt (frame-level start / end).
+  dev: "the official train videos of the five categories (video-level labels only): reserved; used only if a rule is changed, never TEST."
+  measure:
+    detected: "an instant alert or a review item between the annotated start - 2 s and end + 5 s (per video; which rule is reported)"
+    false_alarms: "instant alerts and review items per hour on the Normal test videos, each checked by eye"
+  expectation_stated_before: >
+    HomeGuard has no rule for robbery, burglary or most stealing (only a parked bicycle / motorcycle being taken), and
+    vandalism needs fast hands ON a vehicle. Low recall is expected for those categories; the point is to measure it.
+
+street_scene:
+  source: "MERL Street Scene, Zenodo 10.5281/zenodo.10870472, CC BY-SA 4.0, open."
+  camera: "one fixed camera over a two-lane street with sidewalks, 46 train and 35 test sequences"
+  zone: >
+    ONE 'porch' zone = the near sidewalk, drawn on frame 0 of Train001 BEFORE any sequence is run, committed, then
+    frozen. The loitering rule as shipped (loitering_at_porch: a person in the zone for 30 s, digest).
+  measure:
+    false_alarms: "loitering events per hour on the 46 TRAIN sequences (normal activity by definition), each checked by eye"
+    recall: "test sequences with a 'loitering' anomaly in the official ground truth: share where a loitering event fires during it"
+
+camnuvem:
+  source: "the authors' public Google Drive folder from the paper's data availability statement (no licence stated): evaluation only."
+  test: "the authors' test split of robbery videos and normal videos, if the folder holds one; otherwise every robbery video is test and nothing is tuned"
+  measure: "any instant alert or review item during a robbery video (which rule); instant alerts per hour on normal videos, checked by eye"
+
+night_routed:
+  context: >
+    Owner's decision 2026-11-17 (docs/decisions.md): the 2026-11-15 night rule required the day score of every
+    candidate to stay within 0.01, measured by sending each COCO photo through the router. For a fixed home camera that
+    is the wrong test: a routed camera uses the night model only at night. The owner overrides that rule for the routed
+    setup, deliberately and after seeing the 2026-11-15 numbers, and this NEW rule is written before any new measurement.
+  system: >
+    Day frames -> the shipped day model (stock yolo26x@960, unchanged). Night frames -> runs/train/night_x960 best.pt
+    (epoch 7; no new night data could be obtained, see data_requests.md). Router per camera: mean grey of a 64x36
+    thumbnail, threshold 89 (frozen on val 2026-11-15); hysteresis: switch to night after the reading stays below 89
+    for 10 s, back to day after it stays above 94 for 10 s; a camera starts in the state of its first reading.
+  criteria:
+    a_night_better: "NightOwls test half (person mAP50-95, already seen on 2026-11-15): routed >= day model + 0.05"
+    b_day_unchanged_router: "MEVA, every clip on disk (183, daytime, never used for the router): >= 99.5 % of camera-seconds routed to day"
+    b_day_unchanged_map: "MOT17 detection frames (day video; the day detector's seen test, never used for the router): routed person mAP50-95 >= day model - 0.005"
+    c_router_night: "NightOwls test half (already seen): >= 90 % of frames routed to night with the hysteresis, per sequence in time order"
+  ship_rule: "Routing ships in the accuracy profiles only if a, b (both) and c hold. Reported either way."

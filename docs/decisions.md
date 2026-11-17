@@ -639,3 +639,26 @@ first name. Strangers: tracklets of people NOT in the gallery; any name on them 
   three "surrounded" margins (90 %, 10 %, 15 %) were set from geometry before any run and checked on dev footage
   only for how rarely they apply (0.01 % of person boxes).
 
+### 2026-11-17 (owner's decision): the night rule is overridden for a ROUTED night model, and a new rule written first
+- **Decision (Jawad), deliberate:** reopen the night decision of 2026-11-15. The pre-registered rule then rejected every
+  candidate whose day score dropped more than 0.01 when each COCO photo went through it. For a routed setup (night model
+  only at night) that measures the wrong thing: on a fixed camera the night model never sees a day frame unless the
+  router is wrong. So the owner overrides that rule for routing, knowingly, and after the 2026-11-15 numbers were seen
+  (routed: NightOwls night test 0.418 -> 0.507; COCO by day 0.533 -> 0.495, because the per-photo router sent 18 % of
+  COCO day photos to the night model).
+- **What keeps this honest:** a NEW rule for the routed setup, committed before any new measurement
+  (`configs/eval/real_video_splits.yaml`, `night_routed`): night must improve by >= 0.05; day must be unchanged, which
+  for a routed camera means the router keeps >= 99.5 % of daytime CCTV on the day model (MEVA, never used for the
+  router) and routed mAP on MOT17 day video stays within 0.005; the router must send >= 90 % of night frames to the
+  night model. Part of the night evidence (NightOwls test half) was already seen, and says so.
+- **Why not the old per-photo test:** a photo collection mixes dark indoor photos with daylight; a home camera sees one
+  scene whose brightness changes slowly with the time of day. The hysteresis (10 s) is part of the routed design.
+
+### 2026-11-17: Real-video climbing evidence from HMDB-51, not from the two sets named
+- **Situation:** the Wall Security Dataset needs an IEEE DataPort subscription and the Roboflow climbing sets need a
+  Roboflow account; both are images or need an account, so neither can be fetched unattended (data_requests.md).
+- **Choice:** HMDB-51's "climb" class (109 real videos, CC BY 4.0, already on disk, never used for anything climbing)
+  with look-alikes climb_stairs, pullup, jump, handstand and stand, split by HMDB's official split 1 into dev / test.
+- **Limits stated in advance:** sport and amateur climbing, close views and hand-held cameras, not an intruder at a
+  gate at night. It is real people climbing, which is more than the project had.
+
