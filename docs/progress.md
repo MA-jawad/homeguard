@@ -2,7 +2,7 @@
 
 Short status for reading on a phone. Detailed numbers: `docs/metrics.md`; choices: `docs/decisions.md`.
 
-_Last update: 2026-11-16 (A-E done: end-to-end number, clean final set registered, two rule fixes, night and day decisions; queues idle)_
+_Last update: 2026-11-17 (clean final test; real-video tests: climbing 0/100, crimes 0/23, fights 5/5, false alarms high on cameras looking down; night routing rejected)_
 
 ## Reading the git log: commits whose message is not the whole story
 
@@ -15,7 +15,7 @@ Pushed history is never rewritten (other clones would break), so the corrections
 | `20e040b` (2026-11-08) | "Power cut (simulated): database survives, clips mostly do not" | **Its clip numbers were wrong** ("31-49 % of events keep a clip"). The simulator dropped every file call that strace splits over two lines (common with several threads), so it under-counted losses; with the parser fixed, the same code keeps 0 % in the worst case (67-81 of ~160 events in the typical ext4 case). | `5ef49c3`: parser fixed and tested, before/after re-run with the same simulator (0/157 -> 146/146), correction noted in `docs/metrics.md`. |
 | `6a7cd8d` (2026-11-08) | "Fall recall on the held-out set ... 27/76 -> shipped 28/76" | Correct, but the shipped fall model is NOT in the repository or the download (weights stay out of git), so a fresh install uses the rule alone (27/76). | `docs/limitations.md`, start-up log line (`182106f`). |
 
-## Batch 2026-11-17: night routing reopened, real-video evidence for climbing / vandalism / theft / fight (in progress)
+## Batch 2026-11-17: night routing reopened, real-video evidence for climbing / vandalism / theft / fight (done 2026-11-17)
   - [x] Access and licences checked for every set named (licenses.md, data_requests.md with updated draft emails).
     Reachable unattended: UCF-Crime (Hugging Face copy, no licence from the authors: evaluation only), Street Scene
     (CC BY-SA 4.0), CamNuvem (authors' Drive, no licence: evaluation only), HMDB-51 (on disk). NOT reachable without
@@ -46,7 +46,16 @@ Pushed history is never rewritten (other clones would break), so the corrections
   - [x] Street Scene downloaded (MD5 equals Zenodo's). Its ground truth has no anomaly types, so the loitering RECALL part
     cannot be measured (dated amendment); only false alarms on the 46 normal training sequences. Zone drawn on Train001
     frame 1 and committed before any run.
-  - [ ] Street Scene false-alarm run. CamNuvem: public, but fetching a Drive folder needs `gdown`,
+  - [x] Street Scene, 46 normal sequences (1.04 h), every event checked by eye: **0 loitering events**; **33 false fall
+    alerts** (31.7/h) from the video fall model on a camera looking steeply down at a street. Loitering recall: not
+    measurable (no anomaly types in the ground truth).
+  - [x] Item 7: evidence_map rows now show real-video recall where it exists (climbing 0/100, vandalism 0/5, stealing
+    0/5, fights 5/5, robberies 3/5, ride-offs) and the false alarms on cameras unlike MEVA's; budget re-run on the
+    already-seen MEVA split: 0 false instant alerts (was 1).
+  - Not done, and why: LLVIP, TJU-DHD, BDD100K, XD-Violence, UBI-Fights, Wall Security, Roboflow sets need an account,
+    a form with your details or a subscription; CamNuvem needs `gdown` (blocked here); RWF-2000 / NTU RGB+D are
+    agreement-only. So no night retraining on new data was possible; all listed in data_requests.md.
+ CamNuvem: public, but fetching a Drive folder needs `gdown`,
     which the permission settings did not allow (data_requests.md).
 
 ## Batch 2026-11-16: the clean final test, final report, README (done 2026-11-17)

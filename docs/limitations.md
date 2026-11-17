@@ -81,6 +81,9 @@ not broken. Last checked: 2026-11-17 (real-video tests: UCF-Crime, HMDB-51 climb
   street CCTV (UCF-Crime's normal videos) it sent about 7 false alerts an hour to the phone, mostly "falls" of people
   seen from above at a counter, and listed 19 false "fights" an hour. On the campus footage it was tuned and tested on
   it was near zero. Expect the campus numbers only from cameras like those: outdoor, mid-height, not looking down.
+- **A camera that looks down makes the GPU profile's fall model cry wolf.** From a few floors up over a street it
+  raised a false fall alert every two minutes (Street Scene, 33 in an hour). Mount cameras at head height or above a
+  door, not looking straight down, or use the light profiles, whose fall rule raised no such alerts.
 - **Climbing is not detected on real video.** 0 of 100 real climbing clips (HMDB-51). It has never caught a real climb.
 - **Burglary, theft and vandalism are not recognised.** 0 of 23 such real crimes were reported by the rules meant
   for them. A fight alert sometimes appears during them, under the wrong name.

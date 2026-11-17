@@ -2232,3 +2232,25 @@ the fix does what it says; whether it holds on new footage was shown only by the
 situation occurred there) and by the synthetic / semi-synthetic cases. Compare with UCF-Crime above: on different
 cameras the same system is far noisier.
 
+## Street Scene (MERL): loitering and false alarms on a street seen from above (2026-11-17)
+
+Pre-registered (`street_scene` in `configs/eval/real_video_splits.yaml`) with a dated amendment before any run: the
+published ground truth has no anomaly types, so loitering RECALL cannot be selected and was dropped; only the 46
+normal TRAIN sequences (1.04 h, 15 fps JPEG frames played at 7.5 fps) were run. Archive MD5 equal to Zenodo's.
+Zone: `configs/eval/street_scene_zones.yaml` (near sidewalk to the entrance steps), drawn on Train001 frame 1 only and
+committed (91ac5c5) before the run. System: the shipped accuracy profile, `scripts/eval_video_set.py street_scene
+--part dev --zones configs/eval/street_scene_zones.yaml`, 2026-11-17 22:5x-23:24, lab PC, GPU otherwise idle at the
+start. Raw: `~/hg-data/logs/eval_street_scene_dev.json`. All events checked by eye.
+
+| Rule | Events in 1.04 h | Per hour | By eye |
+|---|---|---|---|
+| loitering_at_porch (digest) | **0** | 0 | nobody stayed 30 s in the sidewalk zone in this normal footage |
+| fall (instant; VideoMAE model) | **33** | **31.7** | **all false**: pedestrians and cyclists seen from a steep angle above; in several frames no person is visible at all |
+| every other rule | 0 | 0 | - |
+
+Reading: loitering produced no false events here (one camera, 1 h, a sidewalk people pass along). The video fall
+model is the problem again: a camera that looks down from a few floors up triggers it every two minutes. With the
+UCF-Crime overhead and counter cameras, this makes the video fall model the main source of false phone alerts on
+cameras that look down. It was never trained or tested on such views (CAUCAFall, GMDCSA-24 and MEVA are eye-level or
+mid-height).
+
