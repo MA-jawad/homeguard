@@ -37,6 +37,9 @@ Pushed history is never rewritten (other clones would break), so the corrections
     plainly), demo (figure with its MOT17 attribution, a camera-free try-out), hardware table with measured speeds,
     quick start, links to the final report, evidence map and limitations.
   - [x] Evidence map, limitations and interview pack carry the final-test result.
+  - [x] Final check (2026-11-17): no queue or HomeGuard process running, no GPU process; leftover queue pid files point
+    to finished runners (the launcher checks the command line, so they are harmless); no partial downloads; every
+    weight file is in `docs/weights_manifest.md` and none appeared or disappeared since the checksum audit.
 
 ## Batch 2026-11-15 (2): your two decisions, then A-E (done 2026-11-16)
   - [x] Decision 1 recorded (decisions.md): the day fine-tune stays unshipped, deliberately; no second attempt now.
