@@ -43,7 +43,10 @@ Pushed history is never rewritten (other clones would break), so the corrections
   - [x] Item 7, budget re-run on the already-seen 92 MEVA clips with what ships (comparison only): 10 instant alerts,
     all real (6 camera moves, 4 bike ride-offs), **0 false** (was 1: the driver, removed by the inside-a-vehicle fix);
     review and digest unchanged.
-  - [ ] Street Scene downloading (49 GB, slow server). CamNuvem: public, but fetching a Drive folder needs `gdown`,
+  - [x] Street Scene downloaded (MD5 equals Zenodo's). Its ground truth has no anomaly types, so the loitering RECALL part
+    cannot be measured (dated amendment); only false alarms on the 46 normal training sequences. Zone drawn on Train001
+    frame 1 and committed before any run.
+  - [ ] Street Scene false-alarm run. CamNuvem: public, but fetching a Drive folder needs `gdown`,
     which the permission settings did not allow (data_requests.md).
 
 ## Batch 2026-11-16: the clean final test, final report, README (done 2026-11-17)

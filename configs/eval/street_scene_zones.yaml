@@ -1,0 +1,9 @@
+# Street Scene (MERL, CC BY-SA 4.0): ONE camera. Zone drawn on 2026-11-17 on frame 00001.jpg of Train001 ONLY, before
+# any Street Scene sequence was run (pre-registered: configs/eval/real_video_splits.yaml, street_scene). "porch" = the
+# near sidewalk along the building on the right, from the top of the view to the entrance steps at the bottom right
+# (the home analogue: the path to a front door). Normalised (0..1), clockwise from the top curb.
+cameras:
+  street:
+    zones:
+      porch: [[0.40, 0.00], [0.53, 0.20], [0.63, 0.40], [0.77, 0.60], [0.86, 0.80], [0.95, 1.00],
+              [1.00, 1.00], [1.00, 0.65], [0.90, 0.55], [0.80, 0.40], [0.68, 0.22], [0.55, 0.00]]

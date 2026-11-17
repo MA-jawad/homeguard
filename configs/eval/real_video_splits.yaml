@@ -78,3 +78,14 @@ night_routed:
     b_day_unchanged_map: "MOT17 detection frames (day video; the day detector's seen test, never used for the router): routed person mAP50-95 >= day model - 0.005"
     c_router_night: "NightOwls test half (already seen): >= 90 % of frames routed to night with the hysteresis, per sequence in time order"
   ship_rule: "Routing ships in the accuracy profiles only if a, b (both) and c hold. Reported either way."
+
+# ---- Amendment 2026-11-17 22:xx, after downloading Street Scene, BEFORE running any sequence ----
+# 1. The ground truth (TestNNN_gt.txt) gives boxes and track ids but NOT the anomaly type, so "test sequences with a
+#    loitering anomaly" cannot be selected from it. The loitering RECALL part is dropped (not measurable from the
+#    published data); only the FALSE-ALARM part on the 46 normal TRAIN sequences is run. Nothing is run on Test.
+# 2. Frames are JPEG folders at 15 fps (no video files). They are played at every 2nd frame (7.5 fps), exactly as a
+#    15 fps video would be at the harness's 10 fps setting (step = round(15 / 10) = 2).
+# 3. The zone is configs/eval/street_scene_zones.yaml (drawn on Train001 frame 1 only, committed with this amendment).
+# 4. Rules: configs/eval/meva_rules.yaml as for every other set (loitering_at_porch: a person in the porch zone 30 s,
+#    digest). Every loitering event and every instant alert / review item is checked by eye.
+

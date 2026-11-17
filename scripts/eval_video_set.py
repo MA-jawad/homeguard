@@ -83,7 +83,39 @@ def build_ucf_crime(part: str) -> list[dict]:
     return items
 
 
-BUILDERS = {"hmdb_climb": build_hmdb_climb, "ucf_crime": build_ucf_crime}
+def build_street_scene(part: str) -> list[dict]:
+    """Street Scene TRAIN sequences (normal by definition): the false-alarm part only (amendment 2026-11-17)."""
+    if part != "dev":
+        raise SystemExit("street_scene: only the 46 normal TRAIN sequences are run (use --part dev); see the amendment")
+    root = data_dir() / "datasets" / "street_scene" / "StreetScene" / "Train"
+    return [{"path": str(d), "group": "train_normal", "positive": False, "rules": [], "window": None}
+            for d in sorted(root.glob("Train*")) if d.is_dir()]
+
+
+BUILDERS = {"hmdb_climb": build_hmdb_climb, "ucf_crime": build_ucf_crime, "street_scene": build_street_scene}
+
+
+def run_frames(pipe, camera: str, folder: Path, start, fps: float, folder_fps: float = 15.0):
+    """Like homeguard.evaluation.run_video, for a folder of JPEG frames (Street Scene): every step-th frame, the time
+    from the frame's own number, so frames removed from the start of a sequence keep their place in time."""
+    import cv2
+    from datetime import timedelta
+
+    from homeguard.evaluation import rule_kinds
+
+    kinds = rule_kinds(pipe.engine)
+    frames = sorted(folder.glob("*.jpg"))
+    step = max(1, round(folder_fps / fps)) if fps else 1
+    pipe.camera(camera, fps=folder_fps / step)
+    fired, first = [], int(frames[0].stem) if frames else 1
+    for i, f in enumerate(frames):
+        if i % step:
+            continue
+        t = (int(f.stem) - first) / folder_fps
+        for r in pipe.process(camera, cv2.imread(str(f)), start + timedelta(seconds=t))[0]:
+            if r.edge == "fired":
+                fired.append(Fired(folder.name, r.rule_id, kinds.get(r.rule_id), r.severity, t))
+    return fired, (int(frames[-1].stem) - first + 1) / folder_fps if frames else 0.0
 
 
 # ---- running ---------------------------------------------------------------------------------------------------------
@@ -101,6 +133,16 @@ def run(items: list[dict], partial: Path, profile_name: str, motion_veto: bool, 
     from homeguard.runtime.profiles import load_profiles, resolve_models
 
     rules = REPO_ROOT / "configs" / "eval" / "meva_rules.yaml"
+    if zones is not None:
+        # The set's zones file names ONE camera; every clip plays as its own camera id, so give each id those zones.
+        import tempfile
+
+        import yaml
+        cams = yaml.safe_load(zones.read_text())["cameras"]
+        geometry = next(iter(cams.values()))
+        tmp = Path(tempfile.mkdtemp()) / "zones.yaml"
+        tmp.write_text(yaml.safe_dump({"cameras": {f"clip{k}": geometry for k in range(len(items))}}))
+        zones = tmp
     zones = zones or REPO_ROOT / "configs" / "eval" / "no_zones.yaml"
     profile = next(p for p in load_profiles() if p.name == profile_name)
     det, models, _ = resolve_models(profile, data_dir() / "weights")
@@ -113,11 +155,13 @@ def run(items: list[dict], partial: Path, profile_name: str, motion_veto: bool, 
         if it["path"] in done:
             continue
         t0 = time.monotonic()
-        fired, seconds = run_video(pipe, f"clip{k}", Path(it["path"]), DAY_START, fps)  # its own camera: fresh state
+        path = Path(it["path"])
+        play = run_frames if path.is_dir() else run_video
+        fired, seconds = play(pipe, f"clip{k}", path, DAY_START, fps)  # its own camera: fresh state
         done[it["path"]] = {"seconds": round(seconds, 2), "wall_s": round(time.monotonic() - t0, 1),
                             "fired": [f.__dict__ for f in fired]}
         atomic.write_text(partial, json.dumps(done))
-        print(f"{k + 1}/{len(items)} {it['group']} {Path(it['path']).name[:60]} {sorted({f.rule_id for f in fired})}", flush=True)
+        print(f"{k + 1}/{len(items)} {it['group']} {path.name[:60]} {sorted({f.rule_id for f in fired})}", flush=True)
     return done
 
 
