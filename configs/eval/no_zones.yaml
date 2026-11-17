@@ -1,0 +1,3 @@
+# Zones for public clips whose cameras have no drawn zones (scripts/eval_video_set.py): none. Zone rules (driveway,
+# porch, loitering, crouching at the door, bike spot) are therefore inactive; camera-wide rules still apply.
+cameras: {}
