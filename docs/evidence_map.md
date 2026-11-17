@@ -1,4 +1,4 @@
-# Evidence map (last full update 2026-11-17)
+# Evidence map (last full update 2026-11-17, real-video evidence added the same day)
 
 ## What ships, and what was decided not to ship (as of 2026-11-16)
 
@@ -22,9 +22,19 @@ is in those clips, and the pan-tilt camera did not move that day. That split is 
 For comparison, on already-seen clips: accuracy pipeline 1 false instant alert in 7.67 h (before the step-C fixes);
 light profile 0.60 instant/h with 0 false on the fresh days (unseen at the time, 2026-11-08).
 
-**No real-video recall evidence exists for climbing, crouching at a lock, or vandalism**, in either profile. For
-those three the evidence is synthetic stick figures and real skeletons edited into the event. That is the largest
-hole in this table.
+**Real video, 2026-11-17 (pre-registered, run once, every alert checked by eye):**
+- **Climbing: real-video recall is now measured, and it is ZERO**: 0/70 (dev) and 0/30 (test) real climbs in
+  HMDB-51; a skeleton model trained on dev finds 18/30 on test but would alarm in 23 of 34 normal MEVA clips, so it
+  is not shipped.
+- **Vandalism, stealing, burglary (UCF-Crime): 0 by the rules meant for them** (vandalism 0/5, stealing 0/5,
+  burglary 0/13); the fight model fires during about half of them under the wrong name.
+- **Fight: 5/5 real fights and 3/5 robberies with a struggle reach the review list** (UCF-Crime).
+- **False alarms on real, varied CCTV are high:** on UCF-Crime's 6 h of normal shop / office / mall / street video,
+  7.3 clearly false phone alerts an hour (6.3 of them falls from the video fall model) and 19 false review items an
+  hour. The MEVA numbers (0-0.13/h) hold for MEVA-like cameras only.
+- **Crouching at a lock: still no real video** in any public set.
+
+
 
 For each alert rule: what evidence exists, the numbers with the data and split they come from, and what is still
 unproven. Details, commands and dates for every number: `docs/metrics.md`. Kinds of evidence:

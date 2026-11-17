@@ -2158,3 +2158,57 @@ Reading:
 - HMDB-51 is not home CCTV: these numbers say the rule misses real climbing in general; they do not measure an
   intruder at night.
 
+## UCF-Crime: real crimes and real normal CCTV, run once (2026-11-17)
+
+Pre-registered in `configs/eval/real_video_splits.yaml` (`ucf_crime`, commit 0b7a7b5) before download. Copy: Hugging
+Face `jinmang2/ucf_crime` (archives SHA-256-checked; the authors state no licence: **evaluation only**, nothing
+redistributed). TEST = the official test videos of Burglary (13), Fighting (5), Robbery (5), Stealing (5), Vandalism
+(5) with their frame-level windows, and all 150 Normal test videos; 7.19 h in all (1.19 h incident videos, 6.01 h
+normal). System: the shipped accuracy profile via `scripts/eval_video_set.py ucf_crime --part test` (code ef8bff5:
+the shipped pipeline of the final test), MEVA rule set camera-wide, no zones (zone rules inactive), 10 fps; lab PC,
+**GPU shared**, 2026-11-17 12:16-18:27. Raw: `~/hg-data/logs/eval_ucf_crime_test.json`. **Every instant alert and
+review item (246) was checked by eye** on contact sheets (`~/hg-data/tmp/ucf_sheets/`).
+
+**Incidents.** "Pre-registered" = the rule mapped to the category before the run fired inside the annotated window
+(start - 2 s, end + 5 s): Fighting -> fight; Robbery -> fight or vandalism; Burglary and Stealing -> bike_moved (the
+only theft rule); Vandalism -> vandalism. "Any alert" (NOT pre-registered, reported as a second view) = any instant
+alert or review item inside the window, whatever its rule.
+
+| Category | Videos | Pre-registered rule in the window | Any alert in the window (which) | Checked by eye |
+|---|---|---|---|---|
+| Fighting | 5 | **5 / 5** (fight review) | 5 / 5 (fight 16, fall 4) | real fights; the falls are people knocked to the floor |
+| Robbery | 5 | **3 / 5** (fight review) | 3 / 5 (fight 6) | real struggles at a shop door, by a car, at a counter |
+| Burglary | 13 | **0 / 13** | 5 / 13 (fight 15, fall 1) | burglars kicking in a door, forcing a door with tools, moving through an office at night: the incident, under the wrong name |
+| Stealing | 5 | **0 / 5** | 3 / 5 (fight 8) | men lifting a motorbike over a gate, people at a car at night: bike_moved did not fire (the bike is behind a gate) |
+| Vandalism | 5 | **0 / 5** | 3 / 5 (fight 4) | a man smashing a shop fridge, people by cars at night; the vandalism rule never fired (it needs fast hands ON a vehicle) |
+
+Outside the windows on incident videos: 2 "camera moved" and 1 "camera covered" alert are video edits (cuts, a title
+card), 1 fight review is a poster frame, the rest are the same incident before or after its annotated window.
+
+**Normal videos: 6.01 h, all 168 alerts checked by eye.**
+
+| Alert | Count | Per hour | By eye |
+|---|---|---|---|
+| fall (instant; VideoMAE model in this profile) | 38 | 6.32 | **all false**: shop counters seen from above, an office from straight above, malls, streets of motorbikes, a fisheye shop camera, and one store camera mounted rotated 90 degrees (everyone looks lying down) |
+| climbing (instant) | 4 | 0.67 | **all false**: the rotated store camera |
+| camera_moved (instant) | 6 | 1.00 | 4 real view changes (cuts / moves in these edited videos), 1 no visible change, 1 people standing at the lens |
+| bike_moved (instant) | 4 | 0.67 | ambiguous: people moving two-wheelers that may have been parked (no theft: Normal video; the rule cannot tell an owner) |
+| fight (review list) | 116 | 19.3 | **all false**: shop queues, mall crowds, people walking side by side, staff at counters |
+| **instant alerts, clearly false** | **44** | **7.3** | (38 fall + 4 climbing + 2 camera moved) |
+
+Reading, plainly:
+- **On real, varied CCTV the accuracy profile is NOT quiet.** 7.3 clearly false phone alerts and 19 false review items
+  an hour, against 0 to 0.13 an hour on MEVA. MEVA is one campus with mostly mid-height outdoor cameras; UCF's normal
+  videos are shops, offices, malls, buses, overhead and fisheye cameras, many indoors. The VideoMAE fall model alone
+  gives 6.3 false falls an hour there; it was trained with CAUCAFall, HMDB-51 and MEVA windows, none of which look
+  like a shop counter from above. **The MEVA false-alarm numbers do not transfer to cameras unlike MEVA's.**
+- **Fights are caught (5/5 as review items), and so are robberies with a struggle (3/5)**, but the same fight model
+  also flags 19 normal scenes an hour, so the review list is not usable as is on busy indoor cameras.
+- **Burglary, stealing and vandalism: 0 by the rules meant for them.** The system has no burglary or robbery rule,
+  its theft rule only knows a parked bike disappearing in plain view, and its vandalism rule needs fast hands on a
+  vehicle. The fight model fires during half of these incidents, which says "something physical is happening", not
+  what.
+- Caveats: UCF videos are edited compilations (cuts, title cards, overlays), which cause some camera-health alerts a
+  real camera would not; two "normal" videos appear twice under different names (936/937, 439/874), so their alerts
+  count twice. Low resolution (320x240) and old cameras throughout.
+

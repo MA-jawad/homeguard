@@ -34,8 +34,14 @@ Pushed history is never rewritten (other clones would break), so the corrections
     dev (pre-registered fallback): CV 38/70, TEST once 18/30 with 5/150 look-alikes flagged, but it alarms in 23 of 34
     normal MEVA dev clips: **not shipped**. A rounding bug in my threshold choice was found and fixed before the test
     (decision unchanged).
-  - [ ] UCF-Crime test (33 incident + 150 normal videos) running; Street Scene downloading (49 GB, slow server).
-    CamNuvem: public, but fetching a Drive folder needs `gdown`, which the permission settings did not allow.
+  - [x] UCF-Crime TEST, run once (pre-registered; 33 incident + 150 normal videos, 7.19 h; all 246 alerts checked by
+    eye): fights 5/5 and robberies 3/5 reach the review list; burglary 0/13, stealing 0/5, vandalism 0/5 by their
+    rules (the fight model fires during half of them under the wrong name). On 6 h of normal shop / office / mall
+    CCTV: **7.3 clearly false phone alerts an hour** (38 falls from the video fall model, 4 climbs from a camera mounted
+    sideways) and 19 false fight reviews an hour. The MEVA false-alarm numbers do not transfer to such cameras;
+    README-level claims, limitations and evidence map changed accordingly. Nothing tuned on it.
+  - [ ] Street Scene downloading (49 GB, slow server). CamNuvem: public, but fetching a Drive folder needs `gdown`,
+    which the permission settings did not allow (data_requests.md).
 
 ## Batch 2026-11-16: the clean final test, final report, README (done 2026-11-17)
   - [x] Code FROZEN for the final test in the commit that adds this line (its hash is in the result file and in

@@ -681,3 +681,14 @@ first name. Strangers: tracklets of people NOT in the gallery; any name on them 
 - **Alternatives for later, each needing its own rule first:** train with normal-CCTV negatives (MEVA dev) and real
   wall-crossing videos (Wall Security Dataset, once you have access); or use a video model as for falls.
 
+### 2026-11-17: What the UCF-Crime result changes (nothing shipped; the claims change)
+- **Measured:** on real, varied CCTV the accuracy profile sends ~7 false alerts an hour to the phone (6.3 of them from
+  the VideoMAE fall model) and lists ~19 false fights an hour; MEVA had 0-0.13. Theft, burglary and vandalism rules
+  catch 0 of 23 real crimes; fights 5/5 (review).
+- **Choice:** no rule or model is changed on this test set (it is TEST, run once). The documents stop presenting the
+  MEVA rate as the false-alarm rate in general; it is the rate on MEVA-like cameras. The README and the limitations
+  now say the GPU profile is noisy on indoor and overhead cameras.
+- **For a next version (needs its own pre-registration, and training data that is not this test):** retrain the
+  video fall model with normal indoor / overhead CCTV as negatives (UCF-Crime's TRAIN normal videos are the obvious
+  source and are untouched), or drop the video fall model back to the rule (+ GRU) on cameras that look down.
+
