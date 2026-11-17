@@ -124,7 +124,9 @@ def cmd_cv() -> None:
         for i in fold:
             held_scores[i] = scores(model, clips[i])
     table = [evaluate(clips, held_scores, t, rule) for t in THRESHOLDS]
-    allowed = [r for r in table if r["false_alarm_rate"] <= RULE_DEV["false_alarm"] + 0.02]
+    # Compare counts, not the rounded rates: the first version compared 0.0229 (8/350 rounded) with 0.022857 and
+    # wrongly excluded a threshold that sits exactly on the limit.
+    allowed = [r for r in table if r["false_alarms"] / r["negatives"] <= RULE_DEV["false_alarm"] + 0.02 + 1e-12]
     best = max(allowed, key=lambda r: (r["recall"], r["threshold"])) if allowed else None
     x = np.stack([w for c in clips for _, _, w in c["windows"]])
     y = np.array([int(c["positive"]) for c in clips for _ in c["windows"]])
@@ -151,15 +153,38 @@ def meva_check(model, threshold: float) -> dict:
         if dets:
             alerts += 1
             clips_with.append([stem, round(dets[0], 1)])
-    return {"hours": round(seconds / 3600, 3), "alerts": alerts, "clips": clips_with}
+    return {"hours": round(seconds / 3600, 3), "alerts": alerts, "clips_total": len(dev_stems()), "clips": clips_with}
+
+
+def cmd_test() -> None:
+    """ONCE: HMDB-51 TEST. Rule alone (its own run: eval_hmdb_climb_test.json) and rule OR the final model at the
+    threshold chosen on DEV. Reported either way; nothing is chosen here."""
+    cv = json.loads((RUN / "cv.json").read_text())
+    out = RUN / "test.json"
+    if out.exists():
+        raise SystemExit("the test was already scored once: " + str(out))
+    from homeguard.vision.actions import FallGRU
+    model = FallGRU()
+    model.load_state_dict(torch.load(RUN / "climb_gru.pt", map_location="cpu"))
+    model.eval()
+    clips = [clip_windows(it) for it in items("test")]
+    rule = rule_fired("test")
+    held = [scores(model, c) for c in clips]
+    thr = cv["chosen"]["threshold"]
+    rule_only = {"found": sum(rule.get(c["clip"], False) for c in clips if c["positive"]),
+                 "false_alarms": sum(rule.get(c["clip"], False) for c in clips if not c["positive"])}
+    result = {"date": datetime.now().isoformat(timespec="seconds"), "test": "HMDB-51 split 1 test ids (30 per class)",
+              "rule_only": rule_only, "rule_or_model": evaluate(clips, held, thr, rule), "threshold": thr}
+    out.write_text(json.dumps(result, indent=1))
+    print(json.dumps(result, indent=1))
 
 
 def main() -> None:
     setup_logging()
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument("cmd", choices=["cache", "cv"])
+    ap.add_argument("cmd", choices=["cache", "cv", "test"])
     args = ap.parse_args()
-    {"cache": cmd_cache, "cv": cmd_cv}[args.cmd]()
+    {"cache": cmd_cache, "cv": cmd_cv, "test": cmd_test}[args.cmd]()
 
 
 if __name__ == "__main__":
