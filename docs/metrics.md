@@ -2010,3 +2010,65 @@ and what may be shown are in `docs/licenses.md`. Gated sets were not used (`docs
 Caches built from them: 25 GB, of which 24 GB are the decoded video windows for the video models. Run folders
 (checkpoints): 7.9 GB. Weights: 2.9 GB (manifest with checksums: `docs/weights_manifest.md`). Logs: 97 MB.
 
+## THE CLEAN FINAL TEST: MEVA 2018-03-05 + 03-14, run once (2026-11-16) — this split is now USED
+
+> **This split is now used.** `configs/eval/meva_final_split.yaml` was pre-registered on 2026-11-15 (commit c07a17e)
+> from bucket file names only, downloaded on 2026-11-16 after the code freeze, run ONCE, and looked at for the hand
+> check below. Every later number on these clips is "already seen, comparison only". Nothing was tuned afterwards.
+
+- **Code:** frozen at commit **`4861033`** ("FREEZE for the clean final test"), recorded inside the result file
+  (`"code": {"commit": "48610337c68054e9491d3ec9f2e14319c9ffc2e7", "uncommitted_code_changes": false}`). It holds the
+  shipped accuracy profile with the step-C rule fixes (climbing needs the hips to rise; people inside a vehicle box are
+  left out of skeleton rules) and the camera-motion veto.
+- **Data:** 57 five-minute clips, 4.751 h: 56 from 2018-03-05 (09:55-14:10) and 1 from 2018-03-14, the 14 cameras
+  that had zones drawn on 2026-11-03, four clips per camera. Never downloaded, run or seen before 2026-11-16.
+- **Command:** `uv run --no-sync python scripts/eval_long_footage.py --profile accuracy_cuda --name final_test_20261116
+  --splits-file configs/eval/meva_final_split.yaml --split final` (queue job `final_test_meva`, 2026-11-16 10:38-12:28,
+  lab PC `worker1`, RTX 2000 Ada 16 GB; the GPU was idle at the start, nothing else of this project ran during it;
+  1.77 h of processing for 4.75 h of video). Raw: `~/hg-data/logs/eval_long_footage_final_test_20261116.json`.
+- **What ran** (from the result file): detector `accuracy_day.pt` at 960 (= the public yolo26x), yolo26x-pose, the
+  VideoMAE fall and fight models, ByteTrack with re-linking, every MEVA rule including camera health, the camera-motion
+  veto, the alert policy. Recognition off (everyone is a stranger). 10 frames a second, a fresh pipeline per clip.
+
+| Route (events/policy.py) | Count | Per hour |
+|---|---|---|
+| all notifications if every event were sent | 33 | 6.95 |
+| **instant (phone)** | **0** | **0.00** |
+| **review list (fight)** | **0** | **0.00** |
+| daily digest | 33 | 6.95 |
+
+Per rule: `person_in_driveway_day` 28 (digest), `loitering_at_porch` 5 (digest); every other rule 0, including
+fall, fight, climbing, crouching, vandalism, bike_moved and the camera-health rules.
+
+**Every event checked by eye (2026-11-17)** on contact sheets with the zones drawn and a fresh detector pass
+(`~/hg-data/tmp/final_test_sheets/`, one tile per event, plus 4-frame close-ups where unclear). The question asked for
+each: was a real person in the drawn zone at that moment?
+
+| Events | Camera, clip | What is in the picture | Verdict |
+|---|---|---|---|
+| 5 loitering (#0-#4) | G421 school lobby, 09:55 (4) and 13:20 (1) | a group standing by the doors inside the porch zone for minutes; one person by a chair in the zone | true: people in the zone |
+| 15 driveway (#18-#32) + 1 (#17) | G328 school car park, 13:15 and 13:20 | people walking between the parked cars inside the zone; several people re-enter under new track ids, so some events are the same person again | true: people in the zone (many repeats) |
+| 4 driveway (#10, #11, #12, #15) | G336 by a red car; G424 car park (2); G341 asphalt in front of the transit building | a person on the paved area inside the zone | true |
+| 7 driveway (#5-#8, #13, #14; #9) | G339 car park 11:20 and 13:10 (6), G340 road (1) | real people, but tiny (10-25 px tall) and at the FAR edge of a large zone, on its boundary | borderline: real people, the zone edge decides |
+| 1 driveway (#16) | G436 path through a lawn, 13:15 at 120 s | no person visible in the zone from 2 s before to 1 s after; part of the zone is hidden behind a big tree | **false** (or a person hidden by the tree: not resolvable from the video) |
+
+So: **0 false instant alerts and 0 false review items in 4.75 h**; in the digest 25 clearly true, 7 borderline, 1
+false (0.21 false digest items per hour).
+
+Reading, without spin:
+- **Quiet:** nothing reached the phone or the review list in 4.75 hours of unseen footage. The 95 % interval for a rate
+  of 0 events in 4.75 h is 0 to 0.78 per hour, so "below one false phone alert an hour" is what this shows, not "zero".
+- **But nothing happened that should have alerted:** MEVA is staged campus life. No fall, fight, climb, crouch at a
+  door, vandalism or bike theft is known to be in these clips, so this test says nothing about RECALL. Nobody has
+  listed the activities in these clips (the MEVA activity annotations were not opened for this day, on purpose), so a
+  missed real event cannot be excluded either.
+- **The veto and camera health were not exercised:** the pan-tilt camera G339 did not move on 2018-03-05 (0 moving
+  samples in its 4 clips, max speed 0.02 picture-diagonals/s), so 0 "camera moved" alerts is correct and the
+  camera-motion veto never switched on. The two rule fixes (hips, inside a vehicle) were not tested by anything in
+  these clips either: no raised-arms or driver situation fired.
+- **Digest noise:** 6.95 items an hour on busy campus views, half of them one car park (G328, 16 events in 10 minutes,
+  many the same people after a track break). On a home driveway the rate depends on the traffic.
+- Compared with the already-seen MEVA sets (end-to-end run, 2026-11-16, before the step-C fixes): 1.43 instant/h there
+  (mostly real camera moves and bikes, 0.13 false/h), 0 here; digest 27.5/h there, 6.95/h here (quieter day, fewer
+  busy views). The two sets differ in what happens in them, so this is not a before/after of the fixes.
+

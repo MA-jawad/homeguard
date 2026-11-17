@@ -62,7 +62,7 @@ def _commit(message: str, push: bool) -> None:
     for attempt in range(5):  # git's index.lock may be held by a commit happening in the same second
         add = subprocess.run(["git", "-C", str(REPO), "add", rel], capture_output=True, text=True)
         res = subprocess.run(["git", "-C", str(REPO), "commit", "-m",
-                              message + "\n\nCo-Authored-By: Claude Fable 5.2 <noreply@anthropic.com>", "--", rel],
+                              message + "\n\nCo-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>", "--", rel],
                              capture_output=True, text=True)
         if add.returncode == 0 and (res.returncode == 0 or "nothing to commit" in res.stdout):
             break

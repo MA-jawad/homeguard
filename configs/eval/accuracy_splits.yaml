@@ -144,3 +144,8 @@ meva:
 # the day, chosen from file names and sizes only. Committed BEFORE any download. Not downloaded, not run, not looked at.
 # It is for ONE run of the finished system in the final report and is never tuned on.
 
+# ---- 2026-11-17: the clean final MEVA test (configs/eval/meva_final_split.yaml) is now USED ----
+# Run once on 2026-11-16 10:38-12:28 with the code frozen at 4861033, looked at for the hand check on 2026-11-17.
+# Result in docs/metrics.md ("THE CLEAN FINAL TEST"). From now on every number on these clips is "already seen".
+# There is no untouched MEVA day left in the public bucket.
+

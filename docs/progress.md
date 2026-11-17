@@ -26,8 +26,11 @@ Pushed history is never rewritten (other clones would break), so the corrections
     produced something that ships; 23.2 evaluation), 152 GB of datasets in 18 sets. `docs/weights_manifest.md`:
     every weight file with its role and SHA-256; 10 of 10 public models match their known hashes; 12 of 12 remaining
     download checksums verify (41 archives were deleted after unpacking); 0 mismatches.
-  - [ ] Download the 57 pre-registered clips, run the complete accuracy pipeline over them ONCE, check every alert
-    by eye, report whatever comes out; nothing is tuned afterwards.
+  - [x] THE CLEAN FINAL TEST, run once (2026-11-16 10:38-12:28, code `4861033`, 57 clips, 4.75 h): **0 instant
+    alerts, 0 review items**, 33 digest items (6.95/h: 28 driveway, 5 loitering). All 33 checked by eye: 25 true,
+    7 borderline (tiny people on a zone's far edge), 1 false (no person visible, part of the zone behind a tree).
+    Says nothing about recall (no known event in the clips); the pan-tilt camera did not move that day, so the veto
+    and camera-health rules were not exercised. The split is now marked USED (metrics.md, accuracy_splits.yaml).
   - [ ] docs/final_report.md, README for a public repo, GPU hours + datasets and sizes in metrics.md, a last check
     that nothing is running and every weight file is accounted for (checksums).
 
