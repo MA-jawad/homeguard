@@ -31,8 +31,12 @@ Pushed history is never rewritten (other clones would break), so the corrections
     7 borderline (tiny people on a zone's far edge), 1 false (no person visible, part of the zone behind a tree).
     Says nothing about recall (no known event in the clips); the pan-tilt camera did not move that day, so the veto
     and camera-health rules were not exercised. The split is now marked USED (metrics.md, accuracy_splits.yaml).
-  - [ ] docs/final_report.md, README for a public repo, GPU hours + datasets and sizes in metrics.md, a last check
-    that nothing is running and every weight file is accounted for (checksums).
+  - [x] docs/final_report.md (for a reader who has not seen the project: what it does, architecture, hardware per
+    number, every headline number with split and date, methodology, rejected experiments, gaps, compute and data).
+  - [x] README for a public repo: what it is, "what is proven and what is not" (real-video evidence per alert, stated
+    plainly), demo (figure with its MOT17 attribution, a camera-free try-out), hardware table with measured speeds,
+    quick start, links to the final report, evidence map and limitations.
+  - [x] Evidence map, limitations and interview pack carry the final-test result.
 
 ## Batch 2026-11-15 (2): your two decisions, then A-E (done 2026-11-16)
   - [x] Decision 1 recorded (decisions.md): the day fine-tune stays unshipped, deliberately; no second attempt now.

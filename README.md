@@ -1,14 +1,55 @@
 # HomeGuard
 
-Open-source, self-hosted AI for home CCTV cameras. It watches your RTSP cameras and tells you on Telegram when something worth knowing happens:
-- **people and vehicles** where they shouldn't be (zones, night hours, lines crossed into the property);
-- **suspicious activity:** loitering, a parked bike or motorbike moved or taken, a camera covered, turned or offline. Fighting, climbing, falls, crouching at a lock and vandalism are in progress: read **`docs/limitations.md`** before you rely on any of them;
-- **counts:** people (or cars) IN and OUT per line, with a daily summary;
-- **optional, off by default:** recognise family members and approved guests by face at the door, so they don't trigger low-risk alerts.
+Open-source, self-hosted AI for home CCTV cameras. It watches your RTSP cameras on your own machine and tells you on
+Telegram when something worth knowing happens:
 
-It runs on the hardware you have. A hardware probe picks a profile: NVIDIA GPU (TensorRT or CUDA), CPU only (OpenVINO or ONNX Runtime), or Apple Silicon (experimental). Everything stays on your machine; only the alerts you choose go to Telegram.
+- **people and vehicles** where they should not be: zones, night hours, lines crossed into the property;
+- **things that look wrong:** a parked bike or motorbike taken, someone loitering, a camera covered, turned or
+  offline, and, on a GPU, a fall, someone climbing, crouching at a lock, hitting a car, or fighting;
+- **counts:** people (or cars) in and out per line, with a daily summary;
+- **optional, off by default:** recognise family members and approved guests by face at the door.
 
-> Status: under active development (a final-year project growing into a product). **What it cannot do yet: [`docs/limitations.md`](docs/limitations.md)** (read before installing). Measured numbers are in `docs/metrics.md`, design choices in `docs/decisions.md`, the plan in `docs/ROADMAP.md`.
+It runs on the hardware you have: a probe picks a profile for an NVIDIA GPU (TensorRT or CUDA), a CPU (OpenVINO or
+ONNX Runtime) or Apple Silicon (untested). Video never leaves your machine; only the alerts you choose go to Telegram.
+
+> **Status:** a final-year project growing into a product. Read **[what it cannot do yet](docs/limitations.md)** before
+> installing. For the whole story with every number: **[final report](docs/final_report.md)**.
+
+## What is proven, and what is not
+
+Measured on public footage only (no home has been tested). Details per rule: **[evidence map](docs/evidence_map.md)**.
+
+| | Evidence on real video | Numbers |
+|---|---|---|
+| **False alarms** | yes | Clean final test, never seen before, whole pipeline run once: **0 phone alerts in 4.75 hours** of campus footage (MEVA, 2026-11-16). That footage contained no known incident, so it shows the system is quiet, not that it catches things |
+| People, vehicles, zones, lines, loitering | yes | detector COCO mAP50-95 0.527-0.533; line counts within 3-8 % per day on MOT17 |
+| Falls | yes | 28 of 76 real falls (light profiles, 0 false on 81 daily-life clips); 74 of 76 with the GPU video model, which also flags 9 of those 81 clips |
+| A bike taken | yes, a few | 4 real ride-offs found on public footage; a real theft was never filmed |
+| Camera moved | yes | 6 of 6 real moves of a pan-tilt camera |
+| Fighting | partly | goes to a review list, **never to your phone**: precision on real CCTV is unproven |
+| **Climbing, crouching at a lock, vandalism** | **no** | only stick figures and real skeletons edited into the event; no public real video was used |
+| **Night** | **no** | night detection is the day model's (0.42 vs 0.53 mAP on photos); no night CCTV video tested |
+| Covered / offline camera | no | unit tests only |
+
+## Demo
+
+![Zones and lines on a public street video](docs/images/phase6_mot17_zones.png)
+
+_Zones and a counting line drawn on public MOT17 street footage (frames: MOTChallenge MOT17, CC BY-NC-SA 3.0,
+https://motchallenge.net). The event replay test runs the full pipeline on such clips and compares its events with
+the ones the ground-truth tracks produce._
+
+Try it without a camera or a GPU, in about a minute after installing:
+
+```bash
+uv run homeguard selftest --recall     # 27 scenarios: falls, climbs, crouches, bike thefts, vandalism and their look-alikes
+uv run homeguard doctor --no-cameras   # what hardware you have, which profile it picked, and why
+```
+
+To watch the whole system run on a video file instead of a camera, loop it as an RTSP stream with
+`scripts/fake_camera.py` (needs the free [MediaMTX](https://github.com/bluenviron/mediamtx) server in
+`~/hg-tools/mediamtx/`) and start `uv run homeguard run --cameras replay --bot-dry-run`: alerts go to the log, and the
+dashboard at http://127.0.0.1:8090 shows the live view, events and counts.
 
 ## Quick start
 
@@ -67,21 +108,21 @@ Draw zones and lines in the dashboard (or `configs/zones.yaml`, normalised 0–1
 
 ## Hardware profiles
 
-`homeguard doctor` shows the chosen profile. Profiles are tried top to bottom (`configs/profiles.yaml`):
+`homeguard doctor` shows the chosen profile and why. Profiles are tried top to bottom (`configs/profiles.yaml`). Speeds
+were measured on one machine (Xeon w5-2565X, RTX 2000 Ada 16 GB), `docs/metrics.md`:
 
-| Profile | When | Detector | Notes |
+| Profile | When | Models | Measured |
 |---|---|---|---|
-| `nvidia_tensorrt` | NVIDIA GPU ≥ 4 GB + TensorRT | YOLO26m, 640, FP16, TensorRT | fastest |
-| `nvidia_cuda` | NVIDIA GPU ≥ 4 GB | YOLO26m, 640, FP16, PyTorch | no extra install |
-| `nvidia_small` | NVIDIA GPU ≥ 1.5 GB | YOLO26s, 640, FP16 | recognition off by default |
-| `apple_mps` | Apple Silicon | YOLO26s, PyTorch MPS | untested (no Mac available) |
-| `cpu_openvino` | CPU with ≥ 4 cores + OpenVINO | YOLO26 INT8, OpenVINO | see the benchmark |
-| `cpu_onnx` | anything else | YOLO26n, ONNX Runtime | fallback |
+| `accuracy` / `accuracy_cuda` | NVIDIA GPU, 12 GB+ | YOLO26x at 960, YOLO26x-pose, video fall / fight models if you trained them (not distributed) | one camera at 10 fps processed 2.7x faster than real time with every model on |
+| `nvidia_tensorrt` | NVIDIA GPU, 4 GB+, TensorRT | YOLO26m, 640, FP16 | 4.6 ms per frame; 4 cameras ~15 fps each |
+| `nvidia_cuda` | NVIDIA GPU, 4 GB+ | YOLO26m, 640, FP16, PyTorch | 5.4 ms per frame; 4 cameras ~10.8 fps each |
+| `nvidia_small` | NVIDIA GPU, 1.5 GB+ | YOLO26s, 640 | not benchmarked separately |
+| `cpu_openvino` | CPU, 4+ cores, OpenVINO | YOLO26s | 14.6 ms per frame on 4 cores; two 1080p cameras ~5.7 fps each |
+| `cpu_onnx` | anything else | YOLO26n, ONNX Runtime | 10 ms per frame (36 threads) |
+| `apple_mps` | Apple Silicon | YOLO26s, MPS | untested (no Mac available) |
 
-Speed and accuracy for every profile on the development PC are measured in `docs/metrics.md` ("Runtime profiles").
-
-The CPU profiles (`cpu_openvino`, `cpu_onnx`) run detection only: zones, lines, loitering, bikes and camera tampering
-work, but the pose-based alerts (fall, climbing, crouching, fighting, vandalism) need an NVIDIA GPU or Apple Silicon.
+**The CPU profiles run detection only:** zones, lines, loitering, bikes and camera tampering work; the pose-based
+alerts (fall, climbing, crouching, fighting, vandalism) need an NVIDIA GPU (or, untested, Apple Silicon).
 
 ## Privacy
 
@@ -91,7 +132,16 @@ work, but the pose-based alerts (fall, climbing, crouching, fighting, vandalism)
 
 ## Licences
 
-This project uses Ultralytics YOLO (AGPL-3.0). Several pretrained models and datasets used during development are for non-commercial research only. Read `docs/licenses.md` before any commercial use.
+HomeGuard is AGPL-3.0-or-later (it uses Ultralytics YOLO, AGPL-3.0). Several datasets and backbones used during
+development are for non-commercial research only, which is why the models trained on them are not distributed. Read
+[`docs/licenses.md`](docs/licenses.md) before any commercial use.
+
+## Documentation
+
+- [Final report](docs/final_report.md): the project end to end, every headline number with its data and date
+- [Evidence map](docs/evidence_map.md): per alert rule, what is proven on real video and what is not
+- [Limitations](docs/limitations.md): what it cannot do, in plain words
+- [Metrics](docs/metrics.md), [decisions](docs/decisions.md), [licences](docs/licenses.md), [roadmap](docs/ROADMAP.md)
 
 ## What reaches your phone
 
@@ -119,8 +169,10 @@ A hard kill or power cut should cost a few seconds of work, not your data. `home
 |---|---|
 | Dataset downloads (`training/download_*.py`, `prepare_night_mix.py`) | Re-run: finished files are skipped, partial ones are resumed or fetched again |
 | TensorRT / ONNX exports | Re-run: an unfinished export is not reused |
-| `training/finetune_*.py` | **Starts over.** Ultralytics saves `last.pt` every epoch, so `YOLO("last.pt").train(resume=True)` can continue by hand |
-| `scripts/eval_long_footage.py`, `scripts/eval_events.py` | **Start over** from the first clip (results are written at the end) |
+| `training/finetune_*.py` (older night experiments) | **Starts over.** Ultralytics saves `last.pt` every epoch, so `YOLO("last.pt").train(resume=True)` can continue by hand |
+| `scripts/eval_long_footage.py --name <run>` | Re-run: finished clips are kept and skipped |
+| `scripts/eval_events.py` | **Starts over** from the first clip (results are written at the end) |
+| `training/train_detector.py` and the queues (`training/start_background.py`) | Re-run: resumes from the last finished epoch |
 | `scripts/bench_*.py` | Start over; each result file is written when its run ends |
 
 ## What to back up

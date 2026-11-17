@@ -2,7 +2,7 @@
 
 Read this before you install. It is written for a home owner, not a developer. Every number comes from a measured run
 (`docs/metrics.md`, with the machine, command and date); "not tested" means nobody has tried it yet, so it is unknown,
-not broken. Last checked: 2026-11-16 (detector and night decisions, the whole-system run, two rule fixes).
+not broken. Last checked: 2026-11-17 (the clean final test).
 
 ## The short version
 
@@ -54,7 +54,9 @@ not broken. Last checked: 2026-11-16 (detector and night decisions, the whole-sy
 - **The one whole-system number so far:** in a single run of the complete accuracy profile over 7.7 hours of daytime
   campus footage that had been used before, 11 alerts went to the phone: 6 real camera moves, 4 real bikes taken,
   1 false (the driver above). That is about one false phone alert every 8 hours, on footage the system had already
-  been tuned around. A clean test on unseen footage is prepared and has not been run.
+  been tuned around. Then the clean test on footage nobody had seen (4.75 hours, run once on 2026-11-16, with the two
+  rule fixes): 0 phone alerts and 0 review items. Nothing alarming happened in that footage either, so it shows the
+  system stays quiet on a normal day; it does not show that it would catch an intruder.
 - **The detector is the public yolo26x, by day and by night.** A detector trained here saw crowded people clearly
   better but lost a hair too much on everyday objects for the limit fixed beforehand, and was not shipped. Three
   night detectors were better at night and worse by day, and were not shipped either. So night detection is the day

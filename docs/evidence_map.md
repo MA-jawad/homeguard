@@ -1,4 +1,4 @@
-# Evidence map (last full update 2026-11-16)
+# Evidence map (last full update 2026-11-17)
 
 ## What ships, and what was decided not to ship (as of 2026-11-16)
 
@@ -15,11 +15,12 @@
 | Camera-motion veto | on by default; holds back fall, fight, climb, crouch, **run and fast-limb (vandalism)** while the camera moves and 3 s after (**owner confirmed the scope 2026-11-15**) | - . Its ONLY measured effect: the video fall model on the pan-tilt camera, 14 -> 0 false firings. For the skeleton rules and the fight models nothing is measured: a precaution with an argument, not a measured gain |
 | Rule fixes of 2026-11-15 | climbing also needs the hips to rise; people inside a car / truck / bus box are left out of skeleton rules | validated on new synthetic and semi-synthetic cases only, NOT re-run on the test clip that showed the error |
 
-**The headline false-alarm number** (accuracy profile, ONE end-to-end run of the complete pipeline, already-seen MEVA
-test + fresh clips, comparison only, code from before the two rule fixes): 11 instant alerts in 7.67 h (1.43/h), of
-which **1 false = 0.13 per hour** (a driver seen through a windscreen), 6 real camera moves and 4 real bike
-ride-offs; 1 review item (false). Light profile, unseen days at the time (2026-11-08): 0.60 instant/h, 0 false.
-A clean final test (57 clips, 4.75 h, 2018-03-05 and 03-14) is registered and has NOT been downloaded or run.
+**The headline false-alarm number: the clean final test** (2026-11-16, whole accuracy pipeline with the step-C fixes,
+code frozen at `4861033`, run ONCE on 57 MEVA clips / 4.75 h never seen before): **0 instant alerts, 0 review items**;
+33 digest items, all checked by eye (25 true, 7 borderline, 1 false). It says nothing about recall: no known incident
+is in those clips, and the pan-tilt camera did not move that day. That split is now used.
+For comparison, on already-seen clips: accuracy pipeline 1 false instant alert in 7.67 h (before the step-C fixes);
+light profile 0.60 instant/h with 0 false on the fresh days (unseen at the time, 2026-11-08).
 
 **No real-video recall evidence exists for climbing, crouching at a lock, or vandalism**, in either profile. For
 those three the evidence is synthetic stick figures and real skeletons edited into the event. That is the largest
@@ -59,6 +60,7 @@ yolo26x-pose, and whole-frame VideoMAE models for fight and fall that replace th
 | pose-driven rules (crouch, climb, vandalism) and the fall RULE (the fallback) | recall suite with x@960 + x-pose (2026-11-15): fall rule on real falls 13/50 dev and 31/76 seen test (light 7/50, 27/76); semi climb 25/30, vandalism event 25/30; kneel alert 1/10 | fall rule 0/131 daily-activity clips; every look-alike 0; MEVA with the OLD rules: 1 false climbing in 2.83 h of dev (raised arms), 1 false vandalism in 2.67 h of test (a driver), 0 in 5 h of fresh; after the fixes: dev replay 1 -> 0, the test clip deliberately not re-run | no real crouch / climb / vandalism video; whether the two fixes hold on unseen footage (the clean final set) |
 | **bike_moved** (instant) | real: **4 ride-offs found** on MEVA test (2.67 h, all four checked by eye; light profile: 1, a different one) | 0 false bike alerts on dev + test + fresh (10.5 h) | how many ride-offs there are in total (nobody counted them); real theft; night |
 | detector, tracking, counting | detector = **stock yolo26x@960**, day and night (see "What ships"). With it: MOT17 static HOTA 37.4 -> 42.5; line crossings found 31/40 -> 33/40; event replay recall 79 -> 87 % on the tuned sequences but 86 -> 82 % on the held-out one (differences of 1-3 events) | event replay precision 75 -> 79 % tuned, 61 -> 60 % held out | whether a better detector changes alerts at all: events are limited by identity switches, not detections; night CCTV video |
+| **whole pipeline, CLEAN FINAL TEST** (once, unseen, frozen code) | none measurable: no known incident in the 4.75 h | **0 instant, 0 review items in 4.75 h**; digest 6.95/h, 1 of 33 false by eye | recall on unseen footage; night; a moving camera |
 | **whole pipeline, end to end** | 10 real instant alerts found in 7.67 h (6 camera moves, 4 bike ride-offs) | **1 false instant alert in 7.67 h (0.13/h)**, 1 false review item; 0 fall alerts with the video fall model on (one run, already-seen clips, before the two rule fixes) | the same on footage nobody has seen: the clean final set; night; continuous running |
 
 How to read it in an interview: the system is quiet, and that is measured: 0.60 instant alerts an hour with 0 false
