@@ -1,0 +1,12 @@
+# Real-video evaluation sets of 2026-11-17 (configs/eval/real_video_splits.yaml). Licences: docs/licenses.md.
+# UCF-Crime: only the parts that hold the five pre-registered categories + the normal TEST videos + the split files.
+# (Part-2: Burglary, Explosion, Fighting; Part-3: RoadAccidents, Robbery, Shooting; Part-4: Shoplifting, Stealing,
+# Vandalism: checked from the archives' file lists after download.)
+items:
+  - {url: "https://huggingface.co/datasets/jinmang2/ucf_crime/resolve/main/UCF_Crimes-Train-Test-Split/Temporal_Anomaly_Annotation_for_Testing_Videos.txt", dest: datasets/ucf_crime/downloads/Temporal_Anomaly_Annotation_for_Testing_Videos.txt}
+  - {url: "https://huggingface.co/datasets/jinmang2/ucf_crime/resolve/main/Anomaly-Videos-Part-2.zip", dest: datasets/ucf_crime/downloads/Anomaly-Videos-Part-2.zip, sha256: 70fe9620862bba57f3de9ce0196e80fb1cbbae338e08f608e655c7a60fd6235e, extract_to: datasets/ucf_crime/videos}
+  - {url: "https://huggingface.co/datasets/jinmang2/ucf_crime/resolve/main/Anomaly-Videos-Part-3.zip", dest: datasets/ucf_crime/downloads/Anomaly-Videos-Part-3.zip, sha256: 45cf3a114a7673a836be31e143dc1ea847f29ae1c51b5c61e7f5d9c95c5dff61, extract_to: datasets/ucf_crime/videos}
+  - {url: "https://huggingface.co/datasets/jinmang2/ucf_crime/resolve/main/Anomaly-Videos-Part-4.zip", dest: datasets/ucf_crime/downloads/Anomaly-Videos-Part-4.zip, sha256: 91a356a933739fcf8c2d8c34686989b32ae6f3c9b82049b95a401b9102f2e4b0, extract_to: datasets/ucf_crime/videos}
+  - {url: "https://huggingface.co/datasets/jinmang2/ucf_crime/resolve/main/Testing_Normal_Videos.zip", dest: datasets/ucf_crime/downloads/Testing_Normal_Videos.zip, sha256: d4a59fa7bcf29b30d83db2ba52e2a6270739f38716e199d9865a0dec012f1569, extract_to: datasets/ucf_crime/videos}
+  # Street Scene (MERL), CC BY-SA 4.0, md5 a74c51e99881c860d97e1ebb51ee1f2c per Zenodo.
+  - {url: "https://zenodo.org/records/10870472/files/StreetScene.zip?download=1", dest: datasets/street_scene/downloads/StreetScene.zip, extract_to: datasets/street_scene}
