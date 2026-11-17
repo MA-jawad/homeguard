@@ -26,6 +26,15 @@ Pushed history is never rewritten (other clones would break), so the corrections
     official dev/test split, UCF-Crime, Street Scene, CamNuvem, and the NEW night-routing rule). decisions.md: your
     deliberate override of the 2026-11-15 night rule for a routed setup; HMDB-51 as the climbing source.
 
+  - [x] Night, routed, against the NEW rule: **does not ship.** Night better (NightOwls routed 0.480 vs 0.418, +0.062),
+    but the brightness router sends 21.6 % of daytime MEVA camera time to the night model (indoor cameras 33-100 %),
+    MOT17 day mAP 0.407 -> 0.378, night frames routed to night 86.9 % (needed 90). Router kept in code, unused.
+  - [ ] Climbing on real video (HMDB-51 dev): the rule found **0 of 70** climbs (1 false climbing alert on 350
+    look-alikes: a pull-up). Pre-registered consequence: train a skeleton GRU on dev; caches being built.
+    The veto-off diagnostic is running.
+  - [ ] UCF-Crime test (33 incident + 150 normal videos) running; Street Scene downloading (49 GB, slow server).
+    CamNuvem: public, but fetching a Drive folder needs `gdown`, which the permission settings did not allow.
+
 ## Batch 2026-11-16: the clean final test, final report, README (done 2026-11-17)
   - [x] Code FROZEN for the final test in the commit that adds this line (its hash is in the result file and in
     metrics.md). Nothing in src/, configs/ or scripts/ changes until the run has finished. Before the freeze only

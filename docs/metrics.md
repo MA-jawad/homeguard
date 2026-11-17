@@ -2072,3 +2072,45 @@ Reading, without spin:
   (mostly real camera moves and bikes, 0.13 false/h), 0 here; digest 27.5/h there, 6.95/h here (quieter day, fewer
   busy views). The two sets differ in what happens in them, so this is not a before/after of the fixes.
 
+## Night, reopened: a routed night model against its new pre-registered rule (2026-11-17) — does NOT ship
+
+The owner overrode the 2026-11-15 night rule for a ROUTED setup (decisions.md) and a new rule was committed first
+(`configs/eval/real_video_splits.yaml`, `night_routed`, commit 0b7a7b5). Day frames -> stock yolo26x@960 (unchanged);
+night frames -> `runs/train/night_x960` best.pt (epoch 7). No new night data could be obtained (LLVIP needs a form
+with personal details, TJU-DHD and BDD100K a sign-in: data_requests.md), so the night model is the one of 2026-11-15.
+Router (`src/homeguard/runtime/night_router.py`): mean grey of a 64x36 thumbnail, night below 89, day above 94, a switch
+only after 10 s on the other side, per camera / sequence in time order.
+`uv run --no-sync python training/night_routed_eval.py`, 2026-11-17 12:08-12:29, lab PC, **GPU shared** (accuracy
+only). Raw: `~/hg-data/runs/train/night_routed_eval.json`.
+
+| Criterion (pre-registered) | Needed | Measured | Pass |
+|---|---|---|---|
+| a. NightOwls test half, person mAP50-95 (already seen) | routed >= day model + 0.05 | day model 0.418, night model 0.532, **routed 0.480 (+0.062)** | yes |
+| b1. MEVA daytime CCTV, 183 clips, 55,010 camera-seconds (never used for the router) | >= 99.5 % routed to day | **78.4 %** (11,900 s to night) | **no** |
+| b2. MOT17 detection frames (day video), person mAP50-95 | routed >= day model - 0.005 | day 0.407, **routed 0.378** (60 of 533 frames to night) | **no** |
+| c. NightOwls test half, frames routed to night | >= 90 % | **86.9 %** | **no** |
+
+**Result: routing does not ship. The accuracy profile keeps the day model day and night.**
+
+Why it fails, per camera (share of daytime MEVA seconds the router sent to the night model):
+
+| Camera | View | Routed to night by day |
+|---|---|---|
+| G326 | inside an entrance door (indoor) | 100 % |
+| G505 | bus station, indoor | 88 % |
+| G508 | bus station corridor, indoor | 79 % |
+| G421 | school lobby, indoor | 33 % |
+| G506 | bus station entrance, outdoor in shade | 18 % |
+| G336, G329 | outdoor parking / stairwell | 9 %, 8 % |
+| the 10 other cameras (outdoor) | | 0 % |
+
+Reading:
+- The night model itself is better at night (+0.114 alone, +0.062 routed), as on 2026-11-15.
+- **Image brightness is the wrong signal for an indoor camera:** a dim corridor by day looks like a lit street at
+  night. Outdoor cameras are routed correctly. A camera's own day/night switch (IR-cut filter state, or the clock and
+  the sunset time) would separate them, but none of the public data carries it, so that router cannot be measured
+  here and is not shipped.
+- The night half of the router is also not good enough (13 % of night frames kept on the day model), mostly in lit
+  street scenes of NightOwls.
+- Not tuned afterwards: the threshold, dead band and hold time stay as registered.
+

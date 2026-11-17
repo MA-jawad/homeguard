@@ -662,3 +662,12 @@ first name. Strangers: tracklets of people NOT in the gallery; any name on them 
 - **Limits stated in advance:** sport and amateur climbing, close views and hand-held cameras, not an intruder at a
   gate at night. It is real people climbing, which is more than the project had.
 
+### 2026-11-17: The routed night model does not ship either (new rule, applied as written)
+- **Result:** night better (+0.062 routed on NightOwls), but the brightness router sent 21.6 % of daytime MEVA camera
+  time to the night model (indoor cameras 33-100 %), lowered MOT17 day mAP by 0.030, and routed only 86.9 % of night
+  frames to night. Three of four criteria fail. metrics.md has the table.
+- **What would make it work, not tried (needs data we do not have):** route by the camera's own IR / day-night mode or
+  by the clock and the local sunset time instead of image brightness; that needs footage with known capture times at
+  night (LLVIP, or the owner's cameras). If that data arrives, a new rule must be written before it is measured.
+- **The router code stays** (`runtime/night_router.py`, tested) but is not wired into the pipeline: nothing ships.
+
