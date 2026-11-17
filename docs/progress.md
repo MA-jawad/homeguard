@@ -40,6 +40,9 @@ Pushed history is never rewritten (other clones would break), so the corrections
     CCTV: **7.3 clearly false phone alerts an hour** (38 falls from the video fall model, 4 climbs from a camera mounted
     sideways) and 19 false fight reviews an hour. The MEVA false-alarm numbers do not transfer to such cameras;
     README-level claims, limitations and evidence map changed accordingly. Nothing tuned on it.
+  - [x] Item 7, budget re-run on the already-seen 92 MEVA clips with what ships (comparison only): 10 instant alerts,
+    all real (6 camera moves, 4 bike ride-offs), **0 false** (was 1: the driver, removed by the inside-a-vehicle fix);
+    review and digest unchanged.
   - [ ] Street Scene downloading (49 GB, slow server). CamNuvem: public, but fetching a Drive folder needs `gdown`,
     which the permission settings did not allow (data_requests.md).
 

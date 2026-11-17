@@ -2212,3 +2212,23 @@ Reading, plainly:
   real camera would not; two "normal" videos appear twice under different names (936/937, 439/874), so their alerts
   count twice. Low resolution (320x240) and old cameras throughout.
 
+## False-alarm budget re-run on an already-seen split, with everything decided so far (2026-11-17) — comparison only
+
+The same 92 MEVA clips (test_unseen + test_seen_cameras + fresh, 7.668 h, **already seen**) as the end-to-end run of
+2026-11-16, with the system that ships today: code e5fd63d (the shipped pipeline is byte-identical to the final-test
+freeze 4861033: step-C rule fixes and camera-motion veto in; no night routing, no climbing model: neither passed its
+rule). `uv run --no-sync python scripts/eval_long_footage.py --profile accuracy_cuda --name accuracy_e2e_20261117
+--split test_unseen test_seen_cameras fresh`, 2026-11-17 13:3x-18:5x, lab PC, **GPU shared**. Raw:
+`~/hg-data/logs/eval_long_footage_accuracy_e2e_20261117.json`.
+
+| Run | Instant | False instant | Review (false) | Digest |
+|---|---|---|---|---|
+| 2026-11-16, before the step-C fixes | 11 (1.43/h): 6 camera moves, 4 bike ride-offs, 1 vandalism | 1 (the driver seen through a windscreen) | 1 (stairwell) | 211 (27.5/h) |
+| **2026-11-17, as shipped** | **10 (1.30/h)**: the same 6 camera moves and 4 bike ride-offs | **0** | 1 (the same) | 211 (the same) |
+
+Reading: the one change is the one the "inside a vehicle" fix was written for; nothing else moved (same alerts at
+the same moments, camera-move times within 2 s). This was measured on clips that had shown the error, so it confirms
+the fix does what it says; whether it holds on new footage was shown only by the clean final test (no such
+situation occurred there) and by the synthetic / semi-synthetic cases. Compare with UCF-Crime above: on different
+cameras the same system is far noisier.
+

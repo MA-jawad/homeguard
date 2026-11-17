@@ -19,7 +19,7 @@
 code frozen at `4861033`, run ONCE on 57 MEVA clips / 4.75 h never seen before): **0 instant alerts, 0 review items**;
 33 digest items, all checked by eye (25 true, 7 borderline, 1 false). It says nothing about recall: no known incident
 is in those clips, and the pan-tilt camera did not move that day. That split is now used.
-For comparison, on already-seen clips: accuracy pipeline 1 false instant alert in 7.67 h (before the step-C fixes);
+For comparison, on already-seen clips: accuracy pipeline 1 false instant alert in 7.67 h before the step-C fixes, 0 after them (re-run 2026-11-17, same clips; the 10 real alerts unchanged);
 light profile 0.60 instant/h with 0 false on the fresh days (unseen at the time, 2026-11-08).
 
 **Real video, 2026-11-17 (pre-registered, run once, every alert checked by eye):**
