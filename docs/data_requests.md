@@ -28,10 +28,11 @@ use unofficial mirrors of gated data.
 | 9 | **Roboflow Universe** climbing / CCTV sets | Images only (the climbing rule needs video); low value | A free Roboflow account and its API key in `.env` as `ROBOFLOW_API_KEY=...` | minutes |
 | 10 | **VIRAT ground 2.0** | More long normal outdoor footage | Click-through agreement on https://data.kitware.com (yours to accept) | instant |
 | 11 | **MSMT17** | Multi-camera ReID | Signed agreement by email (draft 5) | weeks |
+| 12 | **CamNuvem** (robbery CCTV, 486 + 486 videos) | Robbery / theft recall on real CCTV | The authors' public Google Drive folder (https://drive.google.com/drive/folders/1LA5OYMXG8rmymJaZ-Moji6Ke6YNGuAyF, from the paper's data statement; no licence stated: evaluation only). Not gated, but fetching a Drive folder needs the `gdown` tool, which this machine's permission settings did not allow on 2026-11-17. Download it in your browser into `~/hg-data/datasets/camnuvem/`, or allow `uvx gdown` | minutes |
 
 Reached unattended on 2026-11-17, no request needed: **UCF-Crime** (the Hugging Face copy; no licence stated by the
-authors, so evaluation only), **Street Scene** (MERL, Zenodo, CC BY-SA 4.0), **CamNuvem** (the authors' public Google
-Drive folder; no licence stated, evaluation only), **HMDB-51** (already on disk, CC BY 4.0).
+authors, so evaluation only), **Street Scene** (MERL, Zenodo, CC BY-SA 4.0), **HMDB-51** (already on disk, CC BY 4.0).
+CamNuvem is public but could not be fetched here (row 12).
 
 Still no public data at all: **crouching at a lock**, **bike theft at a home**: record your own
 (docs/recording_guide.md), at home and with consent, never on the lab PC.
