@@ -1,6 +1,6 @@
 # HomeGuard: final report
 
-_2026-11-17. Every number here comes from a real run on the machine named next to it. Commands, raw files and dates for
+_2026-11-17 (real-video results of the same day added). Every number here comes from a real run on the machine named next to it. Commands, raw files and dates for
 each are in [`metrics.md`](metrics.md); choices and their alternatives in [`decisions.md`](decisions.md); what each
 alert rule is and is not proven to do in [`evidence_map.md`](evidence_map.md); plain-words limits in
 [`limitations.md`](limitations.md)._
@@ -80,6 +80,11 @@ What the clean final test does NOT show: recall. No fall, fight, climb, crouch a
 known to happen in those clips, and the pan-tilt camera did not move that day, so the camera-motion veto and the
 camera-health rules were not exercised. 0 events in 4.75 h is compatible with a true rate up to 0.78 per hour (95 %).
 
+**On cameras unlike MEVA it is not quiet.** UCF-Crime's 6 h of normal shop, office, mall and street CCTV (run once,
+2026-11-17, every alert checked by eye): **7.3 clearly false phone alerts an hour** (6.3 of them falls from the video
+fall model, which has never seen a counter from above) and 19 false fight review items an hour. The MEVA numbers above
+hold for outdoor, mid-height cameras like MEVA's.
+
 ### Is it sensitive? (recall on real video)
 
 | Alert | Result | Data, split | Date |
@@ -89,7 +94,10 @@ camera-health rules were not exercised. 0 events in 4.75 h is compatible with a 
 | Fall, rule with the accuracy models' skeletons | 31/76 (test, seen), 13/50 (dev); 0/131 daily activities | GMDCSA-24, CAUCAFall | 2026-11-15 |
 | Bike taken | 4 ride-offs found with the accuracy models, 1 with the light ones (all checked by eye; total unknown) | MEVA test (seen) | 2026-11-15 |
 | Fight, video model | cross-validated F1 0.844 (GRU 0.687) on short YouTube clips; false review items on CCTV 14.2 → 0.75/h | Surveillance Camera Fight (5 folds); MEVA test (seen) | 2026-11-11 |
-| Climbing, crouching at a lock, vandalism | **no real-video evidence**: synthetic stick figures (climb 15-17/20, squat 19/20, hit a car 20/20) and real skeletons edited into the event (climb 25-27/30, hit a car 23-25/30) | recall suite | 2026-11-15 |
+| **Climbing** | **0 of 100 real climbing videos** (the rule); a skeleton model trained on dev found 18/30 on test but would alarm in 23 of 34 normal MEVA clips, so it is not shipped | HMDB-51 "climb", official split 1, pre-registered | 2026-11-17 |
+| Vandalism, stealing, burglary | **0 of 23 real crimes** by the rules meant for them; the fight model fires during about half of them under the wrong name | UCF-Crime test, pre-registered, run once | 2026-11-17 |
+| Fights and robberies (review list) | 5/5 real fights, 3/5 robberies with a struggle | UCF-Crime test | 2026-11-17 |
+| Crouching at a lock | no real video exists; synthetic (19/20) and one re-timed real squat (10/10) only | recall suite | 2026-11-15 |
 | Camera moved | 6/6 real pan-tilt moves alerted, 0 false | MEVA test + fresh (seen) | 2026-11-16 |
 
 ### The parts
@@ -137,6 +145,8 @@ camera-health rules were not exercised. 0 events in 4.75 h is compatible with a 
 | Fall rule v2 (lower head drop) | better on dev | fired on synthetic slow lie-downs; it would have scored best on the test set, and was still not switched to |
 | Batched detection across cameras | 8.05 vs 8.54 fps per camera | slower: detection is a small share of the work |
 | Camera-motion veto, first version (phase correlation alone) | would have suppressed 4 of 79 real falls | replaced by a version that checks the shift explains the change across the picture |
+| Night model routed by image brightness (2026-11-17, after the owner overrode the per-photo day rule for routing) | night +0.062 | a new pre-registered rule failed on 3 of 4 points: dim indoor cameras are routed to "night" 33-100 % of the day |
+| Climbing skeleton GRU trained on HMDB-51 | real climbs 0/30 -> 18/30 on test | alarms in 23 of 34 normal MEVA clips |
 
 Training compute: 65.9 GPU-hours of training, of which 13.0 (20 %) produced a model that ships (the two video
 models); the rest bought the knowledge that those models should not ship. All jobs, evaluations included: 89.2 GPU
@@ -144,7 +154,9 @@ job-hours on one RTX 2000 Ada (metrics.md, "Compute and data used").
 
 ## 7. Known gaps
 
-1. **No real-video recall for climbing, crouching at a lock or vandalism.** Synthetic and edited-real evidence only.
+1. **Climbing, burglary, theft and vandalism are not detected on real video** (0/100 climbs, 0/23 crimes), and
+   crouching at a lock has no real video at all.
+1b. **Noisy on indoor and overhead cameras:** ~7 false phone alerts an hour on UCF-Crime's normal videos.
 2. **Night is unproven.** Night detection is the day model's (0.42 vs 0.53 by day) and no night CCTV video was tested.
 3. **Fight recall on real CCTV is unknown**; fights go to a review list, never to the phone.
 4. **The video fall model flags 11 % of daily activities** (lying down, sitting) on the indoor test set.
