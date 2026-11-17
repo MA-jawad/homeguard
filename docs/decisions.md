@@ -671,3 +671,13 @@ first name. Strangers: tracklets of people NOT in the gallery; any name on them 
   night (LLVIP, or the owner's cameras). If that data arrives, a new rule must be written before it is measured.
 - **The router code stays** (`runtime/night_router.py`, tested) but is not wired into the pipeline: nothing ships.
 
+### 2026-11-17: Climbing: the rule stays (inert on real video), the skeleton model is not shipped
+- **Measured:** the shipped climbing rule found 0/70 (dev) and 0/30 (test) real climbs on HMDB-51. The pre-registered
+  fallback, a skeleton GRU trained on dev, found 38/70 (CV) and 18/30 (test) but would alarm in 23 of 34 normal MEVA
+  dev clips, which the pre-registered rule forbids. Neither is good: the rule is quiet and blind, the model sees and
+  cries wolf.
+- **Choice:** keep the rule (it does no harm: 0 false climbing alerts in 10.4 h of MEVA and the clean final test),
+  state plainly that it has no demonstrated recall on real video, and do not ship the model.
+- **Alternatives for later, each needing its own rule first:** train with normal-CCTV negatives (MEVA dev) and real
+  wall-crossing videos (Wall Security Dataset, once you have access); or use a video model as for falls.
+

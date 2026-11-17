@@ -2114,3 +2114,47 @@ Reading:
   street scenes of NightOwls.
 - Not tuned afterwards: the threshold, dead band and hold time stay as registered.
 
+## Climbing on REAL video for the first time: HMDB-51 "climb" (2026-11-17)
+
+Pre-registered in `configs/eval/real_video_splits.yaml` (`climbing_hmdb51`, commit 0b7a7b5) before any run: HMDB-51
+(CC BY 4.0) class "climb" (real people climbing rock, walls, ropes, roofs; sport and amateur footage, mostly hand-held
+cameras) against five look-alike classes (climb_stairs, pullup, jump, handstand, stand), official split 1: train ids =
+DEV (70 per class), test ids = TEST (30 per class). The two sets the owner named need an account (data_requests.md).
+System: the shipped accuracy profile through `scripts/eval_video_set.py` (one camera per clip, camera-wide rules, 10
+fps), lab PC, **GPU shared** (accuracy only). Raw: `~/hg-data/logs/eval_hmdb_climb_{dev,dev_noveto,test}.json`,
+`~/hg-data/runs/climb_gru/{cv,test}.json`.
+
+| Part | Setup | Real climbs found | Look-alikes with a climbing alert |
+|---|---|---|---|
+| DEV (code d7dad1c) | **rule as shipped** | **0 / 70** | 1 / 350 (a pull-up) |
+| DEV, diagnostic | rule, camera-motion veto off | 0 / 70 | 1 / 350 (same clip) |
+| DEV, 5-fold CV by video | rule OR skeleton GRU, threshold 0.6 (chosen on DEV) | 38 / 70 (0.54) | 8 / 350 (2.3 %) |
+| TEST, once (code 61ac1d5) | **rule as shipped** | **0 / 30** | 0 / 150 |
+| TEST, once | rule OR skeleton GRU (final model, threshold 0.6) | **18 / 30 (0.60)** | 5 / 150 (3.3 %) |
+
+Other alerts on these clips (not climbing): TEST 1 false **fall** alert on a handstand clip and 1 fight review item on a
+bouldering clip; DEV 1 false fall alert, 6 fight review items and 2 "camera moved" alerts on climbing clips (hand-held
+cameras). Those are the real false-alarm cost of the shipped system on this kind of footage.
+
+**The skeleton model** (`training/train_climb_gru.py`): the fall GRU's architecture and features (2 s of one person's
+x-pose skeleton), trained on DEV only (285 positive, 530 negative windows), no MEVA data. Pre-registered ship rule:
+CV recall up by >= 0.15 over the rule (0.54 vs 0: met), look-alike false alarms <= 1/350 + 0.02 (8/350: met, exactly
+on the limit) AND **0 climbing alarms on MEVA dev: NOT met: it alarms in 23 of 34 normal MEVA dev clips (2.83 h)**.
+**Not shipped.** A model trained only on sport climbing calls ordinary people on a campus "climbing".
+
+A bug of mine, found and fixed before the test: the threshold choice compared a ROUNDED false-alarm rate (0.0229)
+with the exact limit (0.022857), which wrongly excluded threshold 0.6 and picked 0.8 (recall 0.51, 7/350). Fixed to
+compare counts (commit 61ac1d5), re-run; the decision is the same, because a lower threshold can only add MEVA alarms
+(23 of 34 at 0.8 and at 0.6).
+
+Reading:
+- **The explainable climbing rule is inert on real climbing video: 0 of 100.** It was built on stick figures that
+  climb a gate in profile; real climbers are seen from behind at close range, often cut by the frame, on a moving
+  camera, and the rule's conditions (feet AND hips rising 0.3 body heights in one second with both hands above the
+  head) almost never hold together. The veto is not the cause (same 0/70 with it off).
+- A learned model does find real climbs (0.60 on unseen test clips), so the signal is in the skeletons, but trained
+  on sport footage it is not specific enough for normal life. It needs negatives from normal CCTV and, above all, real
+  climbs over walls or gates (Wall Security Dataset, data_requests.md row 2).
+- HMDB-51 is not home CCTV: these numbers say the rule misses real climbing in general; they do not measure an
+  intruder at night.
+

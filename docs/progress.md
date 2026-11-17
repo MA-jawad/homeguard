@@ -29,9 +29,11 @@ Pushed history is never rewritten (other clones would break), so the corrections
   - [x] Night, routed, against the NEW rule: **does not ship.** Night better (NightOwls routed 0.480 vs 0.418, +0.062),
     but the brightness router sends 21.6 % of daytime MEVA camera time to the night model (indoor cameras 33-100 %),
     MOT17 day mAP 0.407 -> 0.378, night frames routed to night 86.9 % (needed 90). Router kept in code, unused.
-  - [ ] Climbing on real video (HMDB-51 dev): the rule found **0 of 70** climbs (1 false climbing alert on 350
-    look-alikes: a pull-up). Pre-registered consequence: train a skeleton GRU on dev; caches being built.
-    The veto-off diagnostic is running.
+  - [x] Climbing on REAL video (HMDB-51, pre-registered dev/test): the shipped rule found **0/70 (dev) and 0/30
+    (test)** real climbs (same with the veto off), 0-1 climbing false alarms on look-alikes. Skeleton GRU trained on
+    dev (pre-registered fallback): CV 38/70, TEST once 18/30 with 5/150 look-alikes flagged, but it alarms in 23 of 34
+    normal MEVA dev clips: **not shipped**. A rounding bug in my threshold choice was found and fixed before the test
+    (decision unchanged).
   - [ ] UCF-Crime test (33 incident + 150 normal videos) running; Street Scene downloading (49 GB, slow server).
     CamNuvem: public, but fetching a Drive folder needs `gdown`, which the permission settings did not allow.
 
