@@ -1,4 +1,13 @@
-# Weights on the lab PC: manifest and checksums (2026-11-16)
+# Weights on the lab PC: manifest and checksums (2026-11-16, re-checked 2026-12-09)
+
+**Re-check 2026-12-09** (lab PC; every file of the raw list hashed again with SHA-256 and compared, plus a search of
+`~/hg-data` outside `datasets/` for `.pt .pth .pth.tar-* .onnx .engine .safetensors .ckpt .plan .tflite`):
+115 of 115 listed files present and unchanged; exports still 32 files, 422 MiB; ONE model made after the audit,
+`runs/climb_gru/climb_gru.pt` (2026-11-17), now in the table below. The size column was always MiB (it said MB).
+A stray copy of `yolo26n.pt` (same SHA-256 as `weights/yolo26n.pt` below) also sits in the repo folder at
+`weights/yolo26n.pt`: written there by Ultralytics because its user settings (`~/.config/Ultralytics/settings.json`)
+set `weights_dir` (and `runs_dir`) to the repo folder. It was never tracked and is not in the history (`*.pt` was
+already ignored; `weights/` is now ignored as well).
 
 Weights are never committed (CLAUDE.md). This file is the record of what exists in `~/hg-data` on the lab PC, what each
 file is, whether it ships, and its SHA-256, so a later copy can be checked against it. Made by hashing every weight
@@ -7,12 +16,12 @@ file on 2026-11-16 10:3x (raw list: `~/hg-data/logs/weights_audit_20261116.json`
 - **Public models with a hash known to the code** (`src/homeguard/models.py`): 10 of 10 match.
 - **Recorded download checksums** (`<file>.sha256` next to dataset and model downloads): 53 records; 12 files still on
   disk, all 12 verified (20.2 GB); 41 archives were deleted after unpacking and can no longer be checked; 0 mismatches.
-- **Per-machine exports** (TensorRT engines, ONNX, OpenVINO: 32 files, 422 MB under `weights/**/exports/`): rebuilt on
+- **Per-machine exports** (TensorRT engines, ONNX, OpenVINO: 32 files, 422 MiB under `weights/**/exports/`): rebuilt on
   demand from the models below, never distributed, not hashed.
 - **Identical files, expected:** `accuracy_day.pt` = `yolo26x.pt`; the two InsightFace packs share one face detector;
   each exported OSNet file equals the training checkpoint it was copied from.
 
-| File (under `~/hg-data/`) | MB | What it is, and whether it is used | SHA-256 |
+| File (under `~/hg-data/`) | MiB | What it is, and whether it is used | SHA-256 |
 |---|---|---|---|
 | `weights/accuracy_day.pt` | 113.2 | the accuracy profile's detector = a copy of the public yolo26x.pt (the fine-tune was not shipped); SHIPS (as the public file) | `9fdd44a31c504547ffb81d2c6d9e6dac3493c8eaa8b0398d3f43bae6c7003e92` |
 | `weights/actions/fall_gru.pt` | 0.1 | fall GRU on skeletons (ours; CAUCAFall); used with the fall rule when present; not distributed | `f1f1a36ab073cae17ea31ef091d9f0a9216a57717cf7c91ef5bf8a8caba88a41` |
@@ -37,6 +46,7 @@ file on 2026-11-16 10:3x (raw list: `~/hg-data/logs/weights_audit_20261116.json`
 | `runs/train/day_x960/weights/best.pt` | 113.2 | day detector fine-tune, epoch 1 (ours); NOT shipped (owner's decision, rule missed by 0.0011) | `d0f151f94e1df6f3e9a8c793baa2c477736557af036acafa45268221320ef823` |
 | `runs/train/night_x960/weights/best.pt` | 113.2 | night-only detector, epoch 7 (ours); NOT shipped (day -0.214) | `6c2c5271f3639e75f23db319793d33cf84a39b2ce6a3ca107c8271813eb0901d` |
 | `runs/train/mixed_x960/weights/best.pt` | 113.2 | mixed day+night detector, epoch 1 (ours); NOT shipped (day -0.0146, limit -0.01) | `7b623bc0805710fc6812620e77c0963ac5a599c556b9df18ffb5641f758f3ada` |
+| `runs/climb_gru/climb_gru.pt` | 0.1 | climbing skeleton GRU (ours; HMDB-51 dev, 2026-11-17); NOT shipped (alarms in 23 of 34 normal MEVA dev clips) | `88a0ddff504f7744b9e724beb76822758b48d198cec9aeaa42ee3a04ce037d95` |
 | `runs/exdark/yolo26m_ft/weights/best.pt` | 42.2 | night attempt 1 (2026-11-03); rejected | `ed6fd19c17b931c5f244676ffbfe8f6161a952c510d5ff2d59906c4311b4270e` |
 | `runs/night_mix/yolo26m_mix/weights/best.pt` | 42.2 | night attempt 2 (2026-11-03); rejected | `002887c705e22bf91a4f36964aaa8fe5705aeb97bf793fb7a5d9b5ba4b915892` |
 | `runs/night3/attempt3_a/weights/best.pt` | 42.2 | night attempt 3a (2026-11-08); rejected | `5a2e97062d093ee7b0059c80b0889df0a07988aa5cc56991d3ccc3fa34da894d` |
@@ -54,8 +64,8 @@ file on 2026-11-16 10:3x (raw list: `~/hg-data/logs/weights_audit_20261116.json`
 
 Other checkpoints kept for resuming or inspection, not listed one by one (their hashes are in the raw list):
 `runs/train/day_x960` (4 files, 0.88 GB), `night_x960` (6, 1.54 GB), `mixed_x960` (5, 1.21 GB),
-`runs/reid/osnet_ain_market` (16 epoch checkpoints, 0.44 GB), `osnet_ain_market_rp` (30, 2.16 GB),
-`runs/night3` (19, 1.47 GB), `runs/exdark` and `runs/night_mix` (2 each). Nothing else under `~/hg-data` is a model.
+`runs/reid/osnet_ain_market` (16 epoch checkpoints `model/model.pth.tar-<epoch>`, 0.44 GB), `osnet_ain_market_rp` (30, 2.16 GB),
+`runs/night3` (19, 1.47 GB), `runs/exdark` and `runs/night_mix` (2 each). Nothing else under `~/hg-data` is a model (sizes in this paragraph are GiB).
 
 What a new install gets: only the public files (YOLO26, and InsightFace / OSNet when recognition is turned on).
 Every file marked "ours" was trained on this PC and is not distributed (non-commercial training data or backbones).

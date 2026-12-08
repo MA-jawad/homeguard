@@ -10,9 +10,17 @@ wheels/
 .venv/
 
 # Model weights and exports (built per machine)
+# weights/ and runs/ also catch what Ultralytics writes here when its user settings point at this folder.
+weights/
 *.pt
+*.pth
+*.pth.tar*
+*.safetensors
+*.ckpt
 *.onnx
 *.engine
+*.tflite
+*_openvino_model/
 
 # Experiment outputs
 runs/
