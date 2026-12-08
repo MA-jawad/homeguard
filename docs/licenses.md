@@ -82,7 +82,9 @@ Libraries: from the installed packages' metadata (`importlib.metadata`, versions
 | RWF-2000 | The authors ask that it NOT be redistributed; copies on other sites (incl. Roboflow) are not authorised | **Never use a mirror.** Agreement with the authors only (data_requests.md) | — |
 | NTU RGB+D 60 / 120 | Registration and approval at rose1.ntu.edu.sg | **Not used**, agreement only (data_requests.md) | — |
 | DukeMTMC-reID | Withdrawn by its authors over privacy | **Not used** | — |
-| Hockey / Movies Fight | See `docs/data_requests.md` | not used | — |
+| Hockey Fight (Nievas et al., CAIP 2011) | **No licence stated** (UCLM VisiLab page; the Academic Torrents mirror's terms field is empty; NHL broadcast footage), checked 2026-12-09 | **Not used** (not licence-clear) | — |
+| Movies Fight (Nievas et al., 2011) | **No licence stated**; clips from feature films (studio copyright), checked 2026-12-09 | **Not used** | — |
+| UCF-Crime TRAINING split (2026-12-09) | as UCF-Crime above: no licence from the authors | **Training of the video models, owner's decision 2026-12-09** (decisions.md): the weights trained on it are not distributed | No. |
 
 ## Recommended licence for this repository: **AGPL-3.0-or-later**
 

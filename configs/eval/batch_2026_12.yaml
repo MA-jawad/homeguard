@@ -1,0 +1,124 @@
+# Batch 2026-12 (vacation runs), PRE-REGISTERED 2026-12-09 before any training, before the new UCF-Crime training
+# videos finished downloading and before anything below was run. Changing a split, a metric or a rule afterwards must
+# be a new, dated amendment at the bottom (the old text stays).
+#
+# hash_pct(key) = int(sha1(key.encode()).hexdigest(), 16) % 100      (same as accuracy_splits.yaml)
+#
+# Words used below:
+#   model-level alarm: the video model scores a 2 s window (16 frames at 8 fps, whole frame resized to 224x224) every
+#     0.5 s; an alarm STARTS when two consecutive windows score >= 0.5 for that class and lasts while they keep firing
+#     (training/video_actions.py alarm_times, max_gap 0.55 s). This is exactly the pipeline's firing rule
+#     (src/homeguard/vision/video_actions.py) without the pipeline around it (people present, rule debounce,
+#     cooldown, camera-motion veto). Threshold 0.5 everywhere, never tuned.
+#   pipeline-level alert: what scripts/eval_video_set.py counts with the shipped accuracy profile (the 2026-11-17
+#     numbers: 38 false falls in 6.01 h of UCF-Crime normal test video, 33 in 1.04 h of Street Scene). Reported for
+#     every candidate that ships, not used for the decision (one harness run takes ~6 h).
+#   both models of a comparison are measured with the same code, in the same week, on the same files.
+
+normal_sets:   # held-out false-alarm sets (normal activity only), used for EVERY comparison in this batch
+  ucf_normal_test:
+    what: "UCF-Crime official TEST normal videos (Temporal_Anomaly_Annotation_for_Testing_Videos.txt, class Normal): 150 videos, 6.01 h"
+    status: "seen once 2026-11-17 (pipeline-level), never trained or tuned on"
+  street_scene_train:
+    what: "MERL Street Scene TRAIN sequences: 46 sequences, 1.04 h, 15 fps JPEG frames"
+    status: "seen once 2026-11-17 (pipeline-level), never trained or tuned on"
+    caveat: "same fixed camera as the Street Scene TEST sequences used as training negatives below: an IN-DOMAIN check (same view, other times), so it over-states what a new camera would see"
+  meva_seen:
+    what: "MEVA test_unseen + test_seen_cameras + fresh (configs/eval/meva_splits.yaml): 92 clips, 7.67 h"
+    status: "already seen (comparison only)"
+
+# --------------------------------------------------------------------------------------------------------------------
+fall_hardneg:   # task 1: the video fall model retrained with hard negatives
+  baseline: "video_fall_videomae_hmdb (shipped; ~/hg-data/weights/actions/video_fall_videomae_hmdb.pt)"
+  candidate: >
+    video_fall_videomae_hmdb_hn: the IDENTICAL recipe (training/video_finetune.py: VideoMAE-base Kinetics-400, 4 epochs,
+    batch 4, AdamW 5e-5 / 1e-3, OneCycle, flip + brightness augmentation, seed 0, the same CAUCAFall folds by actor,
+    the same HMDB-51 and MEVA dev_labelled windows) PLUS the hard negatives below, all labelled "no fall".
+  hard_negatives:
+    ucf_train_normal: >
+      UCF-Crime official TRAIN normal videos (Anomaly_Train.txt, Training_Normal_Videos_Anomaly/*: 800 videos), never
+      used before. One window every 6 s, at most 10 per video, evenly spread. A training video whose file bytes equal a
+      TEST video's (SHA-256) is dropped (the test list has known duplicates; train/test duplicates are checked).
+    street_scene_test: >
+      Street Scene TEST sequences (35), never run through HomeGuard. Their anomalies (jaywalking, bikes on the
+      sidewalk, loitering, cars ...) contain no fall, so every window is a negative. One window every 4 s.
+    not_available: >
+      No other licence-clear overhead / indoor normal footage is reachable without an account or a form (checked
+      2026-11-17, docs/data_requests.md). MEVA dev_labelled (already in the recipe) has the indoor MEVA cameras.
+  measure:
+    a_ucf: "model-level fall alarms per hour on ucf_normal_test"
+    b_street: "model-level fall alarms per hour on street_scene_train"
+    c_meva: "model-level fall alarms per hour on meva_seen"
+    d_gmdcsa: "GMDCSA-24, all 4 subjects (already seen; comparison only): falls found (alarm from onset - 1 s to onset + 3 s) of 76, daily activities with any alarm of 81"
+    e_caucafall: "CAUCAFall 5-fold cross-validation by actor (the same folds as 2026-11-11): falls found of 50, ADL flagged of 50. Baseline = its 2026-11-11 run (48/50, 4/50)"
+  ship_rule: >
+    The candidate replaces the baseline in the accuracy profiles if ALL hold:
+    a <= 0.5 x baseline's a; b <= 0.5 x baseline's b; c <= baseline's c + 0.2 per hour;
+    d: falls found >= baseline's - 3 and daily activities flagged <= baseline's + 3;
+    e: falls found >= 46/50 (baseline 48/50 - 2).
+    Reported either way, with the pipeline-level numbers of the shipped one re-run if the candidate ships.
+
+# --------------------------------------------------------------------------------------------------------------------
+actions_large:   # task 2: one bigger video model for fall / fight / climb / none
+  backbone: >
+    The largest VideoMAE Kinetics-400 checkpoint that trains at batch >= 2 (fp16, gradient checkpointing) within
+    14 GB on the RTX 2000 Ada: try MCG-NJU/videomae-large-finetuned-kinetics first, else videomae-base. (CC BY-NC 4.0
+    weights, like the shipped base: non-commercial, not distributed.)
+  head: "4-way softmax: none, fall, fight, climb. Class-weighted cross-entropy (inverse frequency, capped at 10)."
+  windows: "16 frames at 8 fps, whole frame -> 224x224 (as at run time); training windows sampled at random times per video each epoch"
+  augmentation: "random resized crop (scale 0.6-1.0 of the frame, aspect 3/4-4/3, then 224x224), horizontal flip, brightness / contrast / saturation jitter (0.7-1.3), grey (p 0.1), random temporal stride 1 or 2 frames of the 8 fps stream (p 0.2 for 2)"
+  train:
+    fall:  ["CAUCAFall falls, all actors except val (onset windows = fall; other windows of fall clips = none)", "GMDCSA-24 Subjects 1 and 2 (same labelling)", "HMDB-51 fall_floor (every split: not a test set here)"]
+    fight: ["Surveillance Camera Fight fight clips (except val)", "HMDB-51 punch, kick, hit, push (every split)", "UCF-Crime TRAIN Fighting (45) and Assault (47): video-level labels only, so every window counts as fight with loss weight 0.5 (label noise)"]
+    climb: ["HMDB-51 climb, split-1 labels 1 and 0 (label 2 = TEST is held out)"]
+    none:  ["UCF-Crime TRAIN normal (800)", "UCF-Crime TRAIN Burglary, Stealing, Shoplifting, Vandalism, Arson (no fight / fall / climb label: 'none', loss weight 0.5)", "Street Scene TEST (35)", "MEVA dev_labelled", "CAUCAFall and GMDCSA S1-2 daily activities", "Surveillance Camera Fight noFight clips", "HMDB-51 walk, sit, stand, pick, turn, run, climb_stairs, pullup, jump, handstand (split-1 labels 1 and 0 only for the climb look-alikes)"]
+    not_used: "UCF-Crime TRAIN Abuse, Arrest, Robbery, RoadAccidents, Shooting, Explosion (they contain struggles and falls without a time label). Hockey Fight and Movies Fight: no licence stated (NHL broadcast / film clips), not used."
+  val:   # early stopping and the epoch choice ONLY
+    rule: >
+      CAUCAFall actors Subject.9 and Subject.4 (the two smallest hash_pct(actor)); every other training video with
+      hash_pct(<set>/<video file name>) < 10 (UCF-Crime train, Surveillance Camera Fight, HMDB-51, Street Scene TEST,
+      MEVA dev_labelled, GMDCSA S1-2 by hash_pct of the clip path relative to the subject folder).
+    metric: "mean of the window-level average precision of fall, fight and climb on val (fixed windows every 1 s)"
+    stopping: "train up to 30 epochs; stop when the val metric has not improved for 4 epochs; keep the best val epoch"
+  test:   # each measured ONCE for the chosen epoch, and for the shipped models with the same code
+    fall: "GMDCSA-24 Subjects 3 and 4 (35 falls, 42 daily activities): falls found (onset - 1 s .. onset + 3 s), daily activities with any alarm"
+    fight: "UCF-Crime official TEST Fighting and Assault videos with their temporal windows (annotated start - 2 s .. end + 5 s): videos with a fight alarm in a window"
+    climb: "HMDB-51 split-1 TEST: climb (30) found = any climb alarm in the clip; look-alikes climb_stairs, pullup, jump, handstand, stand (150) with any climb alarm"
+    false_alarms: "model-level alarms per hour of each class on ucf_normal_test, street_scene_train, meva_seen (and pooled)"
+  compared_with: "fall: the fall model shipped after task 1; fight: video_fight_videomae_hmdb; climb: the shipped climbing rule (TEST 0/30 found, 0/150 look-alikes, pipeline-level 2026-11-17)"
+  ship_rule: >
+    Per class, the new model's output replaces the shipped component in the accuracy profiles only if, on test:
+    FALL: falls found >= shipped - 1 AND pooled fall alarms/h <= 0.8 x shipped AND no normal set > shipped + 0.5/h;
+    FIGHT: fight videos found >= shipped - 1 AND pooled fight alarms/h <= 0.8 x shipped AND no normal set > shipped + 1/h;
+    CLIMB (new; the rule finds 0/30): climbs found >= 15/30 AND look-alikes flagged <= 7/150 AND pooled climb
+    alarms/h <= 0.2 AND every normal set <= 0.5/h.
+    Each class is judged on its own; reported either way.
+
+# --------------------------------------------------------------------------------------------------------------------
+detector_day_full:   # task 3
+  run: "day_x960 continued from its epoch-4 checkpoint (last_ok.pt, optimizer state intact) to all 30 epochs: no budget, Ultralytics patience raised from 6 to 100 so nothing stops it early (owner's instruction 2026-12-09). Same data, recipe and seed; batch 4."
+  ship_rule: "UNCHANGED from accuracy_splits.yaml detector_day: best VAL epoch; ship if VAL (a) COCO 4-class mAP50-95 >= stock - 0.005 AND (b) person mAP50-95 on CrowdHuman + MOT20 >= stock + 0.02. Test reported either way."
+  after: "if it ships: tracking (MOT17), line counting and the MOT17 event replay are re-run with it; if not, the 2026-11-15/16 stock-x960 numbers stand and nothing is re-run."
+
+# --------------------------------------------------------------------------------------------------------------------
+night_clock_router:   # task 4 (prepare only)
+  router: >
+    Per camera: night when the sun is below -6 degrees (civil twilight) at the camera's latitude / longitude and the
+    current time, or by a fixed local schedule (e.g. 18:30-06:00) when no location is set; a camera pinned
+    "always_day" (indoor, lit) never routes to night. Optional brightness CONFIRMATION only: during the clock's
+    twilight band (sun between -6 and +3 degrees) a camera may stay day while its picture is bright; brightness alone
+    never switches to night.
+  rule: >
+    Ships in the accuracy profiles if, with the night model that exists at that time:
+    (a) night person mAP50-95 on the night test set (LLVIP test if it arrives, else NightOwls test half, already seen)
+        >= day model + 0.05;
+    (b) MOT17 day: routed person mAP50-95 >= day model - 0.005 (the MOT17 cameras are set as day-time cameras with
+        their published capture times where known, else "always_day");
+    (c) router accuracy >= 97 % on a held-out labelled day/night set that has location + capture time per image:
+        BDD100K val (timeofday 'daytime' vs 'night', dawn/dusk excluded) when available; until then only the day
+        side can be checked on MEVA (all 183 clips, capture time in the file name, Indiana): >= 99.5 % day.
+  llvip_split: >
+    LLVIP official train / test (the authors' folders). The official TRAIN is split again for model selection:
+    val = images of scenes with hash_pct(scene id) < 15 (scene id = the first digits of the file name as the
+    authors number them; confirmed from the file list when it arrives, before any training). TEST is used once.
+  incoming: "~/hg-data/datasets/incoming/: anything dropped there is checksummed, unpacked to its own folder and recorded; LLVIP triggers the night retrain + this rule."

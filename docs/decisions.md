@@ -692,3 +692,24 @@ first name. Strangers: tracklets of people NOT in the gallery; any name on them 
   video fall model with normal indoor / overhead CCTV as negatives (UCF-Crime's TRAIN normal videos are the obvious
   source and are untouched), or drop the video fall model back to the rule (+ GRU) on cameras that look down.
 
+
+### 2026-12-09: Batch 2026-12 (vacation runs): what was decided before any training
+Pre-registration: `configs/eval/batch_2026_12.yaml`, committed before training and before the new videos were used.
+- **UCF-Crime TRAINING videos are used for training (owner's instruction).** The authors state no licence, so
+  `docs/licenses.md` had it as evaluation only. Training on it makes the resulting weights non-distributable, which
+  every video model here already is (VideoMAE weights are CC BY-NC 4.0). Recorded in licenses.md; nothing is
+  redistributed. Alternatives: no hard negatives (the problem stays), or wait for licence-clear overhead footage (none
+  is reachable without an account, data_requests.md).
+- **Street Scene: the TEST sequences become training negatives, not the TRAIN ones.** The owner asked for "Street Scene
+  training sequences", but the 46 TRAIN sequences are exactly the held-out set that measured 33 false falls on
+  2026-11-17. Training on them would make the before/after comparison meaningless. The 35 TEST sequences were never run
+  and contain no fall. Cost: the Street Scene after-number is in-domain (same camera), stated next to it.
+- **Hockey Fight and Movies Fight are not used:** no licence stated (NHL broadcast footage; film clips). "Licence-clear"
+  was the owner's condition.
+- **Day detector: run to all 30 epochs** from the epoch-4 checkpoint with Ultralytics' patience raised from 6 to 100,
+  in a new run folder (`day_x960_full`, the stopped run stays as it was). The ship rule is the original one.
+- **GMDCSA-24 is split by subject for the big model** (S1-2 train, S3-4 test) because the owner listed it as training
+  data and the comparison must be on held-out clips; the shipped fall models are re-measured on S3-4 with the same code.
+- **Primary metric = model-level alarms** (the pipeline's own firing rule on the model output, without the pipeline
+  around it): both models measured with the same code on the same files the same week; one full-pipeline harness run
+  takes ~6 h, so it is run for what ships and reported next to the 2026-11-17 numbers.

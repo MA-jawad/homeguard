@@ -1,0 +1,9 @@
+# Batch 2026-12 (vacation runs): UCF-Crime TRAINING data (owner's decision 2026-12-09, docs/decisions.md) and the
+# official split lists. SHA-256 = the Hugging Face LFS ids of jinmang2/ucf_crime (checked by fetch.py after download).
+# Part-1 holds Abuse, Arrest, Arson, Assault (train AND test videos; the split lists say which is which).
+items:
+  - {url: "https://huggingface.co/datasets/jinmang2/ucf_crime/resolve/main/UCF_Crimes-Train-Test-Split/Anomaly_Detection_splits/Anomaly_Train.txt", dest: datasets/ucf_crime/downloads/Anomaly_Train.txt}
+  - {url: "https://huggingface.co/datasets/jinmang2/ucf_crime/resolve/main/UCF_Crimes-Train-Test-Split/Anomaly_Detection_splits/Anomaly_Test.txt", dest: datasets/ucf_crime/downloads/Anomaly_Test.txt}
+  - {url: "https://huggingface.co/datasets/jinmang2/ucf_crime/resolve/main/Anomaly-Videos-Part-1.zip", dest: datasets/ucf_crime/downloads/Anomaly-Videos-Part-1.zip, sha256: c398d92e072e8eb5f6fd2f37e3e3897ab42fa2454319e0bf05abda7629007f2f, extract_to: datasets/ucf_crime/videos}
+  - {url: "https://huggingface.co/datasets/jinmang2/ucf_crime/resolve/main/Training-Normal-Videos-Part-1.zip", dest: datasets/ucf_crime/downloads/Training-Normal-Videos-Part-1.zip, sha256: c68eb096a170da3712d5233221f88aee6ca14781aecaa21429dd59a6b3247b0c, extract_to: datasets/ucf_crime/videos}
+  - {url: "https://huggingface.co/datasets/jinmang2/ucf_crime/resolve/main/Training-Normal-Videos-Part-2.zip", dest: datasets/ucf_crime/downloads/Training-Normal-Videos-Part-2.zip, sha256: 6d689eae1733107ef5d0da03b6741b1b0a6f688e760ffd015d282da54d1ae787, extract_to: datasets/ucf_crime/videos}

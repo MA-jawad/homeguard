@@ -1,0 +1,5 @@
+# Downloads and CPU-only preparation (no GPU). Resumable: fetch.py keeps .part files; finished files are skipped.
+jobs:
+  - name: fetch_batch_2026_12
+    retries: 10
+    cmd: uv run --no-sync python training/fetch.py --list training/downloads/batch_2026-12.yaml
