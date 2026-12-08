@@ -2,7 +2,7 @@
 
 Short status for reading on a phone. Detailed numbers: `docs/metrics.md`; choices: `docs/decisions.md`.
 
-_Last update: 2026-12-09 (repo check for weights and large files: nothing committed; manifest re-checked)_
+_Last update: 2026-12-09 (batch 2026-12 started: unattended, multi-day trainings; partial results below as they land)_
 
 ## Reading the git log: commits whose message is not the whole story
 
@@ -14,6 +14,31 @@ Pushed history is never rewritten (other clones would break), so the corrections
 | `c835684` (2026-11-08 03:24) | "Power-cut simulator (strace replay), guarded after it damaged real model weights" | **Incident, my fault.** At ~03:10 the first, never-committed version of the simulator followed the test folder's link to `~/hg-data/weights` and truncated or deleted the files the system had open: `yolo26s-pose.pt`, `actions/fight_gru_hardneg.pt` and the TensorRT engines. It also broke the fresh-days run going on at that moment (stopped at clip 11; that partial output was thrown away). | Same commit: the simulator only touches files really inside its folder (`inside()` + symlink checks, `tests/test_power_cut_sim.py`). Restored: pose model re-downloaded and bit-identical on a dev clip (6,120 skeletons, 0.0 px difference); fight GRU retrained with its seeded script, identical training results and dev counts; engines rebuilt on first use. Since then the weights' checksums are compared after every simulation. The fresh run was restarted unchanged: results in `60496ad`. No data outside the weights folder was touched; nothing private exists on this PC. |
 | `20e040b` (2026-11-08) | "Power cut (simulated): database survives, clips mostly do not" | **Its clip numbers were wrong** ("31-49 % of events keep a clip"). The simulator dropped every file call that strace splits over two lines (common with several threads), so it under-counted losses; with the parser fixed, the same code keeps 0 % in the worst case (67-81 of ~160 events in the typical ext4 case). | `5ef49c3`: parser fixed and tested, before/after re-run with the same simulator (0/157 -> 146/146), correction noted in `docs/metrics.md`. |
 | `6a7cd8d` (2026-11-08) | "Fall recall on the held-out set ... 27/76 -> shipped 28/76" | Correct, but the shipped fall model is NOT in the repository or the download (weights stay out of git), so a fresh install uses the rule alone (27/76). | `docs/limitations.md`, start-up log line (`182106f`). |
+
+## Batch 2026-12: long trainings over the vacation (in progress, started 2026-12-09)
+
+Pre-registered before any training: `configs/eval/batch_2026_12.yaml` (commit d08ddc6). Live state:
+`uv run --no-sync python training/start_background.py --status`; GPU hours / sizes: `docs/metrics.md` (running tally).
+
+**0) What happened to the 2026-11-20 batch: it never started.** No commit, file or log after 2026-11-17 belongs to it.
+1. Disable the climbing / theft / vandalism rules: never started -> done now (task 5: experimental, review list only).
+2. Fall model with overhead hard negatives: never started -> task 1 of this batch (training queued).
+3. Clock-based night router: never started -> done now as code + tests (task 4); not wired into the pipeline.
+4. Dataset loaders (LLVIP etc.): never started -> LLVIP loader + split + incoming watcher written (task 4), no data yet.
+5. "Where this works and where it does not" section: never started; to be written at the end of this batch from its results.
+Why: the session that was given that batch ended before it started; nothing was lost, nothing was half-done.
+
+| Task | State (2026-12-09) |
+|---|---|
+| 1 fall + hard negatives | downloading UCF-Crime train normal (Part 2 at 95 %); baseline scoring of the shipped fall model running |
+| 2 VideoMAE-large, 4 classes | trainer written and tested; probe: large fits at batch 4 (11.5 GB), batch 8 does not; queued after task 1 (the day detector pauses for it, then resumes) |
+| 3 day detector to 30 epochs | running from epoch 4, no budget, patience 100 (label scan); same ship rule |
+| 4 night | clock router: MEVA day side 99.89 % day (needs >= 99.5 %; the only miss: a 07:30 dawn clip, sun at -6.05 degrees). Night retrain waits for LLVIP in `~/hg-data/datasets/incoming/` |
+| 5 housekeeping | done: weights/ and runs/ removed; climbing / bike-taken / vandalism experimental; synthetic figures |
+| 6 tally + checklist | done: `training/compute_tally.py` -> metrics.md; drop-in checklist at the top of data_requests.md |
+
+Commits: d08ddc6 pre-registration and task 1 machinery, 816b0a8 hard negatives + scorer, 0dbc4ca housekeeping,
+0d049c2 task 2 trainer + GPU hand-over, 923b295 night preparation, then this tally.
 
 ## Check 2026-12-09: weights and large files in the repo (done 2026-12-09)
   - [x] `weights/yolo26n.pt` in the repo folder: never tracked, never in any commit (`*.pt` was already ignored); same

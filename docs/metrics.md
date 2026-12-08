@@ -2256,3 +2256,55 @@ UCF-Crime overhead and counter cameras, this makes the video fall model the main
 cameras that look down. It was never trained or tested on such views (CAUCAFall, GMDCSA-24 and MEVA are eye-level or
 mid-height).
 
+
+## Compute and data, batch 2026-12 (running tally)
+
+Hours are WALL-CLOCK hours of queue jobs since the batch started (2026-12-09), read from the queues' own logs
+(<data>/logs/run_queue_*.log): each attempt runs from its start line to the first of: the runner's next line (another
+job, a pause, a failure), the job's .done marker, or now (still running). Jobs on the CPU only (downloads, unpacking,
+frame decoding, decisions) are listed apart. Jobs often overlap and the GPU is shared, so rows must not be read as
+exclusive GPU time. Sizes: `du --apparent-size` of each folder under <data>/datasets and <data>/cache.
+
+<!-- TALLY:BEGIN (training/compute_tally.py) -->
+Updated 2026-12-09 04:37 (lab PC; batch started 2026-12-09).
+
+| GPU job (batch 2026-12) | Wall-clock hours | State |
+|---|---|---|
+| `day_x960_full` | 1.06 | running |
+| `score_fall_base` | 0.54 | running |
+| **GPU jobs, total** | **1.60** | |
+
+| CPU-only job | Hours |
+|---|---|
+| `fetch_batch_2026_12` | 1.17 (running) |
+| `watch_incoming` | 0.24 (running) |
+| `prep_day_full` | 0.00 |
+
+Datasets on disk: **452 GB**; caches (frames, features, scores): **26 GB**.
+
+| Folder | GB |
+|---|---|
+| datasets/ucf_crime | 195.5 |
+| datasets/street_scene | 97.9 |
+| datasets/mevid | 30.1 |
+| datasets/meva | 26.8 |
+| datasets/crowdhuman | 22.1 |
+| datasets/coco_train2017 | 19.7 |
+| datasets/nightowls | 18.6 |
+| datasets/mot20 | 10.1 |
+| datasets/hmdb51 | 8.6 |
+| datasets/caucafall | 8.5 |
+| datasets/randperson | 3.0 |
+| datasets/exdark | 2.7 |
+| datasets/gmdcsa24 | 2.2 |
+| datasets/meva_annotations | 1.9 |
+| datasets/coco_val2017 | 1.9 |
+| datasets/MOT17 | 0.9 |
+| datasets/coco_train2017_subset | 0.6 |
+| datasets/lfw | 0.2 |
+| datasets/surv_fight | 0.2 |
+| datasets/market1501 | 0.1 |
+| cache/video_windows | 24.8 |
+| cache/mevid_test_embeddings.pkl | 0.4 |
+| cache/mevid_test_embeddings_osnet_ain_market.pkl | 0.4 |
+<!-- TALLY:END -->

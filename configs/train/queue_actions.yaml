@@ -92,3 +92,6 @@ jobs:
   - name: score_fight_base_fight_test
     after: actions_large_register
     cmd: uv run --no-sync python training/video_score.py score --model fight_base --sets ucf_fight_test
+  - name: decide_actions_large
+    after: score_fight_base_fight_test
+    cmd: uv run --no-sync python training/decide_actions_large.py
