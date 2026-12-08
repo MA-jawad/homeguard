@@ -126,3 +126,30 @@ def test_training_budget_stops_on_epochs_patience_or_deadline():
     late = datetime(2026, 11, 15, 18, 0)                                                  # 3 h 20 left, epoch needs 4 h
     assert "deadline" in train_detector.budget_reached(improving, budget, late, 4 * hour)
     assert train_detector.budget_reached(improving, None, late, 4 * hour) is None         # no budget block: no limit
+
+
+def test_a_paused_job_is_not_a_failure_and_runs_again_once_resumed(tmp_path, monkeypatch):
+    """Exit code 75 = the job stopped itself for its PAUSE file. The runner must not count it as a failed attempt,
+    must not start it while the file exists, and must run it again (it resumes) once the file is gone."""
+    import run_queue
+
+    monkeypatch.setenv("HG_DATA_DIR", str(tmp_path))
+    marks = tmp_path / "runs" / "queue"
+    pause = marks / "PAUSE_job"
+    script = tmp_path / "job.py"
+    # First run: pauses itself (creates the PAUSE file, exits 75). Second run: finishes.
+    script.write_text(f"import pathlib, sys\nmark = pathlib.Path(r'{tmp_path}') / 'ran_once'\n"
+                      f"if not mark.exists():\n    mark.touch(); pathlib.Path(r'{pause}').touch(); sys.exit(75)\n")
+    queue = tmp_path / "queue.yaml"
+    queue.write_text(f"jobs:\n  - name: job\n    retries: 0\n    cmd: {sys.executable} {script}\n")
+    sleeps = []
+
+    def fake_sleep(seconds):  # the owner (or the other queue) resumes the job while the runner waits
+        sleeps.append(seconds)
+        assert pause.exists(), "the runner only waits while the job is paused"
+        pause.unlink()
+
+    monkeypatch.setattr(run_queue.time, "sleep", fake_sleep)
+    monkeypatch.setattr(sys, "argv", ["run_queue.py", str(queue)])
+    run_queue.main()
+    assert (marks / "job.done").exists() and len(sleeps) == 1

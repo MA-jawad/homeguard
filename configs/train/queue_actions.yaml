@@ -71,3 +71,24 @@ jobs:
   # For task 2's comparison: the shipped fight model on the same normal sets.
   - name: score_fight_base
     cmd: uv run --no-sync python training/video_score.py score --model fight_base --sets ucf_normal_test street_scene_train meva_seen
+  # Task 2: VideoMAE-large (probe 2026-12-09: batch 4 = 11.5 GB) needs the GPU alone, so the day detector pauses after
+  # an epoch (training/gpu_pause.py), the big model trains to convergence (resumable every epoch), the detector resumes.
+  - name: pause_detector_for_actions_large
+    after: actions_large_prep
+    cmd: uv run --no-sync python training/gpu_pause.py pause day_x960_full --wait
+  - name: actions_large_train
+    retries: 20
+    after: pause_detector_for_actions_large
+    cmd: uv run --no-sync python training/train_actions_large.py train
+  - name: resume_detector_after_actions_large
+    after: actions_large_train
+    cmd: uv run --no-sync python training/gpu_pause.py resume day_x960_full
+  - name: actions_large_register
+    after: actions_large_train
+    cmd: uv run --no-sync python training/train_actions_large.py register
+  - name: score_actions_large
+    after: actions_large_register
+    cmd: uv run --no-sync python training/video_score.py score --model actions_large --sets gmdcsa24 ucf_fight_test hmdb_climb_test ucf_normal_test street_scene_train meva_seen
+  - name: score_fight_base_fight_test
+    after: actions_large_register
+    cmd: uv run --no-sync python training/video_score.py score --model fight_base --sets ucf_fight_test

@@ -219,6 +219,13 @@ def main() -> None:
         except Exception as exc:  # noqa: BLE001 - if the check itself breaks, train on; the next start checks again
             log.warning("budget check failed: %s", exc)
             return
+        # A PAUSE file (training/gpu_pause.py) frees the GPU for another job: stop now, while this epoch's
+        # checkpoint is saved and before Ultralytics' end-of-training step strips the optimizer from last.pt.
+        if (data_dir() / "runs" / "queue" / f"PAUSE_{name}").exists():
+            say(f"paused after epoch {trainer.epoch + 1} (PAUSE_{name}); resumes when the file is removed")
+            log.info("paused after epoch %d", trainer.epoch + 1)
+            mlflow.end_run()
+            os._exit(75)  # run_queue.PAUSED; os._exit: no clean-up that could touch the checkpoint
         if why:
             log.info("stopping after epoch %d: %s", trainer.epoch + 1, why)
             say(f"stopping after epoch {trainer.epoch + 1}: {why}")

@@ -8,6 +8,9 @@ in <data>/runs/queue/; a job that crashes is retried (which resumes it) up to `r
 on and the failure is written to docs/training_log.md. The yaml is re-read before each job, so jobs can be appended
 while the queue runs.
 A job may say `after: <other job>` to wait for a job of another queue (a second queue shares the GPU when both fit).
+PAUSE: while <data>/runs/queue/PAUSE_<job> exists the job is not started; a running job that sees it may stop at a
+safe point (the day detector: right after an epoch's checkpoint) and exit with code 75, which is not a failure: the
+job starts again, resuming, once the file is gone (training/gpu_pause.py). Used to give one big job the whole GPU.
 """
 
 from __future__ import annotations
@@ -27,6 +30,7 @@ import progress_log
 
 log = logging.getLogger("run_queue")
 REPO = Path(__file__).resolve().parents[1]
+PAUSED = 75  # exit code of a job that stopped itself because of its PAUSE file (EX_TEMPFAIL)
 
 
 def main() -> None:
@@ -36,6 +40,7 @@ def main() -> None:
     args = ap.parse_args()
     marks = data_dir() / "runs" / "queue"
     marks.mkdir(parents=True, exist_ok=True)
+    (data_dir() / "logs").mkdir(parents=True, exist_ok=True)
     failed: set[str] = set()
     while True:
         jobs = yaml.safe_load(args.queue.read_text())["jobs"]
@@ -48,7 +53,12 @@ def main() -> None:
         if job.get("after") and not (marks / f"{job['after']}.done").exists():
             time.sleep(60)
             continue
+        pause = marks / f"PAUSE_{job['name']}"
+        if pause.exists():
+            time.sleep(60)
+            continue
         log_path = data_dir() / "logs" / f"job_{job['name']}.log"
+        paused = False
         for attempt in range(1, job.get("retries", 3) + 2):
             log.info("job %s attempt %d: %s", job["name"], attempt, job["cmd"])
             with log_path.open("a") as out:
@@ -56,10 +66,16 @@ def main() -> None:
             if code == 0:
                 (marks / f"{job['name']}.done").write_text(time.strftime("%Y-%m-%d %H:%M\n"))
                 break
+            if code == PAUSED:
+                log.info("job %s paused itself (%s); waits for the file to go", job["name"], pause.name)
+                paused = True
+                break
             log.warning("job %s exited %d", job["name"], code)
             time.sleep(60)
         else:
             failed.add(job["name"])
+        if paused:
+            continue
             progress_log.update(job["name"], "FAILED", notes=f"exit {code}, see {log_path.name}")
 
 
