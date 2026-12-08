@@ -3,11 +3,19 @@
     uv run --no-sync python training/video_finetune.py cache                            # decode windows once (CPU)
     uv run --no-sync python training/video_finetune.py run --task fight --backbone videomae [--hmdb]
     uv run --no-sync python training/video_finetune.py test --run video_fight_videomae_hmdb   # ONCE, the dev winner
+    uv run --no-sync python training/video_finetune.py cache_hardneg                           # batch 2026-12 (CPU)
+    uv run --no-sync python training/video_finetune.py run --task fall --backbone videomae --hmdb --hardneg
 
 Protocol: configs/eval/accuracy_splits.yaml (amendments 2026-11-10 14:20 and 14:30), fixed before this ran.
 Each run trains 5 fold models (scored on their held-out fold) and one model on all dev clips (scored on MEVA dev_seen
 for false alarms per hour), then writes one row to docs/training_log.md and a JSON in the logs folder.
-Resumable: every finished fold model's scores are stored; a restarted run skips them.
+Resumable: every finished fold model's scores are stored; a restarted run skips them, and inside a fold the model,
+optimizer, schedule and random-number state are saved after every epoch (<run>_ckpt.pt), so a reboot loses at most
+the epoch in progress. Every run is logged to MLflow (training/mlflow_setup.py).
+
+Batch 2026-12 (`--hardneg`, configs/eval/batch_2026_12.yaml fall_hardneg): the same recipe plus hard negatives from
+cameras unlike the training data: UCF-Crime TRAINING normal videos (one window every 6 s, at most 10 per video) and
+the Street Scene TEST sequences (one window every 4 s), all "no fall".
 
 Windows are cached as uint8 arrays (16 x 224 x 224 x 3, ~2.4 MB each) so the 6 trainings of a run do not decode the
 videos again. The MEVA dev_labelled hard negatives use one window every 4 s; MEVA dev_seen (the false-alarm check)
@@ -17,6 +25,7 @@ one every 1 s, as in Stage A.
 from __future__ import annotations
 
 import argparse
+import hashlib
 import json
 import logging
 import time
@@ -30,6 +39,7 @@ from torch import nn
 from homeguard.config import data_dir
 from homeguard.logging_setup import setup_logging
 import progress_log
+from mlflow_setup import start_run
 from video_actions import (Backbone, alarm_times, fall_clip_fired, fall_clips, fall_window_labels, fight_clips,
                            meva_clips, prf, windows)
 
@@ -39,6 +49,8 @@ HMDB = data_dir() / "datasets" / "hmdb51" / "raw"
 HMDB_FIGHT = ("punch", "kick", "hit", "push")
 HMDB_FALL = ("fall_floor",)
 HMDB_NORMAL = ("walk", "sit", "stand", "pick", "turn", "run", "climb_stairs")
+UCF = data_dir() / "datasets" / "ucf_crime"
+STREET_TEST = data_dir() / "datasets" / "street_scene" / "StreetScene" / "Test"
 SEED = 0
 
 
@@ -49,7 +61,8 @@ def _paths(out: Path) -> tuple[Path, Path]:
     return Path(f"{out}.t.npy"), Path(f"{out}.w.npy")
 
 
-def cache_video(video: Path, out: Path, stride_s: float) -> None:
+def cache_video(video: Path, out: Path, stride_s: float, max_windows: int | None = None) -> None:
+    """max_windows: keep at most this many windows, evenly spread over the clip (long videos must not dominate)."""
     t_file, w_file = _paths(out)
     if t_file.exists():
         return
@@ -58,6 +71,9 @@ def cache_video(video: Path, out: Path, stride_s: float) -> None:
     for t, w in windows(video, stride_s):
         ts.append(t)
         ws.append(w)
+    if max_windows is not None and len(ws) > max_windows:
+        keep = np.unique(np.linspace(0, len(ws) - 1, max_windows).round().astype(int))
+        ts, ws = [ts[k] for k in keep], [ws[k] for k in keep]
     arr = np.stack(ws) if ws else np.zeros((0, 16, 224, 224, 3), np.uint8)
     np.save(w_file, arr)
     np.save(t_file, np.array(ts))  # written last: it marks the clip as complete
@@ -85,6 +101,63 @@ def cmd_cache() -> None:
         for v in sorted((HMDB / cls).glob("*.avi")):
             cache_video(v, WIN / "hmdb" / cls / v.stem, 1.0)
     log.info("window cache complete: %s", WIN)
+
+
+def _sha256(path: Path) -> str:
+    h = hashlib.sha256()
+    with path.open("rb") as f:
+        for block in iter(lambda: f.read(1 << 22), b""):
+            h.update(block)
+    return h.hexdigest()
+
+
+def ucf_train_normal() -> list[Path]:
+    """The official UCF-Crime TRAINING normal videos (Anomaly_Train.txt), minus any whose bytes equal a TEST video's
+    (pre-registered check: the published test list already has duplicates, so train/test duplicates are possible)."""
+    names = [line.strip().split("/")[-1] for line in (UCF / "downloads" / "Anomaly_Train.txt").read_text().splitlines()
+             if line.startswith("Training_Normal_Videos_Anomaly/")]
+    videos = {p.name: p for p in (UCF / "videos").rglob("*.mp4")}
+    missing = [n for n in names if n not in videos]
+    if missing:
+        raise SystemExit(f"{len(missing)} UCF-Crime training normal videos missing (e.g. {missing[0]}): download not finished")
+    test_names = {line.split()[0] for line in (UCF / "downloads" / "Temporal_Anomaly_Annotation_for_Testing_Videos.txt")
+                  .read_text().splitlines() if line.strip()}
+    dup_file = data_dir() / "logs" / "ucf_train_test_duplicates.json"
+    if not dup_file.exists():
+        test_sizes: dict[int, list[Path]] = {}
+        for n in test_names:
+            if n in videos:
+                test_sizes.setdefault(videos[n].stat().st_size, []).append(videos[n])
+        dups = []
+        for n in names:  # compare hashes only where the file sizes match
+            same = test_sizes.get(videos[n].stat().st_size, [])
+            if same and any(_sha256(videos[n]) == _sha256(t) for t in same):
+                dups.append(n)
+        dup_file.write_text(json.dumps({"date": datetime.now().isoformat(timespec="seconds"), "train_videos": len(names),
+                                        "identical_to_a_test_video": dups}, indent=1))
+    dups = set(json.loads(dup_file.read_text())["identical_to_a_test_video"])
+    return [videos[n] for n in names if n not in dups]
+
+
+def street_scene_test() -> list[Path]:
+    return [d for d in sorted(STREET_TEST.glob("Test*")) if d.is_dir()]
+
+
+def cmd_cache_hardneg() -> None:
+    for v in ucf_train_normal():
+        cache_video(v, WIN / "hardneg_ucf" / v.stem, 6.0, max_windows=10)
+    for d in street_scene_test():
+        cache_video(d, WIN / "hardneg_street" / d.name, 4.0)
+    log.info("hard-negative cache complete")
+
+
+def hardneg_items() -> list[tuple[np.ndarray, int]]:
+    items = []
+    for out in [WIN / "hardneg_ucf" / v.stem for v in ucf_train_normal()] + \
+               [WIN / "hardneg_street" / d.name for d in street_scene_test()]:
+        _, w = load_windows(out)
+        items += [(w[k], 0) for k in range(len(w))]
+    return items
 
 
 # ------------------------------------------------------------------------------------------- model
@@ -127,8 +200,11 @@ def augment(batch: np.ndarray, rng: np.random.Generator) -> np.ndarray:
     return out
 
 
-def train(name: str, items: list[tuple[np.ndarray, int]], epochs: int = 4, batch: int = 4) -> VideoClassifier:
-    """items: (window uint8 [16, 224, 224, 3], label). Class-balanced BCE, AdamW, fp16."""
+def train(name: str, items: list[tuple[np.ndarray, int]], epochs: int = 4, batch: int = 4,
+          ckpt: Path | None = None, log_as: str | None = None) -> VideoClassifier:
+    """items: (window uint8 [16, 224, 224, 3], label). Class-balanced BCE, AdamW, fp16.
+    ckpt: file for the per-epoch checkpoint; if it exists, training continues after its epoch (same result as an
+    uninterrupted run up to cuDNN nondeterminism). log_as: MLflow metric prefix for the epoch losses."""
     torch.manual_seed(SEED)
     rng = np.random.default_rng(SEED)
     model = VideoClassifier(name)
@@ -141,8 +217,20 @@ def train(name: str, items: list[tuple[np.ndarray, int]], epochs: int = 4, batch
     scaler = torch.amp.GradScaler("cuda")
     steps = epochs * (len(items) // batch)
     sched = torch.optim.lr_scheduler.OneCycleLR(opt, max_lr=[5e-5, 1e-3], total_steps=max(steps, 1), pct_start=0.1)
-    for _ in range(epochs):
+    first = 0
+    if ckpt is not None and ckpt.exists():
+        state = torch.load(ckpt, map_location="cpu", weights_only=False)  # the optimizer moves its state to the GPU itself
+        model.load_state_dict(state["model"])
+        opt.load_state_dict(state["opt"])
+        sched.load_state_dict(state["sched"])
+        scaler.load_state_dict(state["scaler"])
+        rng.bit_generator.state = state["rng"]
+        torch.set_rng_state(state["torch_rng"])
+        first = state["epoch"] + 1
+        log.info("resumed from %s after epoch %d", ckpt.name, first)
+    for epoch in range(first, epochs):
         order = rng.permutation(len(items))
+        losses = []
         for i in range(0, len(order) - batch + 1, batch):
             idx = order[i:i + batch]
             xb = torch.from_numpy(augment(np.stack([np.asarray(items[j][0]) for j in idx]), rng)).cuda()
@@ -154,6 +242,17 @@ def train(name: str, items: list[tuple[np.ndarray, int]], epochs: int = 4, batch
             scaler.step(opt)
             scaler.update()
             sched.step()
+            losses.append(loss.detach())  # no float() here: it would wait for the GPU after every step
+        if log_as:
+            import mlflow
+
+            mean_loss = float(torch.stack(losses).float().mean()) if losses else float("nan")
+            mlflow.log_metric(f"{log_as}_loss", mean_loss, step=epoch)
+        if ckpt is not None:  # written to a temporary name first: a shutdown during the write keeps the old one
+            torch.save({"model": model.state_dict(), "opt": opt.state_dict(), "sched": sched.state_dict(),
+                        "scaler": scaler.state_dict(), "rng": rng.bit_generator.state,
+                        "torch_rng": torch.get_rng_state(), "epoch": epoch}, ckpt.with_suffix(".tmp"))
+            ckpt.with_suffix(".tmp").replace(ckpt)
     model.eval()
     return model
 
@@ -196,12 +295,15 @@ def meva_dev_alarms(model: VideoClassifier) -> dict:
     return {"alarms": n, "hours": round(seconds / 3600, 3), "per_hour": round(n / max(seconds / 3600, 1e-9), 2)}
 
 
-def cmd_run(task: str, name: str, use_hmdb: bool) -> None:
-    run = f"video_{task}_{name}{'_hmdb' if use_hmdb else ''}"
+def cmd_run(task: str, name: str, use_hmdb: bool, use_hardneg: bool = False) -> None:
+    run = f"video_{task}_{name}{'_hmdb' if use_hmdb else ''}{'_hn' if use_hardneg else ''}"
     state_file = data_dir() / "runs" / "video" / f"{run}.json"
     state_file.parent.mkdir(parents=True, exist_ok=True)
     state = json.loads(state_file.read_text()) if state_file.exists() else {"folds": {}}
-    extra = meva_neg_items() + (hmdb_items(task) if use_hmdb else [])
+    extra = meva_neg_items() + (hmdb_items(task) if use_hmdb else []) + (hardneg_items() if use_hardneg else [])
+    ckpt = state_file.with_name(f"{run}_ckpt.pt")  # one at a time: removed when its fold / the final model is done
+    start_run(run, state_file.parent / run, {"task": task, "backbone": name, "hmdb": use_hmdb, "hardneg": use_hardneg,
+                                             "extra_windows": len(extra), "epochs": 4, "batch": 4, "seed": SEED})
     t0 = time.time()
     progress_log.update(run, "running", notes=f"5 folds + final; extra windows {len(extra)}")
     if task == "fight":
@@ -212,7 +314,8 @@ def cmd_run(task: str, name: str, use_hmdb: bool) -> None:
                 continue
             items = [(w[j], int(labels[i])) for i, p in enumerate(paths) if fold[i] != k
                      for w in [wins[p.stem][1]] for j in range(len(w))] + extra
-            model = train(name, items)
+            model = train(name, items, ckpt=ckpt, log_as=f"fold{k}")
+            ckpt.unlink(missing_ok=True)
             scores = {p.stem: float(predict(model, wins[p.stem][1]).mean()) if len(wins[p.stem][0]) else 0.0
                       for i, p in enumerate(paths) if fold[i] == k}
             state["folds"][str(k)] = scores
@@ -239,7 +342,9 @@ def cmd_run(task: str, name: str, use_hmdb: bool) -> None:
         for k, held in enumerate([actors[i::5] for i in range(5)]):
             if str(k) in state["folds"]:
                 continue
-            model = train(name, items_of([c for c in falls if c["actor"] not in held]) + extra)
+            model = train(name, items_of([c for c in falls if c["actor"] not in held]) + extra, ckpt=ckpt,
+                          log_as=f"fold{k}")
+            ckpt.unlink(missing_ok=True)
             fired = {}
             for c in (c for c in falls if c["actor"] in held):
                 t, w = wins[fall_key(c)]
@@ -256,14 +361,21 @@ def cmd_run(task: str, name: str, use_hmdb: bool) -> None:
                        "adl_false": f"{sum(fired[fall_key(c)] for c in falls if not c['positive'])}/{len(falls) - len(pos)}"}
         all_items = items_of(falls)
     if "meva_dev" not in state:
-        model = train(name, all_items + extra)
+        model = train(name, all_items + extra, ckpt=ckpt, log_as="final")
         state["meva_dev"] = meva_dev_alarms(model)
         weights = data_dir() / "weights" / "actions" / f"{run}.pt"
         torch.save(model.state_dict(), weights)  # final dev model (not distributed: non-commercial backbones/data)
         state["weights"] = str(weights)
+        ckpt.unlink(missing_ok=True)
     state["hours"] = round((time.time() - t0) / 3600, 2)
     state["date"] = datetime.now().isoformat(timespec="seconds")
     state_file.write_text(json.dumps(state, indent=1))
+    import mlflow
+
+    mlflow.log_metrics({f"cv_{k}": float(v) for k, v in state["cv"].items() if isinstance(v, (int, float))}
+                       | {"meva_dev_per_hour": state["meva_dev"]["per_hour"], "hours": state["hours"]})
+    mlflow.log_dict(state, "state.json")
+    mlflow.end_run()
     progress_log.update(run, "done", latest=json.dumps(state["cv"]), best=f"MEVA dev {state['meva_dev']}",
                         notes=f"{state['hours']} h (GPU shared)")
     print(json.dumps({k: v for k, v in state.items() if k != "folds"}, indent=1))
@@ -322,19 +434,22 @@ def cmd_test(run: str, splits: list[str], with_gmdcsa: bool = True) -> None:
 def main() -> None:
     setup_logging()
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument("cmd", choices=["cache", "run", "test"])
+    ap.add_argument("cmd", choices=["cache", "cache_hardneg", "run", "test"])
     ap.add_argument("--run", help="test: the run name, e.g. video_fight_videomae_hmdb")
     ap.add_argument("--splits", nargs="+", default=["test_unseen", "test_seen_cameras"], help="test: MEVA splits")
     ap.add_argument("--task", choices=["fight", "fall"])
     ap.add_argument("--backbone", default="videomae")
     ap.add_argument("--hmdb", action="store_true")
+    ap.add_argument("--hardneg", action="store_true", help="batch 2026-12: add the UCF-Crime / Street Scene hard negatives")
     args = ap.parse_args()
     if args.cmd == "cache":
         cmd_cache()
+    elif args.cmd == "cache_hardneg":
+        cmd_cache_hardneg()
     elif args.cmd == "test":
         cmd_test(args.run, args.splits, with_gmdcsa=args.splits == ["test_unseen", "test_seen_cameras"])
     else:
-        cmd_run(args.task, args.backbone, args.hmdb)
+        cmd_run(args.task, args.backbone, args.hmdb, args.hardneg)
 
 
 if __name__ == "__main__":

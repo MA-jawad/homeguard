@@ -12,12 +12,14 @@ The result is written once to <run>/test_report.json; a second run refuses, so t
 from __future__ import annotations
 
 import json
+import sys
 from datetime import datetime
 
 from homeguard.config import data_dir
 from homeguard.logging_setup import setup_logging
 
-RUN = data_dir() / "runs" / "train" / "day_x960"
+# The run is named on the command line (default day_x960); batch 2026-12 continued it as day_x960_full.
+RUN = data_dir() / "runs" / "train" / (sys.argv[1] if len(sys.argv) > 1 else "day_x960")
 ACC = data_dir() / "datasets" / "accuracy_det"
 SETS = {  # name -> (dataset yaml, classes scored)
     "test_coco_val2017_4cls": (data_dir() / "datasets" / "coco_val2017" / "coco_val_4cls.yaml", [0, 1, 2, 3]),

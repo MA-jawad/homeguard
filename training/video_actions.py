@@ -49,18 +49,38 @@ FIGHT_K400 = ("punching person (boxing)", "wrestling", "slapping", "headbutting"
 
 
 # ----------------------------------------------------------------------------------------------- video -> windows
-def windows(video: Path, stride_s: float, start_s: float = 0.0, end_s: float | None = None):
-    """Yield (t_end_seconds, uint8 array [T, 224, 224, 3] RGB) for windows ending every stride_s seconds."""
-    cap = cv2.VideoCapture(str(video))
+FOLDER_FPS = 15.0    # Street Scene ships 15 fps JPEG folders instead of video files
+
+
+def frames_of(source: Path):
+    """Yield (t_seconds, BGR frame) from a video file, or from a folder of numbered JPEG frames (Street Scene), where
+    the time comes from the frame's own number so a gap in the numbering keeps its place in time."""
+    if source.is_dir():
+        files = sorted(source.glob("*.jpg"))
+        first = int(files[0].stem) if files else 0
+        for f in files:
+            frame = cv2.imread(str(f))
+            if frame is not None:
+                yield (int(f.stem) - first) / FOLDER_FPS, frame
+        return
+    cap = cv2.VideoCapture(str(source))
     src_fps = cap.get(cv2.CAP_PROP_FPS) or 30.0
-    frames: list[np.ndarray] = []
-    next_sample, next_emit, i = start_s, start_s + (T - 1) / FPS, 0
+    i = 0
     while True:
         ok, frame = cap.read()
         if not ok:
             break
-        t = i / src_fps
+        yield i / src_fps, frame
         i += 1
+    cap.release()
+
+
+def windows(video: Path, stride_s: float, start_s: float = 0.0, end_s: float | None = None):
+    """Yield (t_end_seconds, uint8 array [T, 224, 224, 3] RGB) for windows ending every stride_s seconds.
+    `video` may be a video file or a folder of JPEG frames (see frames_of)."""
+    frames: list[np.ndarray] = []
+    next_sample, next_emit = start_s, start_s + (T - 1) / FPS
+    for t, frame in frames_of(video):
         if t + 1e-6 < next_sample:
             continue
         if end_s is not None and t > end_s:
@@ -71,7 +91,6 @@ def windows(video: Path, stride_s: float, start_s: float = 0.0, end_s: float | N
         if len(frames) == T and t + 1e-6 >= next_emit:
             yield t, np.stack(frames)
             next_emit += stride_s
-    cap.release()
 
 
 # ----------------------------------------------------------------------------------------------- backbones

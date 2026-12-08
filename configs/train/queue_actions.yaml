@@ -54,3 +54,20 @@ jobs:
   - name: osnet_ain_market_rp
     after: night_test_once
     cmd: uv run --no-sync python training/train_osnet.py --name osnet_ain_market_rp --epochs 30 --randperson
+  # ---- Batch 2026-12 (configs/eval/batch_2026_12.yaml). Small GPU jobs (~3-5 GB) next to the day detector (batch 2).
+  # Task 1: the shipped fall model on the held-out normal sets (its GMDCSA-24 scores were made 2026-12-09 03:40).
+  - name: score_fall_base
+    cmd: uv run --no-sync python training/video_score.py score --model fall_base --sets ucf_normal_test street_scene_train meva_seen gmdcsa24
+  - name: vft_fall_hn
+    retries: 10
+    after: cache_hardneg
+    cmd: uv run --no-sync python training/video_finetune.py run --task fall --backbone videomae --hmdb --hardneg
+  - name: score_fall_hn
+    after: vft_fall_hn
+    cmd: uv run --no-sync python training/video_score.py score --model fall_hn --sets ucf_normal_test street_scene_train meva_seen gmdcsa24
+  - name: decide_fall_hn
+    after: score_fall_hn
+    cmd: uv run --no-sync python training/decide_fall_hn.py
+  # For task 2's comparison: the shipped fight model on the same normal sets.
+  - name: score_fight_base
+    cmd: uv run --no-sync python training/video_score.py score --model fight_base --sets ucf_normal_test street_scene_train meva_seen

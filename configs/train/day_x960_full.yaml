@@ -1,0 +1,36 @@
+# Accuracy detector, day (task 1). Pre-registered: configs/eval/accuracy_splits.yaml (detector_day). Recipe: docs/decisions.md.
+name: day_x960_full
+model: yolo26x.pt
+notes: "yolo26x@960, COCO(80 cls)+CrowdHuman+MOT20"
+batch_needs_gb: 11.0   # measured 2026-11-10: batch 4 at 960 reserves 10.4 GB, plus the CUDA context
+fallback_batch: 2      # used when less than that is free at (re)start: the GPU is shared
+reserve_gb: 7.0        # another project's Ollama loads and unloads a 6.9 GB model on this GPU; 10.4 + 6.9 GB do not fit in 16
+# Batch 2026-12 (owner, 2026-12-09): continued from day_x960 epoch 4 to all 30 epochs, no budget, Ultralytics
+# patience 100 (set inside the checkpoint by training/continue_run.py). Ship rule unchanged (batch_2026_12.yaml).
+train:
+  data: datasets/accuracy_det/day.yaml   # relative to the data folder; written by training/make_accuracy_splits.py day
+  imgsz: 960
+  epochs: 30
+  patience: 100        # was 6; the resumed checkpoint carries this value (continue_run.py), so all 30 epochs run
+  batch: 4             # probe: batch 8 reserved 15.6 GB, batch 6 14.8 GB; 4 leaves ~6 GB for evaluation jobs during the multi-day run (gradients still accumulate to a nominal 64)
+  optimizer: MuSGD
+  lr0: 0.002
+  lrf: 0.05
+  cos_lr: true
+  warmup_epochs: 1
+  close_mosaic: 5
+  mosaic: 1.0
+  mixup: 0.0
+  scale: 0.5
+  fliplr: 0.5
+  hsv_h: 0.015
+  hsv_s: 0.7
+  hsv_v: 0.4
+  workers: 12
+  amp: true
+  cache: false         # ~140k images do not fit in RAM at 960
+  seed: 0
+  deterministic: false # cudnn benchmark is much faster; runs are still seeded
+  plots: false
+  save_period: 5       # extra checkpoint every 5 epochs (resume always uses last.pt)
+  val: true

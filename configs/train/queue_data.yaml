@@ -3,3 +3,7 @@ jobs:
   - name: fetch_batch_2026_12
     retries: 10
     cmd: uv run --no-sync python training/fetch.py --list training/downloads/batch_2026-12.yaml
+  # Task 1 hard negatives (CPU only): windows of the UCF-Crime training normal videos and the Street Scene TEST frames.
+  - name: cache_hardneg
+    after: fetch_batch_2026_12
+    cmd: uv run --no-sync python training/video_finetune.py cache_hardneg

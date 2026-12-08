@@ -14,6 +14,7 @@ from __future__ import annotations
 import json
 import logging
 import shutil
+import sys
 from datetime import datetime
 
 from homeguard.config import data_dir
@@ -21,7 +22,8 @@ from homeguard.logging_setup import setup_logging
 import progress_log
 
 log = logging.getLogger("decide_day")
-RUN = data_dir() / "runs" / "train" / "day_x960"
+# The run is named on the command line (default day_x960); batch 2026-12 continued it as day_x960_full.
+RUN = data_dir() / "runs" / "train" / (sys.argv[1] if len(sys.argv) > 1 else "day_x960")
 DS = data_dir() / "datasets" / "accuracy_det"
 
 

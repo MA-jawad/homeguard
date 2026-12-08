@@ -32,3 +32,17 @@ jobs:
   - name: night_test_once
     after: night_choice_val
     cmd: uv run --no-sync python training/night_eval.py test
+  # Batch 2026-12 (configs/eval/batch_2026_12.yaml, detector_day_full): the day run continued to all 30 epochs.
+  - name: prep_day_full
+    after: night_test_once
+    cmd: uv run --no-sync python training/continue_run.py day_x960 day_x960_full --patience 100
+  - name: day_x960_full
+    retries: 20
+    after: prep_day_full
+    cmd: uv run --no-sync python training/train_detector.py configs/train/day_x960_full.yaml
+  - name: decide_day_full
+    after: day_x960_full
+    cmd: uv run --no-sync python training/decide_day.py day_x960_full
+  - name: test_day_full
+    after: decide_day_full
+    cmd: uv run --no-sync python training/test_day.py day_x960_full
