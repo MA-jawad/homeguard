@@ -1,7 +1,7 @@
 # Phase 6: Event engine and the full pipeline
 
 Code: `src/homeguard/events/` (`geometry.py`, `trigger.py`, `tamper.py`, `rules.py`, `sink.py`), `src/homeguard/pipeline.py`, `src/homeguard/main.py`, `configs/zones.yaml`, `configs/rules.yaml`, `configs/pipeline.yaml`, `configs/eval/mot17_*.yaml`, `scripts/eval_events_mot17.py`, `scripts/bench_multicam.py`, `tests/test_events.py`, `tests/test_pipeline.py`.
-Numbers: `docs/metrics.md` (Events and full pipeline). Choices: `docs/decisions.md`. Picture: `docs/images/phase6_mot17_zones.png`.
+Numbers: `docs/metrics.md` (Events and full pipeline). Choices: `docs/decisions.md`. Picture: `docs/images/synthetic_zones.png` (drawn scene; the MOT17 one was removed 2026-12-09).
 
 ## What it does
 

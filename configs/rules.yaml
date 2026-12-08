@@ -87,6 +87,9 @@ rules:
     known_person_window_s: 60 # no alert if a known person was on this camera this recently
     min_interaction_s: 2.0    # a stranger must have handled it (boxes overlapping) for this long
     cooldown_s: 300
+    # EXPERIMENTAL (2026-12-09): caught 0 of 18 real burglaries / thefts on UCF-Crime test (docs/metrics.md); its
+    # events go to the dashboard review list, not your phone. Set false to get phone alerts again.
+    experimental: true
 
   # Suspicious activity from body pose (needs actions on in pipeline.yaml). Debounce = how long it must persist.
   # The fight model is weak on public data (docs/metrics.md): every detection goes to the REVIEW list on
@@ -109,6 +112,9 @@ rules:
     severity: high
     debounce_s: 0.5
     cooldown_s: 300
+    # EXPERIMENTAL (2026-12-09): found 0 of 100 real climbs on HMDB-51 and gave 4 false alerts on a rotated shop
+    # camera (docs/metrics.md); review list only.
+    experimental: true
 
   - id: crouching_at_door
     type: action
@@ -153,6 +159,8 @@ rules:
     protected_classes: [car, motorcycle, bicycle]
     debounce_s: 0.5           # hitting a car: fast hands ON the car for half a second
     cooldown_s: 300
+    # EXPERIMENTAL (2026-12-09): caught 0 of 5 real vandalism videos on UCF-Crime test; review list only.
+    experimental: true
 
   - id: camera_offline
     type: camera_offline

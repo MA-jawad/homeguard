@@ -28,7 +28,7 @@ import cv2
 import numpy as np
 
 from eval_reid_market import embed_paths, load_split
-from homeguard.config import REPO_ROOT, data_dir
+from homeguard.config import data_dir
 from homeguard.logging_setup import setup_logging
 from homeguard.vision.identity import IdentityResolver, Status, load_identity_config
 from homeguard.vision.reid import ReidEncoder, load_reid_config
@@ -178,7 +178,8 @@ def main() -> None:
     parser.add_argument("--family", type=int, default=4, help="people confirmed at the door per day")
     parser.add_argument("--max-stranger-named", type=float, default=0.02,
                         help="choose the setting with the most correct names whose stranger-named rate is below this")
-    parser.add_argument("--figure", type=Path, default=REPO_ROOT / "docs" / "images" / "phase5_identity_demo.png")
+    # Default outside the repo: the figure shows Market-1501 people (research-use terms), so it must not be committed.
+    parser.add_argument("--figure", type=Path, default=data_dir() / "tmp" / "phase5_identity_demo_market.png")
     args = parser.parse_args()
     setup_logging()
 

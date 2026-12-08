@@ -50,9 +50,9 @@ Libraries: from the installed packages' metadata (`importlib.metadata`, versions
 | Dataset | Terms | Used for | In the repo? |
 |---|---|---|---|
 | COCO val2017 | Annotations CC BY 4.0; images under Flickr licences (COCO terms of use) | detector benchmark | No (only numbers). |
-| MOT17 (MOTChallenge) | **CC BY-NC-SA 3.0** | tracking, events, counting, false alarms | **Yes, a derived figure:** `docs/images/phase6_mot17_zones.png` (frames with drawn zones) must carry attribution and the NC-SA licence. |
+| MOT17 (MOTChallenge) | **CC BY-NC-SA 3.0** | tracking, events, counting, false alarms | Removed from the tree 2026-12-09 (`docs/images/phase6_mot17_zones.png`, frames with drawn zones); still in the git history. |
 | LFW | No formal licence; press photos of public figures, research use | face verification | No images; only an ROC plot (our own numbers). |
-| Market-1501 | Research use (authors' terms; no formal open licence) **verify** | body ReID evaluation | **Yes, thumbnails:** `docs/images/phase5_market_ranked.png`, `phase5_identity_demo.png`. Remove or replace before a public release unless the terms allow it. |
+| Market-1501 | Research use (authors' terms; no formal open licence) **verify** | body ReID evaluation | Removed from the tree 2026-12-09 (`phase5_market_ranked.png`, `phase5_identity_demo.png`, thumbnails); still in the git history. |
 | Surveillance Camera Fight (Akti et al., IPTA 2019) | Repo: MIT. The clips are from YouTube, so the uploaders' copyright applies | fight model training and evaluation | No. |
 | ExDark (Loh & Chan, CVIU 2019) | **Annotations: non-commercial academic research only** (ExDark Dataset Research Use Terms v1.0, 2026-10-01). The images keep their third-party rights. Company-sponsored projects need the author's written confirmation. | night detection fine-tune and evaluation (2026-11-03) | No. **Weights fine-tuned on it are non-commercial.** The official Google Drive files were quota-blocked; we used the Hugging Face copy `fuhao7i/ExDark` (original images and file names; its "apache-2.0" tag is not the dataset's licence) with the official split from the GitHub repo. |
 | MEVA (Kitware / IARPA DIVA, arXiv 2012.00914) | **CC BY 4.0** (mevadata.org: "All MEVA data is available for use under a CC BY-4.0 license"; the annotation repo's LICENSE says the same); recorded with consent under IRB approval | false alarms per hour, posture labels and rule tuning (dev and test splits, `configs/eval/meva_splits.yaml`); 66 five-minute clips from the public AWS bucket `mevadata-public-01` and annotations from gitlab.kitware.com/meva/meva-data-repo, no account or agreement | No video in the repo. If frames are ever shown: credit "MEVA dataset, Kitware Inc., CC BY 4.0". Zones drawn on it: `configs/eval/meva_zones.yaml` (coordinates only). |
@@ -100,8 +100,8 @@ Libraries: from the installed packages' metadata (`importlib.metadata`, versions
 
 **Public, non-commercial open-source release (AGPL repo):**
 1. Add a `LICENSE` file (AGPL-3.0) and licence headers or notes. *Not done: your decision.*
-2. `docs/images/phase6_mot17_zones.png`: add MOTChallenge attribution and note the CC BY-NC-SA licence for that file (or replace it with our own footage).
-3. Market-1501 thumbnails in `docs/images/`: remove or replace unless the authors' terms allow redistribution (**verify**).
+2. ~~`docs/images/phase6_mot17_zones.png`~~ **Done 2026-12-09:** replaced by `synthetic_zones.png` (drawn scene). The old file is still in the git history (history not rewritten yet).
+3. ~~Market-1501 thumbnails in `docs/images/`~~ **Done 2026-12-09:** replaced by `synthetic_reid_ranked.png` and `synthetic_identity_demo.png` (drawn people). The old files are still in the git history.
 4. `configs/cameras.yaml` contains the lab phone's private LAN address (`172.16.89.91`). Not a secret, but replace it with an example address.
 5. README: state that the InsightFace models are non-commercial and that recognition is optional.
 
@@ -119,6 +119,6 @@ Libraries: from the installed packages' metadata (`importlib.metadata`, versions
 - **Method:** `git log --all -p` searched for Telegram bot tokens (`\d{8,10}:[A-Za-z0-9_-]{35}`), private keys, AWS keys, GitHub tokens, Slack tokens, `api_key=...`, filled-in `HG_EMBEDDING_KEY=` / `TELEGRAM_BOT_TOKEN=` / `PASSWORD=` lines, RTSP URLs with credentials, and 44-character Fernet-key-like strings. Plus `git log --all -- .env`, and a list of every committed file with a data, weights or media suffix (`.sqlite .db .npz .pt .pth .engine .onnx .jpg .mp4`).
 - **Result: clean.**
   - `.env` was never committed.
-  - No databases, weights, exports, photos or clips were ever committed. Committed images are only the documentation figures in `docs/images/` (see above).
+  - No databases, weights, exports, photos or clips were ever committed. Committed images are only the documentation figures in `docs/images/` (see above). Since 2026-12-09 the tree holds only plots and synthetic pictures; three older figures with Market-1501 and MOT17 frames remain in the HISTORY (commits b200407, 2d0aff8, 3bc02c5) until it is rewritten.
   - The only credential-shaped strings are the fake `admin:s3cret` / `pw` URLs in `tests/test_config.py` (URL redaction) and `tests/test_cli.py`.
 - **Prevention:** `.env` is git-ignored, Claude is denied reading it (`.claude/settings.json`), `homeguard init` writes camera passwords to `.env` (mode 600) and only `${...}` placeholders to `configs/`, and `homeguard doctor` reports keys as set/missing without printing values.

@@ -24,22 +24,23 @@ Measured on public footage only (no home has been tested). Details per rule: **[
 | **False alarms** | yes, and they depend on the camera | Clean final test, never seen before, whole pipeline run once: **0 phone alerts in 4.75 hours** of campus footage (MEVA, outdoor, mid-height cameras). But on 6 hours of ordinary shop, office and mall CCTV (UCF-Crime normal videos) the GPU profile sent **about 7 false alerts an hour**, mostly falls of people seen from above |
 | People, vehicles, zones, lines, loitering | yes | detector COCO mAP50-95 0.527-0.533; line counts within 3-8 % per day on MOT17 |
 | Falls | yes | 28 of 76 real falls (light profiles, 0 false on 81 daily-life clips); 74 of 76 with the GPU video model, which also flags 9 of those 81 clips |
-| A bike taken | yes, a few | 4 real ride-offs found on public footage; a real theft was never filmed |
+| A bike taken | yes, a few | 4 real ride-offs found on public footage; a real theft was never filmed. **Experimental: review list only** |
 | Camera moved | yes | 6 of 6 real moves of a pan-tilt camera |
 | Fighting | partly | 5 of 5 real fights reach the review list (UCF-Crime), but so do ~19 normal scenes an hour on busy indoor cameras; **never sent to your phone** |
-| Burglary, theft (other than a bike), vandalism | **no** | 0 of 23 real crimes caught by the rules meant for them (UCF-Crime) |
-| **Climbing** | **tested, does not work** | 0 of 100 real climbing videos (HMDB-51) |
+| Burglary, theft (other than a bike), vandalism | **no** | 0 of 23 real crimes caught by the rules meant for them (UCF-Crime). Vandalism rule: **experimental, review list only** |
+| **Climbing** | **tested, does not work** | 0 of 100 real climbing videos (HMDB-51). **Experimental: review list only** |
 | Crouching at a lock | no | no public real video exists; stick figures only |
 | **Night** | **no** | night detection is the day model's (0.42 vs 0.53 mAP on photos); no night CCTV video tested |
 | Covered / offline camera | no | unit tests only |
 
 ## Demo
 
-![Zones and lines on a public street video](docs/images/phase6_mot17_zones.png)
+![Example zones and a gate line on a drawn front yard](docs/images/synthetic_zones.png)
 
-_Zones and a counting line drawn on public MOT17 street footage (frames: MOTChallenge MOT17, CC BY-NC-SA 3.0,
-https://motchallenge.net). The event replay test runs the full pipeline on such clips and compares its events with
-the ones the ground-truth tracks produce._
+_The example zones and gate line of `configs/zones.yaml` on a drawn (synthetic) front yard. A person is "in" a zone
+when the bottom centre of their box is inside it; crossing the gate line upwards counts as coming in. The event
+replay test runs the full pipeline on public street video (MOT17) with zones like these and compares its events
+with the ones the ground-truth tracks produce (`docs/metrics.md`)._
 
 Try it without a camera or a GPU, in about a minute after installing:
 
@@ -149,11 +150,11 @@ development are for non-commercial research only, which is why the models traine
 
 | Severity | Examples | Telegram |
 |---|---|---|
-| HIGH | someone at the gate at night, crouching at a door, climbing, a fall, a parked bike taken, camera covered | Instant alert |
+| HIGH | someone at the gate at night, crouching at a door, a fall, camera covered | Instant alert |
 | LOW | a person in the driveway by day, loitering | Daily digest only (one line per rule) |
-| REVIEW | possible fight (the model is weak) | Dashboard only; the digest says how many wait |
+| REVIEW | possible fight (the model is weak); the **experimental** rules: climbing, a parked bike taken, vandalism (no real-video evidence that they catch the real thing) | Dashboard only; the digest says how many wait |
 
-Every event is stored and shown on the dashboard, whatever its route. The table lives in `src/homeguard/events/policy.py`, and each rule's severity in `configs/rules.yaml`. The "allow as guest" buttons come with instant alerts only.
+Every event is stored and shown on the dashboard, whatever its route. The table lives in `src/homeguard/events/policy.py`, and each rule's severity in `configs/rules.yaml`. A rule marked `experimental: true` there always goes to the review list; set it to `false` to get phone alerts from it. The "allow as guest" buttons come with instant alerts only.
 
 ## Shutdowns and long jobs
 

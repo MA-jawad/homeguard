@@ -1,7 +1,7 @@
 # Phase 5: Body ReID + identity fusion
 
 Code: `src/homeguard/vision/reid.py` (OSNet wrapper), `src/homeguard/vision/identity.py` (fusion), `configs/reid.yaml`, `configs/identity.yaml`, `scripts/eval_reid_market.py`, `scripts/demo_reid_identity.py`, `training/download_market1501.py`, `training/download_reid_models.py`, `tests/test_reid.py`, `tests/test_identity.py`.
-Numbers: `docs/metrics.md` (Body ReID). Choices: `docs/decisions.md`. Figures: `docs/images/phase5_market_ranked.png`, `docs/images/phase5_identity_demo.png`.
+Numbers: `docs/metrics.md` (Body ReID). Choices: `docs/decisions.md`. Figures: `docs/images/synthetic_reid_ranked.png`, `docs/images/synthetic_identity_demo.png` (drawn people; the Market-1501 ones were removed 2026-12-09).
 
 **Privacy:** only public data (Market-1501). DukeMTMC was not used: its authors withdrew it over privacy. No home footage or family images are involved.
 
@@ -39,7 +39,7 @@ For each query, the gallery is sorted by similarity.
 - For HomeGuard, Rank-1 is closer to the question we ask: "which of today's people is this?" But we never use rank alone. We need a **threshold** too, because the person may be someone not in the gallery at all (a stranger). Rank metrics don't measure that; our simulation does.
 
 ### Why ReID is same-day only
-OSNet mostly sees **clothes**. Tomorrow the same person wears different clothes and becomes a stranger to it. Two different people in similar clothes (school uniforms, the same team T-shirt) look the same to it. The figure `phase5_market_ranked.png` shows exactly this: most wrong matches are people in similar clothes. So:
+OSNet mostly sees **clothes**. Tomorrow the same person wears different clothes and becomes a stranger to it. Two different people in similar clothes (school uniforms, the same team T-shirt) look the same to it. The figure `synthetic_reid_ranked.png` shows exactly this: most wrong matches are people in similar clothes. So:
 - body templates are built only from today's face-confirmed sightings and cleared at 04:00;
 - body evidence never overrides a face;
 - a match needs a margin over the second-best person, so family members dressed alike become AMBIGUOUS instead of a guess.

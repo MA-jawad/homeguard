@@ -195,6 +195,20 @@ def test_bike_not_parked_yet_is_quiet():
     assert run(engine(BIKE), DAY_T, frames) == []
 
 
+def test_experimental_rule_goes_to_the_review_list_not_the_phone():
+    rule = Rule(**{**BIKE.__dict__, "experimental": True})
+    events = run(engine(rule), DAY_T, parked_bike() + handled() + ride_away())
+    assert [(e.rule_id, e.severity) for e in events] == [("bike_moved", "review")]
+    assert events[0].message.startswith("experimental: ")
+
+
+def test_shipped_unproven_rules_are_experimental():
+    """Climbing, bike theft and vandalism have no real-video recall (docs/evidence_map.md): review list only."""
+    rules = {r.id: r for r in load_rules()[0]}
+    assert all(rules[r].experimental for r in ("climbing", "bike_moved", "vandalism"))
+    assert not any(rules[r].experimental for r in ("fall", "fight", "camera_offline"))
+
+
 def test_parked_bike_gone_after_stranger_handled_it():
     frames = parked_bike() + handled() + [[at(0.6, 0.9, tid=4)]] * 8
     events = run(engine(BIKE), DAY_T, frames)

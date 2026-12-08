@@ -228,7 +228,9 @@ Image B of each official pair is degraded; image A stays clean, like a CCTV face
 - ms per crop = GPU-synchronised time of one `embed()` call divided by the batch size (median of 30). Batch 1 is dominated by fixed per-call cost; batches of 8+ cost ~1.2 ms per crop. The batch-32 numbers are noisy (x1_0 slower than at batch 8), probably from other GPU load; not re-run.
 - VRAM is the peak per-process nvidia-smi value while embedding the 19k crops in batches of 32.
 
-![Ranked examples](images/phase5_market_ranked.png)
+![Ranked examples (synthetic people)](images/synthetic_reid_ranked.png)
+
+_Since 2026-12-09 this picture uses drawn people (`scripts/make_synthetic_figures.py`), not Market-1501 crops (research-use terms, real faces); the numbers above are Market-1501's. It shows the same effect: the wrong matches (red) wear the same shirt._
 
 Example ranks (osnet_ain_x1_0 with flip; query on the left, top-10 gallery, green = same person, red = different). The red ones are mostly people in similar clothes (checked shirts, yellow T-shirts), which is what body ReID cannot tell apart.
 
@@ -253,9 +255,9 @@ Example ranks (osnet_ain_x1_0 with flip; query on the left, top-10 gallery, gree
 - **Margin 0.05 instead of the sweep's 0:** nearly the same on these numbers (73.3 vs 73.7 % correct, fewer wrong names). It protects against two family members in similar clothes (school uniforms), which Market's random people rarely are.
 - **Reading:** about 3 in 4 family tracks get carried to another camera. The other quarter stays "not named", which is the safe failure (treated like an unknown person, so at worst a false alarm). Strangers get a family name in about 1 % of tracks, rising with the number of people in today's gallery (0.5 % → 2.0 % from 2 → 8).
 
-![Identity demo](images/phase5_identity_demo.png)
+![Identity demo (synthetic people)](images/synthetic_identity_demo.png)
 
-One held-out simulated day: door crops (left) → the same person on another camera with the resolver's answer (right). One family member, seen from behind at the door and from the front later, stays "unknown 0.68" (safe failure). All four strangers stay unknown.
+One simulated day: door crops (left) → the same person on another camera with the resolver's answer (right). Since 2026-12-09 the picture uses drawn people (`scripts/make_synthetic_figures.py`, same resolver and settings), not Market-1501 crops; on drawn people every case comes out right, so the picture shows how it works, not how well. The real Market-1501 day had one family member, seen from behind at the door and from the front later, stay "unknown 0.68" (safe failure) and all four strangers stay unknown.
 
 ### Full identity pipeline in one process (VRAM)
 
@@ -297,7 +299,7 @@ One held-out simulated day: door crops (left) → the same person on another cam
 
 ### Event replay test on MOT17 static sequences (expected vs pipeline events)
 
-`uv run python scripts/eval_events_mot17.py`, lab PC (RTX 2000 Ada), GPU idle. Zones and lines (`configs/eval/mot17_zones.yaml`, picture `docs/images/phase6_mot17_zones.png`): MOT17-04 street line (up / down) + 10 s loitering zone at the bikes; MOT17-09 shop-front zone entry + walkway line (right / left); MOT17-02 (**held out**: zones committed in 22e4f2e before any fix was written) plaza entry, middle line, 10 s bench loitering.
+`uv run python scripts/eval_events_mot17.py`, lab PC (RTX 2000 Ada), GPU idle. Zones and lines (`configs/eval/mot17_zones.yaml`; the picture of them on MOT17 frames was removed from the repository on 2026-12-09, CC BY-NC-SA): MOT17-04 street line (up / down) + 10 s loitering zone at the bikes; MOT17-09 shop-front zone entry + walkway line (right / left); MOT17-02 (**held out**: zones committed in 22e4f2e before any fix was written) plaza entry, middle line, 10 s bench loitering.
 
 - **Expected events** = the same `RuleEngine` fed MOT17's ground-truth tracks (pedestrians marked "consider", visibility ≥ 0.25).
 - **Pipeline events** = YOLO26m FP16 (conf 0.1) → ByteTrack → rules on the same frames (no face/ReID: these rules don't use identity).

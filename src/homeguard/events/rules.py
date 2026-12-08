@@ -114,6 +114,9 @@ class Rule:
     min_score: float = 0.0            # action rules: minimum score (fight probability, run speed, ...)
     min_interaction_s: float = 2.0    # object_moved: a stranger must have touched the object this long
     review: bool = False              # action rules: first emit a "review" event (stored, listed, no instant alert)
+    # No demonstrated recall on real video (docs/evidence_map.md): every event goes to the dashboard's review list,
+    # never to the phone, whatever its severity. Climbing, bike theft and vandalism ship like this (2026-12-09).
+    experimental: bool = False
     escalate_after_s: float = 5.0     # ... and a HIGH alert only if it lasts this long
     escalate_zones: tuple[str, ...] = ()  # ... with one of the people in one of these zones
     protected_classes: tuple[str, ...] = ("car", "motorcycle", "bicycle")  # vandalism: parked vehicles
@@ -189,6 +192,8 @@ def load_rules(rules_path: Path | None = None, zones_path: Path | None = None
             raise ConfigError(f"rule {rule.id}: furniture must be auto or off")
         if rule.type.startswith("camera_") and rule.severity != "high":
             raise ConfigError(f"rule {rule.id}: tamper/offline rules are always high severity")
+        if rule.type.startswith("camera_") and rule.experimental:
+            raise ConfigError(f"rule {rule.id}: tamper/offline rules cannot be experimental")
         cams = list(geometry) if rule.camera == "*" else [rule.camera]
         for cam in cams:
             g = geometry.get(cam, CameraGeometry())
@@ -266,6 +271,8 @@ class RuleEngine:
 
     def _event(self, rule: Rule, camera: str, now: datetime, edge: Edge, track_id=None, message="") -> Event:
         log.info("event %s %s on %s track %s: %s", rule.id, edge.value, camera, track_id, message)
+        if rule.experimental:  # unproven rule: listed for the owner to look at, never an instant alert
+            return Event(rule.id, rule.type, camera, now, edge, track_id, "experimental: " + message, "review")
         return Event(rule.id, rule.type, camera, now, edge, track_id, message, rule.severity)
 
     def _duplicate(self, rule: Rule, camera: str, ts: float, where: Point) -> bool:

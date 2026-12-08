@@ -166,7 +166,8 @@ def zones_figure(out: Path) -> None:
 
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    parser.add_argument("--figure", type=Path, default=REPO_ROOT / "docs" / "images" / "phase6_mot17_zones.png")
+    # Default outside the repo: the figure shows MOT17 frames (CC BY-NC-SA), so it must not be committed.
+    parser.add_argument("--figure", type=Path, default=data_dir() / "tmp" / "phase6_mot17_zones.png")
     parser.add_argument("--relink", default="position", choices=["off", "position", "reid"],
                         help="re-link briefly lost tracks (pipeline.yaml relink)")
     parser.add_argument("--min-visibility", type=float, default=MIN_VISIBILITY,

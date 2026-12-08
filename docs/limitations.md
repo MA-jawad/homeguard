@@ -2,7 +2,7 @@
 
 Read this before you install. It is written for a home owner, not a developer. Every number comes from a measured run
 (`docs/metrics.md`, with the machine, command and date); "not tested" means nobody has tried it yet, so it is unknown,
-not broken. Last checked: 2026-11-17 (real-video tests: UCF-Crime, HMDB-51 climbing; night routing).
+not broken. Last checked: 2026-12-09 (climbing, bike-taken and vandalism rules made experimental: review list only).
 
 ## The short version
 
@@ -85,8 +85,9 @@ not broken. Last checked: 2026-11-17 (real-video tests: UCF-Crime, HMDB-51 climb
   raised a false fall alert every two minutes (Street Scene, 33 in an hour). Mount cameras at head height or above a
   door, not looking straight down, or use the light profiles, whose fall rule raised no such alerts.
 - **Climbing is not detected on real video.** 0 of 100 real climbing clips (HMDB-51). It has never caught a real climb.
+  Since 2026-12-09 it is marked **experimental**: its events go to the review list, never to your phone.
 - **Burglary, theft and vandalism are not recognised.** 0 of 23 such real crimes were reported by the rules meant
-  for them. A fight alert sometimes appears during them, under the wrong name.
+  for them. The bike-taken and vandalism rules are marked **experimental** (review list only) since 2026-12-09. A fight alert sometimes appears during them, under the wrong name.
 - **Real fights do reach the review list** (5 of 5), and so do robberies with a struggle (3 of 5).
 
 ## Alerts, feature by feature
@@ -97,10 +98,10 @@ not broken. Last checked: 2026-11-17 (real-video tests: UCF-Crime, HMDB-51 climb
 | **Loitering** | Counts time in a zone. Cannot judge intent: a neighbour chatting at your gate for a minute is "loitering". Sent in the daily digest, not instantly. |
 | **Fall** | Caught 28 of 76 real falls on unseen videos (0 false alarms on 81 daily-life clips). Misses falls **toward or away from the camera**, slow collapses, and falls where the person is soon hidden. Not tested outdoors or at night. A slow lie-down on a sofa can trigger it if a learned fall model is present (17 of 40 synthetic lie-downs); draw an `exclude_zones` zone around beds and sofas. The learned fall model is **not included** in the download: a new install uses the simpler rule only. |
 | **Crouching at a door** | **Never tested on a real crouch at a lock** (no public video exists). Proven only to fire on synthetic figures and one re-timed real squat, and to stay quiet on people sitting. |
-| **Climbing a wall or gate** | **Caught 0 of 100 real climbing videos** (HMDB-51, 2026-11-17). Works only on stick figures and edited skeletons. Treat it as not working. |
-| **Bike or motorbike taken** | Real ride-offs caught on footage (1 with the light models, 4 with the accuracy models, nobody knows how many there were in total); it cannot tell the owner from a thief. A real theft where the bike is carried off was never filmed. Motorbikes and night not tested. |
+| **Climbing a wall or gate** | **Caught 0 of 100 real climbing videos** (HMDB-51, 2026-11-17). Works only on stick figures and edited skeletons. Treat it as not working. **Experimental: review list only.** |
+| **Bike or motorbike taken** | Real ride-offs caught on footage (1 with the light models, 4 with the accuracy models, nobody knows how many there were in total); it cannot tell the owner from a thief. A real theft where the bike is carried off was never filmed. Motorbikes and night not tested. **Experimental: review list only** (0 of 18 real burglaries / thefts on UCF-Crime). |
 | **Fighting** | **Not reliable.** It goes to a review list on the dashboard and never to your phone. On unseen footage both items it listed were false (two people walking side by side). |
-| **Vandalism** | **Caught 0 of 5 real vandalism videos** (UCF-Crime). It only looks for fast arm movement ON a vehicle or a marked zone; smashing a shop window or a fridge is not that. People inside a vehicle are ignored. |
+| **Vandalism** | **Caught 0 of 5 real vandalism videos** (UCF-Crime). It only looks for fast arm movement ON a vehicle or a marked zone; smashing a shop window or a fridge is not that. People inside a vehicle are ignored. **Experimental: review list only.** |
 | **Running at night** | Not tested at night. |
 | **Camera covered / moved / offline** | Covering and power loss were tested in code only, not with a real camera. A camera nudged slightly may not be noticed. |
 | **Line counting (in/out totals)** | Daily totals were within 8 % on a public street video, but individual crossings are missed (71 % found), so per-person counts are rough. |
