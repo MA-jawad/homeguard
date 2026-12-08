@@ -23,7 +23,7 @@ import psutil
 from homeguard.config import data_dir
 
 REPO = Path(__file__).resolve().parents[1]
-QUEUES = ["queue_detector", "queue_side", "queue_actions", "queue_data"]  # configs/train/<name>.yaml
+QUEUES = ["queue_detector", "queue_side", "queue_actions", "queue_data", "queue_watch"]  # configs/train/<name>.yaml
 
 
 def running_pid(queue: str) -> int | None:

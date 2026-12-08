@@ -9,6 +9,20 @@ Who you are in every email: `[Your name]`, final-year student, `[Department, Col
 CCTV system (non-commercial, research and teaching use). Data stays on a university machine, is never redistributed,
 and only aggregate results are published.
 
+## Drop-in checklist (2026-12-09): download the file, put it in `~/hg-data/datasets/incoming/`, nothing else
+
+A watcher (`training/watch_incoming.py`, started by `training/start_background.py`) checks that folder every 5 minutes,
+records the SHA-256, unpacks the file and starts what waits for it. Keep the file name's start as shown.
+
+- [ ] **LLVIP**: after the form, the authors' link gives `LLVIP.zip` (visible + infrared + Annotations) -> `~/hg-data/datasets/incoming/LLVIP.zip` (starts the night retrain and the clock-router rule).
+- [ ] **Wall Security**: on IEEE DataPort (DOI 10.21227/5w0z-7y48) download the dataset archive and save it as `~/hg-data/datasets/incoming/wall_security.zip`.
+- [ ] **BDD100K**: from https://bdd-data.berkeley.edu/ download `bdd100k_info.zip` (GPS + time per video) and `bdd100k_labels_release.zip` (time-of-day labels) -> both into `~/hg-data/datasets/incoming/` as named (no images needed for the router check).
+- [ ] **XD-Violence**: from https://roc-ng.github.io/XD-Violence/ download the test videos and the test annotations; save as `~/hg-data/datasets/incoming/XD-Violence_test_videos.zip` and `XD-Violence_test_annotations.txt`.
+- [ ] **CamNuvem**: in the authors' Google Drive folder (row 12 below) choose "Download" on the whole folder; save the zip as `~/hg-data/datasets/incoming/CamNuvem.zip`.
+
+Only LLVIP has an evaluation pre-registered so far (configs/eval/batch_2026_12.yaml); for the others the watcher only
+unpacks and records them, and a rule is written before anything is measured on them.
+
 ## Priority order (updated 2026-11-17)
 
 Tried unattended on 2026-11-17 and found to need YOU (an account, a form with your details, an institutional

@@ -1,0 +1,18 @@
+# Day / night routing per camera (src/homeguard/runtime/clock_router.py). NOT wired into the pipeline yet: it is
+# prepared for a night model that passes the pre-registered rule (configs/eval/batch_2026_12.yaml, night_clock_router).
+#
+# mode:  sun          night while the sun is > 6 degrees below the horizon at lat / lon (needs the location)
+#        schedule     night between night_start and night_end, local time (tz)
+#        always_day   never the night model (e.g. a lit indoor camera)
+#        always_night always the night model (e.g. an IR-only camera)
+# confirm_brightness (sun mode): inside the twilight band (sun -6 to +3 degrees) a dark picture switches early and a
+# bright one stays day. Brightness never decides on its own.
+
+default: {mode: always_day}          # a camera not listed below stays on the day model
+
+cameras:
+  replay:                            # example: replace with your camera's place (2 decimals is enough)
+    mode: schedule
+    tz: Asia/Kolkata
+    night_start: "18:30"
+    night_end: "06:00"

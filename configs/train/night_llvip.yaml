@@ -1,0 +1,34 @@
+# Night candidate of batch 2026-12 (task 4): only runs once LLVIP has arrived. Rule: configs/eval/batch_2026_12.yaml
+# (night_clock_router); the split: training/prepare_llvip.py. Same recipe as night_x960, new data.
+# Starts from the day model that shipped (training/decide_day.py copies it to weights/accuracy_day.pt).
+name: night_llvip
+model: accuracy_day.pt
+notes: "night: from the shipped day model, LLVIP visible train + ExDark + NightOwls"
+batch_needs_gb: 11.0   # measured 2026-11-10: batch 4 at 960 reserves 10.4 GB, plus the CUDA context
+fallback_batch: 2      # used when less than that is free at (re)start: the GPU is shared
+reserve_gb: 7.0        # another project's Ollama loads and unloads a 6.9 GB model on this GPU; 10.4 + 6.9 GB do not fit in 16
+train:
+  data: datasets/llvip_yolo/night_llvip.yaml
+  imgsz: 960
+  epochs: 20
+  patience: 5
+  batch: 4
+  optimizer: MuSGD
+  lr0: 0.001          # half the day fine-tune's: starting from an already fine-tuned model
+  lrf: 0.05
+  cos_lr: true
+  warmup_epochs: 1
+  close_mosaic: 3
+  mosaic: 1.0
+  scale: 0.5
+  fliplr: 0.5
+  hsv_h: 0.015
+  hsv_s: 0.7
+  hsv_v: 0.4
+  workers: 12
+  amp: true
+  seed: 0
+  deterministic: false
+  plots: false
+  save_period: 5
+  val: true

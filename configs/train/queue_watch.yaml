@@ -1,0 +1,5 @@
+# The incoming-folder watcher (task 4): runs for ever, one pass every 5 minutes (training/watch_incoming.py).
+jobs:
+  - name: watch_incoming
+    retries: 1000
+    cmd: uv run --no-sync python training/watch_incoming.py

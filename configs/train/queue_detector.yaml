@@ -46,3 +46,18 @@ jobs:
   - name: test_day_full
     after: decide_day_full
     cmd: uv run --no-sync python training/test_day.py day_x960_full
+  # Task 4 (night, prepared): nothing below runs until LLVIP has been dropped into ~/hg-data/datasets/incoming/
+  # (training/watch_incoming.py, queue_watch) AND the day run above is finished.
+  - name: wait_for_llvip
+    after: test_day_full
+    cmd: uv run --no-sync python training/watch_incoming.py --wait-for llvip
+  - name: prep_llvip
+    after: wait_for_llvip
+    cmd: uv run --no-sync python training/prepare_llvip.py
+  - name: night_llvip
+    retries: 20
+    after: prep_llvip
+    cmd: uv run --no-sync python training/train_detector.py configs/train/night_llvip.yaml
+  - name: night_clock_decision
+    after: night_llvip
+    cmd: uv run --no-sync python training/night_clock_eval.py
