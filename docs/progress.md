@@ -67,9 +67,9 @@ Pre-registered before any training: `configs/eval/batch_2026_12.yaml` (commit d0
 5. "Where this works and where it does not" section: never started; to be written at the end of this batch from its results.
 Why: the session that was given that batch ended before it started; nothing was lost, nothing was half-done.
 
-| Task | State (2026-12-09 09:10, after the 05:47 crash and the restart as systemd services) |
+| Task | State (2026-12-09 22:00; row 1 updated, others as at 09:10, after the 05:47 crash and the restart as systemd services) |
 |---|---|
-| 1 fall + hard negatives | downloads complete (04:30, SHA-256 checked); 8 of 800 UCF train normal videos are byte-identical to test videos and are left out; baseline measured (metrics.md: 27.84 / 96.59 / 2.22 fall alarms/h on UCF normal / Street Scene / MEVA, GMDCSA-24 74/76). The training was killed 10 min into fold 1 of 5 (no checkpoint yet), restarted from the start of fold 1 at 08:24 |
+| 1 fall + hard negatives | trained (21:42, 12.8 h, resumed nothing: one run from 08:24); CAUCAFall cross-validation 43/50 falls, 44/50 daily activities flagged (baseline 48/50, 4/50): fails check e, will NOT ship. Scoring on the false-alarm sets running (metrics.md) |
 | 2 VideoMAE-large, 4 classes | frame store 4,100 / 4,179 videos (first-layout files converted, not decoded again); training waits for task 1 |
 | 3 day detector to 30 epochs | resumed (not from scratch) from the epoch-4 checkpoint at 08:18; the 17 % of epoch 5 done before the crash is lost; one more full label scan (~1 h) was spent, and the train / val cache collision that caused it is fixed |
 | 4 night | prepared; waits for LLVIP in `~/hg-data/datasets/incoming/` (watcher running) |

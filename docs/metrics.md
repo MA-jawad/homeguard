@@ -2280,7 +2280,26 @@ meva_seen gmdcsa24` (2026-12-09 04:05-05:14), report 2026-12-09 08:25:
 | GMDCSA-24 (all four subjects) | falls found **74/76**, daily activities flagged **9/81** |
 | CAUCAFall 5-fold cross-validation (2026-11-11 run) | falls found **48/50**, daily activities flagged 4/50 |
 
-After: filled in when `vft_fall_hn` and `decide_fall_hn` have run (same sets, same code).
+**After, first part (candidate `video_fall_videomae_hmdb_hn`)**: training + CAUCAFall cross-validation finished
+2026-12-09 21:42 (12.82 h wall clock, GPU shared with the day detector;
+`uv run --no-sync python training/video_finetune.py run --task fall --backbone videomae --hmdb --hardneg`, state file
+`<data>/runs/video/video_fall_videomae_hmdb_hn.json`):
+
+| CAUCAFall 5-fold cross-validation by actor | Baseline (2026-11-11) | Candidate |
+|---|---|---|
+| Falls found | 48/50 | **43/50** |
+| Daily activities flagged | 4/50 | **44/50** |
+| MEVA dev (1.33 h) fall alarms | 0 | 0 |
+
+Check e of the rule (falls found >= 46/50) already fails, so the candidate cannot ship, whatever the false-alarm sets
+show. The candidate flags almost every CAUCAFall daily activity, walking included (per fold 3-5 of 5 hops, kneels,
+walks flagged). Likely cause, not tested: the recipe's loss weight for positives is negatives / positives with no cap;
+9,054 hard-negative windows from other cameras (counted 2026-12-09) raise it several-fold, and since all those negatives look unlike
+CAUCAFall's room, the cheapest way to fit them is "CAUCAFall room + a person moving = fall". Task 2's pre-registered
+recipe already caps its class weights at 10. No second attempt under this rule (that would be tuning on the
+cross-validation numbers just seen).
+
+After, false-alarm sets: filled in when `score_fall_hn` and `decide_fall_hn` have run (same sets, same code).
 
 ## Compute and data, batch 2026-12 (running tally)
 
