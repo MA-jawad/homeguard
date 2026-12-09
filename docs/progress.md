@@ -67,14 +67,14 @@ Pre-registered before any training: `configs/eval/batch_2026_12.yaml` (commit d0
 5. "Where this works and where it does not" section: never started; to be written at the end of this batch from its results.
 Why: the session that was given that batch ended before it started; nothing was lost, nothing was half-done.
 
-| Task | State (2026-12-09) |
+| Task | State (2026-12-09 09:10, after the 05:47 crash and the restart as systemd services) |
 |---|---|
-| 1 fall + hard negatives | downloading UCF-Crime train normal (Part 2 at 95 %); baseline scoring of the shipped fall model running |
-| 2 VideoMAE-large, 4 classes | trainer written and tested; probe: large fits at batch 4 (11.5 GB), batch 8 does not; queued after task 1 (the day detector pauses for it, then resumes) |
-| 3 day detector to 30 epochs | running from epoch 4, no budget, patience 100 (label scan); same ship rule |
-| 4 night | clock router: MEVA day side 99.89 % day (needs >= 99.5 %; the only miss: a 07:30 dawn clip, sun at -6.05 degrees). Night retrain waits for LLVIP in `~/hg-data/datasets/incoming/` |
-| 5 housekeeping | done: weights/ and runs/ removed; climbing / bike-taken / vandalism experimental; synthetic figures |
-| 6 tally + checklist | done: `training/compute_tally.py` -> metrics.md; drop-in checklist at the top of data_requests.md |
+| 1 fall + hard negatives | downloads complete (04:30, SHA-256 checked); 8 of 800 UCF train normal videos are byte-identical to test videos and are left out; baseline measured (metrics.md: 27.84 / 96.59 / 2.22 fall alarms/h on UCF normal / Street Scene / MEVA, GMDCSA-24 74/76). The training was killed 10 min into fold 1 of 5 (no checkpoint yet), restarted from the start of fold 1 at 08:24 |
+| 2 VideoMAE-large, 4 classes | frame store 4,100 / 4,179 videos (first-layout files converted, not decoded again); training waits for task 1 |
+| 3 day detector to 30 epochs | resumed (not from scratch) from the epoch-4 checkpoint at 08:18; the 17 % of epoch 5 done before the crash is lost; one more full label scan (~1 h) was spent, and the train / val cache collision that caused it is fixed |
+| 4 night | prepared; waits for LLVIP in `~/hg-data/datasets/incoming/` (watcher running) |
+| 5 housekeeping | done |
+| 6 tally + checklist | done (re-run `training/compute_tally.py` as results land) |
 
 Commits: d08ddc6 pre-registration and task 1 machinery, 816b0a8 hard negatives + scorer, 0dbc4ca housekeeping,
 0d049c2 task 2 trainer + GPU hand-over, 923b295 night preparation, then this tally.

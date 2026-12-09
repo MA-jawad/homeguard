@@ -187,10 +187,25 @@ def label_of(img: str) -> Path:
     return Path(head) / "labels" / (Path(tail).with_suffix(".txt"))
 
 
+def cache_safe_order(files: list[str], first_dirs: set[str]) -> list[str]:
+    """Same images, possibly another one first. Ultralytics names a list's label cache after the folder of its FIRST
+    image (<labels folder>.cache): two lists starting in the same folder (train and val both began with a COCO
+    train2017 image) overwrite each other's cache, and every restart re-scanned all 129k training labels (~1 h on the
+    HDD, 2026-12-09). The order of a list changes neither training (shuffled) nor mAP."""
+    for i, f in enumerate(files):
+        folder = str(Path(f).parent)
+        if folder not in first_dirs:
+            first_dirs.add(folder)
+            return [f] + files[:i] + files[i + 1:]
+    return files
+
+
 def write_lists(lists: dict[str, list[str]]) -> None:
     OUT.mkdir(parents=True, exist_ok=True)
     names = "\n".join(f"  {i}: {n}" for i, n in enumerate(COCO80_NAMES))
+    first_dirs: set[str] = set()
     for name, files in lists.items():
+        files = cache_safe_order(files, first_dirs)
         (OUT / f"{name}.txt").write_text("\n".join(files) + "\n")
         (OUT / f"{name}.yaml").write_text(f"path: {OUT}\ntrain: {name}.txt\nval: {name}.txt\nnames:\n{names}\n")
         log.info("%s: %d images", name, len(files))

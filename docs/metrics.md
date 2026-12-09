@@ -2257,6 +2257,31 @@ cameras that look down. It was never trained or tested on such views (CAUCAFall,
 mid-height).
 
 
+## Batch 2026-12, task 1: fall model with hard negatives (in progress)
+
+Rule pre-registered before training: `configs/eval/batch_2026_12.yaml` (`fall_hardneg`, commit d08ddc6). Primary
+metric = MODEL-level alarms: a window every 0.5 s, an alarm = two consecutive windows with fall probability >= 0.5
+(gaps <= 0.55 s), counted on whole clips, no person gating and no cooldown. These are therefore higher than the
+pipeline-level numbers of 2026-11-17 (7/h on UCF normal, 32/h on Street Scene), which include the pipeline's gating;
+both models are measured with the same code (`training/video_score.py`), so the comparison is like for like.
+
+**Before (shipped model `video_fall_videomae_hmdb`)**, lab PC (RTX 2000 Ada, GPU shared with the day detector),
+`uv run --no-sync python training/video_score.py score --model fall_base --sets ucf_normal_test street_scene_train
+meva_seen gmdcsa24` (2026-12-09 04:05-05:14), report 2026-12-09 08:25:
+
+| Held-out set | Hours / clips | Fall alarms | Per hour |
+|---|---|---|---|
+| UCF-Crime official TEST normal videos | 6.00 h, 150 videos | 167 | **27.84** |
+| Street Scene TRAIN sequences (camera looking down) | 1.04 h, 46 sequences | 100 | **96.59** |
+| MEVA test_unseen + test_seen_cameras + fresh (already seen in earlier reports, never tuned on) | 7.66 h, 92 clips | 17 | **2.22** |
+
+| Recall set | Result |
+|---|---|
+| GMDCSA-24 (all four subjects) | falls found **74/76**, daily activities flagged **9/81** |
+| CAUCAFall 5-fold cross-validation (2026-11-11 run) | falls found **48/50**, daily activities flagged 4/50 |
+
+After: filled in when `vft_fall_hn` and `decide_fall_hn` have run (same sets, same code).
+
 ## Compute and data, batch 2026-12 (running tally)
 
 Hours are WALL-CLOCK hours of queue jobs since the batch started (2026-12-09), read from the queues' own logs

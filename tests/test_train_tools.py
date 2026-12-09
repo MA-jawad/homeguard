@@ -153,3 +153,12 @@ def test_a_paused_job_is_not_a_failure_and_runs_again_once_resumed(tmp_path, mon
     monkeypatch.setattr(sys, "argv", ["run_queue.py", str(queue)])
     run_queue.main()
     assert (marks / "job.done").exists() and len(sleeps) == 1
+
+
+def test_detector_lists_never_start_in_the_same_folder():
+    # Two lists whose first image shares a folder share one Ultralytics label cache and overwrite it (full re-scan).
+    seen = set()
+    train = make_accuracy_splits.cache_safe_order(["/d/coco/a.jpg", "/d/coco/b.jpg", "/d/ch/c.jpg"], seen)
+    val = make_accuracy_splits.cache_safe_order(["/d/coco/x.jpg", "/d/ch/y.jpg"], seen)
+    assert train[0] == "/d/coco/a.jpg" and val[0] == "/d/ch/y.jpg"
+    assert sorted(val) == ["/d/ch/y.jpg", "/d/coco/x.jpg"]   # same images, only the order changed
