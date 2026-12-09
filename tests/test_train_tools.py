@@ -162,3 +162,17 @@ def test_detector_lists_never_start_in_the_same_folder():
     val = make_accuracy_splits.cache_safe_order(["/d/coco/x.jpg", "/d/ch/y.jpg"], seen)
     assert train[0] == "/d/coco/a.jpg" and val[0] == "/d/ch/y.jpg"
     assert sorted(val) == ["/d/ch/y.jpg", "/d/coco/x.jpg"]   # same images, only the order changed
+
+
+def test_only_the_detector_queue_asks_oomd_to_pick_another_unit(tmp_path, monkeypatch):
+    import start_background as sb
+
+    calls = []
+    monkeypatch.setenv("HG_DATA_DIR", str(tmp_path))
+    monkeypatch.setattr(sb, "have_systemd_user", lambda: True)
+    monkeypatch.setattr(sb, "unit_pid", lambda q: 123)
+    monkeypatch.setattr(sb.subprocess, "run", lambda cmd, **kw: calls.append(cmd))
+    for q in ("queue_detector", "queue_actions"):
+        sb.start(q)
+    runs = [c for c in calls if c[0] == "systemd-run"]
+    assert "ManagedOOMPreference=avoid" in runs[0] and "ManagedOOMPreference=avoid" not in runs[1]

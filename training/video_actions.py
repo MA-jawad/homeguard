@@ -21,6 +21,7 @@ from __future__ import annotations
 import argparse
 import json
 import logging
+import os
 import sys
 from datetime import datetime
 from pathlib import Path
@@ -52,27 +53,51 @@ FIGHT_K400 = ("punching person (boxing)", "wrestling", "slapping", "headbutting"
 FOLDER_FPS = 15.0    # Street Scene ships 15 fps JPEG folders instead of video files
 
 
+def drop_cache(path: Path) -> None:
+    """Ask the kernel to forget the cached pages of a file we read once (Linux; elsewhere a no-op).
+    Why: twelve decoders reading hours of video filled 37 GB of page cache, and the reclaim it forced on the rest of
+    the machine made systemd-oomd kill the detector's training (2026-12-09 22:12). Dropping our own pages as we go
+    keeps one-time reads from pushing out other programs' memory."""
+    if not hasattr(os, "posix_fadvise"):
+        return
+    try:
+        fd = os.open(path, os.O_RDONLY)
+    except OSError:
+        return
+    try:
+        os.posix_fadvise(fd, 0, 0, os.POSIX_FADV_DONTNEED)
+    finally:
+        os.close(fd)
+
+
 def frames_of(source: Path):
     """Yield (t_seconds, BGR frame) from a video file, or from a folder of numbered JPEG frames (Street Scene), where
-    the time comes from the frame's own number so a gap in the numbering keeps its place in time."""
+    the time comes from the frame's own number so a gap in the numbering keeps its place in time.
+    The file's page cache is dropped as it is read (drop_cache)."""
     if source.is_dir():
         files = sorted(source.glob("*.jpg"))
         first = int(files[0].stem) if files else 0
         for f in files:
             frame = cv2.imread(str(f))
+            drop_cache(f)
             if frame is not None:
                 yield (int(f.stem) - first) / FOLDER_FPS, frame
         return
     cap = cv2.VideoCapture(str(source))
     src_fps = cap.get(cv2.CAP_PROP_FPS) or 30.0
     i = 0
-    while True:
-        ok, frame = cap.read()
-        if not ok:
-            break
-        yield i / src_fps, frame
-        i += 1
-    cap.release()
+    try:
+        while True:
+            ok, frame = cap.read()
+            if not ok:
+                break
+            yield i / src_fps, frame
+            i += 1
+            if i % 300 == 0:  # every ~10 s of 30 fps video: the decoder re-reads what it still needs
+                drop_cache(source)
+    finally:
+        cap.release()
+        drop_cache(source)
 
 
 def windows(video: Path, stride_s: float, start_s: float = 0.0, end_s: float | None = None):

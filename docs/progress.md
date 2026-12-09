@@ -33,6 +33,19 @@ the frame-store decoder holding whole videos in RAM (20 workers), and an .npz st
 fixed (reads go through `os.pread` and drop their pages again; the decoder streams to disk; 8 decoder workers), and each
 queue now sits in its own unit, so a memory kill can take down at most one queue, which systemd then restarts.
 
+**Second memory kill, 2026-12-09 22:12: the detector's own unit.** The journal: `homeguard-queue_detector.service:
+systemd-oomd killed 39 process(es) in this unit`. The units did their job (only that queue died; systemd restarted it at
+22:13 and it resumed from the epoch-5 checkpoint, so 37 % of epoch 6, ~3.5 h, was lost), but the wrong unit paid. The
+pressure started each time the fall scorer (queue_actions) began a new video set with 12 decoders: that unit held 37 GB
+of page cache. oomd kills the unit whose memory is being reclaimed fastest, and that was the detector's cached
+images. Fixes (commit after b40be86, "Detector protected from systemd-oomd"): (1) the detector's unit is started with `ManagedOOMPreference=avoid`, so oomd
+picks another unit first; only the detector, so the next pick is still a memory hog of ours rather than your other
+programs. Applied to the running unit at 22:30 as well. (2) Video decoding drops its own page cache as it reads
+(`video_actions.drop_cache`: same frames, checked on a UCF video, 0 MB left cached instead of the whole file). The
+scorer that was running keeps the old code until it ends; the next ones use the new code. Also found: the 08:18 run had
+saved the VALIDATION labels under the train cache's name (the val list still started in the train folder then), so this
+restart re-scans the train labels once more (~1 h); the cache it writes now is the right one.
+
 **Faster disk (asked 2026-12-09): not used.** The home folder and all data are on the spinning HDD (`sda`, HGST, 6.2 MB/s
 read warning from Ultralytics). The PC has an NVMe SSD (`nvme0n1`, 954 GB), but it holds Windows (NTFS) and a 440 GB
 ext4 partition `nvme0n1p5` that is **not mounted**, not in /etc/fstab and has no label: it may be another user's system.
@@ -67,11 +80,11 @@ Pre-registered before any training: `configs/eval/batch_2026_12.yaml` (commit d0
 5. "Where this works and where it does not" section: never started; to be written at the end of this batch from its results.
 Why: the session that was given that batch ended before it started; nothing was lost, nothing was half-done.
 
-| Task | State (2026-12-09 22:00; row 1 updated, others as at 09:10, after the 05:47 crash and the restart as systemd services) |
+| Task | State (2026-12-09 22:45; rows 1 and 3 updated, others as at 09:10, after the 05:47 crash and the restart as systemd services) |
 |---|---|
 | 1 fall + hard negatives | trained (21:42, 12.8 h, resumed nothing: one run from 08:24); CAUCAFall cross-validation 43/50 falls, 44/50 daily activities flagged (baseline 48/50, 4/50): fails check e, will NOT ship. Scoring on the false-alarm sets running (metrics.md) |
 | 2 VideoMAE-large, 4 classes | frame store 4,100 / 4,179 videos (first-layout files converted, not decoded again); training waits for task 1 |
-| 3 day detector to 30 epochs | resumed (not from scratch) from the epoch-4 checkpoint at 08:18; the 17 % of epoch 5 done before the crash is lost; one more full label scan (~1 h) was spent, and the train / val cache collision that caused it is fixed |
+| 3 day detector to 30 epochs | 5 epochs done; killed by systemd-oomd at 22:12 at 37 % of epoch 6 (see the top section), restarted by systemd at 22:13 and resumed from the epoch-5 checkpoint (not from scratch); one more ~1 h label scan |
 | 4 night | prepared; waits for LLVIP in `~/hg-data/datasets/incoming/` (watcher running) |
 | 5 housekeeping | done |
 | 6 tally + checklist | done (re-run `training/compute_tally.py` as results land) |

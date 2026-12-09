@@ -48,3 +48,22 @@ def test_first_layout_is_converted_without_decoding_again(tmp_path, monkeypatch)
     assert not tal.old_store_file("old").exists()
     store = tal.FrameStore("old")
     assert store.frame(0).mean() < 50 < store.frame(1).mean()
+
+
+def test_frames_of_gives_the_same_frames_while_dropping_its_page_cache(tmp_path, monkeypatch):
+    import video_actions as va
+
+    video = tmp_path / "clip.avi"
+    make_video(video, seconds=14.0)  # 350 frames: crosses the every-300-frames drop
+    cap, plain = cv2.VideoCapture(str(video)), []
+    while True:
+        ok, f = cap.read()
+        if not ok:
+            break
+        plain.append(f)
+    dropped = []
+    monkeypatch.setattr(va, "drop_cache", lambda p, real=va.drop_cache: (dropped.append(p), real(p)))
+    got = [f for _, f in va.frames_of(video)]
+    assert len(got) == len(plain) and all(np.array_equal(a, b) for a, b in zip(got, plain))
+    assert len(dropped) == 2, "once mid-way, once at the end"
+    va.drop_cache(tmp_path / "missing.avi")  # a vanished file is not an error

@@ -16,6 +16,12 @@ homeguard-<queue>: its own control group (a memory kill of the terminal, the bro
 it), no terminal, output appended to <data>/logs/run_<queue>.log, restarted by systemd 60 s after any crash (the
 runner skips finished jobs and the jobs resume from their checkpoints). The user manager runs while "linger" is on
 (`loginctl show-user $USER -p Linger` says yes on the lab PC), so the services keep going after a log-out.
+- 2026-12-09 22:12: systemd-oomd killed homeguard-queue_detector (3.5 h of epoch 6 lost). The pressure came from the
+  video scorer in queue_actions (12 decoders filling the page cache, 37 GB), but oomd kills the unit whose memory is
+  being reclaimed fastest, and that was the detector's cached images. Two fixes: the detector's unit is marked
+  ManagedOOMPreference=avoid (oomd picks another unit first; only this multi-day queue, so a memory hog of ours is
+  still the next pick, not the owner's other programs), and video decoding drops its own page cache
+  (video_actions.frames_of).
 Without systemd (Windows, macOS, containers) the old way is used: a new session (setsid) and a pid file.
 """
 
@@ -34,6 +40,7 @@ from homeguard.config import data_dir
 
 REPO = Path(__file__).resolve().parents[1]
 QUEUES = ["queue_detector", "queue_side", "queue_actions", "queue_data", "queue_watch"]  # configs/train/<name>.yaml
+OOMD_AVOID = {"queue_detector"}  # multi-day queue: systemd-oomd kills another unit first (see the docstring)
 
 
 def unit_name(queue: str) -> str:
@@ -96,6 +103,7 @@ def start(queue: str, queue_file: Path | None = None) -> int | None:
              "-p", "Restart=on-failure", "-p", "RestartSec=60",
              "-p", "StartLimitIntervalSec=0",  # never give up restarting (each restart resumes, it does not redo)
              "-p", "KillMode=control-group",   # stopping the queue also stops the job it is running
+             *(["-p", "ManagedOOMPreference=avoid"] if queue in OOMD_AVOID else []),
              *[f"--setenv={k}={v}" for k, v in env.items()],
              *runner_cmd(queue_file)], check=True)
         pid = unit_pid(queue)
