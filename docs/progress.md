@@ -44,7 +44,12 @@ programs. Applied to the running unit at 22:30 as well. (2) Video decoding drops
 (`video_actions.drop_cache`: same frames, checked on a UCF video, 0 MB left cached instead of the whole file). The
 scorer that was running keeps the old code until it ends; the next ones use the new code. Also found: the 08:18 run had
 saved the VALIDATION labels under the train cache's name (the val list still started in the train folder then), so this
-restart re-scans the train labels once more (~1 h); the cache it writes now is the right one.
+restart re-scanned the train labels once more (~1 h). Then the val scan overwrote it AGAIN: Ultralytics sorts a list
+before naming its cache, so reordering val.txt (commit 5a5f46b) did nothing. Real fix: every day list except train.txt
+is now seen through its own folder of links (`make_accuracy_splits.py views`, `<data>/datasets/accuracy_det/views/`):
+same image and label files (checked for all 7 lists: same real files, same labels, 7 distinct cache names), own cache.
+The good train cache (128,842 labels, hash checked against the current list) was put back at 22:45, so the next
+restart (the hand-over to task 2) starts training without a scan.
 
 **Faster disk (asked 2026-12-09): not used.** The home folder and all data are on the spinning HDD (`sda`, HGST, 6.2 MB/s
 read warning from Ultralytics). The PC has an NVMe SSD (`nvme0n1`, 954 GB), but it holds Windows (NTFS) and a 440 GB

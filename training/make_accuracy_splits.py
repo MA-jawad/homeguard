@@ -187,25 +187,60 @@ def label_of(img: str) -> Path:
     return Path(head) / "labels" / (Path(tail).with_suffix(".txt"))
 
 
-def cache_safe_order(files: list[str], first_dirs: set[str]) -> list[str]:
-    """Same images, possibly another one first. Ultralytics names a list's label cache after the folder of its FIRST
-    image (<labels folder>.cache): two lists starting in the same folder (train and val both began with a COCO
-    train2017 image) overwrite each other's cache, and every restart re-scanned all 129k training labels (~1 h on the
-    HDD, 2026-12-09). The order of a list changes neither training (shuffled) nor mAP."""
-    for i, f in enumerate(files):
-        folder = str(Path(f).parent)
-        if folder not in first_dirs:
-            first_dirs.add(folder)
-            return [f] + files[:i] + files[i + 1:]
-    return files
+def cache_view(name: str, files: list[str]) -> list[str]:
+    """Same images and labels, seen through a per-list folder of links, so each list gets its own label cache.
+    Why: Ultralytics SORTS a list's image paths and names the label cache after the folder of the first one
+    (<labels folder>.cache). train.txt and val.txt both sort to a COCO train2017 image first, so they wrote the SAME
+    cache file: each restart of the detector re-scanned all 129k training labels (~1 h on the HDD, 2026-12-09).
+    Seen through <OUT>/views/<name>/<dataset>/images/<sub> (a link to the real images folder, next to a link to the real
+    labels folder), the list's first path is unique and its cache is written inside the view. Neither training nor mAP
+    changes: the bytes read are the same. Without links (e.g. Windows without the privilege) the real paths are kept."""
+    out = []
+    for f in files:
+        parts = Path(f).parts
+        if "images" not in parts:
+            out.append(f)
+            continue
+        k = len(parts) - 1 - parts[::-1].index("images")  # the LAST "images" folder, as Ultralytics maps it
+        real_root, sub = Path(*parts[:k]), Path(*parts[k + 1:-1])
+        try:
+            rel = real_root.relative_to(DS)
+        except ValueError:
+            rel = Path(*real_root.parts[1:])  # outside the datasets folder: keep its absolute layout under the view
+        view_root = OUT / "views" / name / rel
+        for kind in ("images", "labels"):
+            link = view_root / kind / sub
+            if not link.is_symlink():
+                link.parent.mkdir(parents=True, exist_ok=True)
+                try:
+                    link.symlink_to(real_root / kind / sub, target_is_directory=True)
+                except OSError as exc:
+                    log.warning("no link for %s (%s): %s keeps its real paths", link, exc, name)
+                    return files
+        out.append(str(view_root / "images" / sub / parts[-1]))
+    return out
+
+
+DAY_LISTS = ("train", "val", "val_coco", "val_crowdhuman", "val_mot20", "val_person", "test_crowdhuman")
+
+
+def views() -> None:
+    """Re-point the existing day lists (all but train.txt) through their views; idempotent."""
+    for name in DAY_LISTS[1:]:
+        f = OUT / f"{name}.txt"
+        files = [ln for ln in f.read_text().splitlines() if ln]
+        inside = str(OUT / "views") + "/"
+        real = [str(Path(x).resolve()) if x.startswith(inside) else x for x in files]  # undo an earlier view
+        new = cache_view(name, real)
+        f.write_text("\n".join(new) + "\n")
+        log.info("%s: %d images through %s", name, len(new), OUT / "views" / name)
 
 
 def write_lists(lists: dict[str, list[str]]) -> None:
     OUT.mkdir(parents=True, exist_ok=True)
     names = "\n".join(f"  {i}: {n}" for i, n in enumerate(COCO80_NAMES))
-    first_dirs: set[str] = set()
     for name, files in lists.items():
-        files = cache_safe_order(files, first_dirs)
+        files = files if name == "train" else cache_view(name, files)
         (OUT / f"{name}.txt").write_text("\n".join(files) + "\n")
         (OUT / f"{name}.yaml").write_text(f"path: {OUT}\ntrain: {name}.txt\nval: {name}.txt\nnames:\n{names}\n")
         log.info("%s: %d images", name, len(files))
@@ -245,9 +280,13 @@ def night() -> None:
 def main() -> None:
     setup_logging()
     ap = argparse.ArgumentParser()
-    ap.add_argument("which", choices=["day", "night"])
-    if ap.parse_args().which == "night":
+    ap.add_argument("which", choices=["day", "night", "views"])
+    which = ap.parse_args().which
+    if which == "night":
         night()
+        return
+    if which == "views":
+        views()
         return
     c_train, c_val = coco_train()
     h_train, h_val, h_test = crowdhuman()

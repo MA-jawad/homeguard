@@ -155,13 +155,31 @@ def test_a_paused_job_is_not_a_failure_and_runs_again_once_resumed(tmp_path, mon
     assert (marks / "job.done").exists() and len(sleeps) == 1
 
 
-def test_detector_lists_never_start_in_the_same_folder():
-    # Two lists whose first image shares a folder share one Ultralytics label cache and overwrite it (full re-scan).
-    seen = set()
-    train = make_accuracy_splits.cache_safe_order(["/d/coco/a.jpg", "/d/coco/b.jpg", "/d/ch/c.jpg"], seen)
-    val = make_accuracy_splits.cache_safe_order(["/d/coco/x.jpg", "/d/ch/y.jpg"], seen)
-    assert train[0] == "/d/coco/a.jpg" and val[0] == "/d/ch/y.jpg"
-    assert sorted(val) == ["/d/ch/y.jpg", "/d/coco/x.jpg"]   # same images, only the order changed
+def test_train_and_val_lists_get_different_label_caches(tmp_path, monkeypatch):
+    # Ultralytics sorts a list and names its label cache after the first image's labels folder: train and val both
+    # started in COCO train2017 and overwrote one cache (a full re-scan per restart). Views give val its own cache.
+    from ultralytics.data.utils import img2label_paths
+
+    ds = tmp_path / "datasets"
+    for d, names in (("coco/images/train2017", ["a", "b", "x"]), ("ch/yolo/images/val", ["y"])):
+        (ds / d).mkdir(parents=True)
+        (ds / d.replace("images", "labels")).mkdir(parents=True)
+        for n in names:
+            (ds / d / f"{n}.jpg").write_bytes(b"jpg " + n.encode())
+            (ds / d.replace("images", "labels") / f"{n}.txt").write_text(f"0 0.5 0.5 0.1 0.1 {n}\n")
+    monkeypatch.setattr(make_accuracy_splits, "DS", ds)
+    monkeypatch.setattr(make_accuracy_splits, "OUT", ds / "accuracy_det")
+    train = [str(ds / "coco/images/train2017/a.jpg"), str(ds / "coco/images/train2017/b.jpg")]
+    val_real = [str(ds / "coco/images/train2017/x.jpg"), str(ds / "ch/yolo/images/val/y.jpg")]
+    val = make_accuracy_splits.cache_view("val", val_real)
+
+    def cache_of(files):  # what Ultralytics does (ultralytics/data/dataset.py get_labels)
+        return Path(img2label_paths(sorted(files))[0]).parent.with_suffix(".cache")
+
+    assert cache_of(train) != cache_of(val)
+    assert [Path(f).read_bytes() for f in val] == [Path(f).read_bytes() for f in val_real]  # same images
+    assert [Path(f).read_text() for f in img2label_paths(val)] == [Path(f).read_text() for f in img2label_paths(val_real)]
+    assert make_accuracy_splits.cache_view("val", val_real) == val  # running it again changes nothing
 
 
 def test_only_the_detector_queue_asks_oomd_to_pick_another_unit(tmp_path, monkeypatch):
