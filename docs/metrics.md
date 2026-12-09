@@ -2257,7 +2257,7 @@ cameras that look down. It was never trained or tested on such views (CAUCAFall,
 mid-height).
 
 
-## Batch 2026-12, task 1: fall model with hard negatives (in progress)
+## Batch 2026-12, task 1: fall model with hard negatives (done 2026-12-09: not shipped)
 
 Rule pre-registered before training: `configs/eval/batch_2026_12.yaml` (`fall_hardneg`, commit d08ddc6). Primary
 metric = MODEL-level alarms: a window every 0.5 s, an alarm = two consecutive windows with fall probability >= 0.5
@@ -2299,7 +2299,31 @@ CAUCAFall's room, the cheapest way to fit them is "CAUCAFall room + a person mov
 recipe already caps its class weights at 10. No second attempt under this rule (that would be tuning on the
 cross-validation numbers just seen).
 
-After, false-alarm sets: filled in when `score_fall_hn` and `decide_fall_hn` have run (same sets, same code).
+**After, all sets** (`uv run --no-sync python training/video_score.py score --model fall_hn --sets ucf_normal_test
+street_scene_train meva_seen gmdcsa24`, 2026-12-09 21:43-22:35, GPU shared with the day detector; then
+`training/decide_fall_hn.py`, 22:35, `<data>/runs/video/decision_fall_hn.json`):
+
+| Set | Before (shipped) | After (hard negatives) | Rule check |
+|---|---|---|---|
+| UCF-Crime TEST normal, fall alarms/h (6.00 h) | 27.84 | **3.00** (18 alarms) | a (<= half): pass |
+| Street Scene TRAIN, fall alarms/h (1.04 h) | 96.59 | **0.00** | b (<= half): pass |
+| MEVA seen, fall alarms/h (7.66 h) | 2.22 | **0.00** | c (<= +0.2): pass |
+| GMDCSA-24 falls found / 76 | 74 | **0** | d (>= 71): FAIL |
+| GMDCSA-24 daily activities flagged / 81 | 9 | 0 | d (<= 12): pass |
+| CAUCAFall cross-validation falls found / 50 | 48 | 43 | e (>= 46): FAIL |
+
+**Decision: NOT shipped** (pre-registered rule; checks d and e fail). The accuracy profiles keep
+`video_fall_videomae_hmdb`.
+
+What the numbers say: the false alarms did not fall because the model learned what a fall looks like, but because it
+learned which CAMERA it is looking at. It fires on almost everything in CAUCAFall's room (43/50 falls but also 44/50
+daily activities, walking included) and on almost nothing anywhere else, falls included (GMDCSA-24: 0/76, highest
+fall probability on any of its 157 clips 0.55; median per-clip highest 0.08, against 0.83 for the shipped model). The
+scores themselves are sane (UCF normal median per-clip highest 0.05, Street Scene 0.005). Most likely reason: all
+9,054 hard negatives come from cameras with no falls at all, and the positives' loss weight (negatives / positives,
+no cap) grew several-fold with them, so "is this CAUCAFall / HMDB footage?" became the cheapest feature. What would
+test this (a new pre-registration, not run): hard negatives FROM the fall datasets' own cameras (more of their daily
+activities), a capped positive weight, and a source-balanced sampler; task 2 already caps class weights at 10.
 
 ## Compute and data, batch 2026-12 (running tally)
 

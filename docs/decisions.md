@@ -713,3 +713,8 @@ Pre-registration: `configs/eval/batch_2026_12.yaml`, committed before training a
 - **Primary metric = model-level alarms** (the pipeline's own firing rule on the model output, without the pipeline
   around it): both models measured with the same code on the same files the same week; one full-pipeline harness run
   takes ~6 h, so it is run for what ships and reported next to the 2026-11-17 numbers.
+- **Fall model with hard negatives NOT shipped (2026-12-09 22:35, by the pre-registered rule):** fall alarms on the
+  normal sets dropped (27.84 -> 3.00/h UCF, 96.59 -> 0/h Street Scene, 2.22 -> 0/h MEVA) but recall collapsed
+  (GMDCSA-24 74 -> 0 of 76; CAUCAFall CV 48 -> 43 of 50 with 44/50 daily activities flagged). It learned the camera,
+  not the fall. Alternative considered and NOT done: retrain in this batch with a capped weight or other negatives;
+  that would be a second try judged on numbers already seen. Kept: the shipped `video_fall_videomae_hmdb`.
