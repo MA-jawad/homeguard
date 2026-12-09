@@ -21,5 +21,5 @@ and are for selection only; test numbers are in `docs/metrics.md`.
 | night_choice | done |  | 2026-11-15 19:20 | ships day | {"night": {"day": 0.372, "night": 0.4821, "mixed": 0.4219, "routed": 0.4748}, "day": {"day": 0.5519, "night": 0.3379, "mixed": 0.5373, "routed": 0.5185}} | router grey<89.0, bal. acc 0.867 (val) |
 | night_test | done |  | 2026-11-15 19:49 | {"day_as_day": 0.818, "night_as_night": 0.9302} |  | test scored once |
 | osnet_ain_market_rp | done | 30/30 | 2026-11-16 02:32 |  | {"val_rank1": 0.9200000166893005, "val_map": 0.8409460783004761, "epoch": 30} |  |
-| day_x960_full | running | 5/30 | 2026-12-09 18:45 | val mAP50-95 0.5749 | val mAP50-95 0.5750 @ ep 1 | yolo26x@960, COCO(80 cls)+CrowdHuman+MOT20; batch 2 (10.4 h this session) |
+| day_x960_full | resumed |  | 2026-12-09 22:13 |  |  | yolo26x@960, COCO(80 cls)+CrowdHuman+MOT20; batch 2 (14.1 GB VRAM free, batch 4 needs 11.0 GB + 7 GB reserved for other users: GPU shared) |
 | video_fall_videomae_hmdb_hn | done |  | 2026-12-09 21:42 | {"falls_found": "43/50", "recall": 0.86, "adl_false": "44/50"} | MEVA dev {'alarms': 0, 'hours': 1.334, 'per_hour': 0.0} | 12.82 h (GPU shared) |
