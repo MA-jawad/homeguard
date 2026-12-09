@@ -28,7 +28,9 @@ import argparse
 import hashlib
 import json
 import logging
+import os
 import time
+from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime
 from pathlib import Path
 
@@ -82,6 +84,38 @@ def cache_video(video: Path, out: Path, stride_s: float, max_windows: int | None
 def load_windows(out: Path) -> tuple[np.ndarray, np.ndarray]:
     t_file, w_file = _paths(out)
     return np.load(t_file), np.load(w_file, mmap_mode="r")
+
+
+class WindowRef:
+    """One cached window ([16, 224, 224, 3] uint8) on disk, read only when the training loop asks for it.
+
+    Why not the memory-mapped array itself: training visits every window in a new random order each epoch, and the
+    fall training set is ~32 GB. Memory-mapped pages stay in the page cache, which on the shared PC (62 GB, other
+    users' programs, the detector's loaders) thrashed: memory pressure rose and systemd-oomd killed the queues on
+    2026-12-09. Here each window is read with os.pread and its pages are dropped again at once (POSIX_FADV_DONTNEED):
+    the same bytes reach the model, the page cache does not grow. np.asarray(ref) returns the window."""
+
+    __slots__ = ("path", "offset", "shape")
+
+    def __init__(self, path: str, offset: int, shape: tuple[int, ...]) -> None:
+        self.path, self.offset, self.shape = path, offset, shape
+
+    def __array__(self, dtype=None, copy=None) -> np.ndarray:
+        n = int(np.prod(self.shape))
+        fd = os.open(self.path, os.O_RDONLY)
+        try:
+            raw = os.pread(fd, n, self.offset)
+            os.posix_fadvise(fd, self.offset, n, os.POSIX_FADV_DONTNEED)
+        finally:
+            os.close(fd)
+        arr = np.frombuffer(raw, np.uint8).reshape(self.shape)
+        return arr.astype(dtype) if dtype is not None else arr
+
+
+def window_refs(w: np.memmap) -> list[WindowRef]:
+    """References to every window of one memory-mapped cache file (no data is read here)."""
+    per = int(np.prod(w.shape[1:]))
+    return [WindowRef(str(w.filename), int(w.offset) + k * per, tuple(w.shape[1:])) for k in range(len(w))]
 
 
 def fall_key(c: dict) -> str:
@@ -156,7 +190,7 @@ def hardneg_items() -> list[tuple[np.ndarray, int]]:
     for out in [WIN / "hardneg_ucf" / v.stem for v in ucf_train_normal()] + \
                [WIN / "hardneg_street" / d.name for d in street_scene_test()]:
         _, w = load_windows(out)
-        items += [(w[k], 0) for k in range(len(w))]
+        items += [(r, 0) for r in window_refs(w)]
     return items
 
 
@@ -228,12 +262,20 @@ def train(name: str, items: list[tuple[np.ndarray, int]], epochs: int = 4, batch
         torch.set_rng_state(state["torch_rng"])
         first = state["epoch"] + 1
         log.info("resumed from %s after epoch %d", ckpt.name, first)
+    def read_batch(idx: np.ndarray) -> np.ndarray:
+        return np.stack([np.asarray(items[j][0]) for j in idx])
+
+    reader = ThreadPoolExecutor(1)  # reads the NEXT batch from disk while the GPU works on this one
     for epoch in range(first, epochs):
         order = rng.permutation(len(items))
         losses = []
-        for i in range(0, len(order) - batch + 1, batch):
-            idx = order[i:i + batch]
-            xb = torch.from_numpy(augment(np.stack([np.asarray(items[j][0]) for j in idx]), rng)).cuda()
+        batches = [order[i:i + batch] for i in range(0, len(order) - batch + 1, batch)]
+        pending = reader.submit(read_batch, batches[0]) if batches else None
+        for b, idx in enumerate(batches):
+            raw = pending.result()
+            if b + 1 < len(batches):
+                pending = reader.submit(read_batch, batches[b + 1])
+            xb = torch.from_numpy(augment(raw, rng)).cuda()  # augmentation stays here: same random numbers as before
             yb = torch.tensor([float(items[j][1]) for j in idx], device="cuda")
             with torch.autocast("cuda", dtype=torch.float16):
                 loss = loss_fn(model(xb), yb)
@@ -253,6 +295,7 @@ def train(name: str, items: list[tuple[np.ndarray, int]], epochs: int = 4, batch
                         "scaler": scaler.state_dict(), "rng": rng.bit_generator.state,
                         "torch_rng": torch.get_rng_state(), "epoch": epoch}, ckpt.with_suffix(".tmp"))
             ckpt.with_suffix(".tmp").replace(ckpt)
+    reader.shutdown()
     model.eval()
     return model
 
@@ -273,7 +316,7 @@ def hmdb_items(task: str) -> list[tuple[np.ndarray, int]]:
     for cls in pos + HMDB_NORMAL:
         for t_file in sorted((WIN / "hmdb" / cls).glob("*.t.npy")):
             _, w = load_windows(t_file.with_name(t_file.name[: -len(".t.npy")]))
-            items += [(w[k], int(cls in pos)) for k in range(len(w))]
+            items += [(r, int(cls in pos)) for r in window_refs(w)]
     return items
 
 
@@ -281,7 +324,7 @@ def meva_neg_items() -> list[tuple[np.ndarray, int]]:
     items = []
     for v in meva_clips("dev_labelled"):
         _, w = load_windows(WIN / "meva_neg" / v.stem)
-        items += [(w[k], 0) for k in range(len(w))]
+        items += [(r, 0) for r in window_refs(w)]
     return items
 
 
@@ -336,7 +379,7 @@ def cmd_run(task: str, name: str, use_hmdb: bool, use_hardneg: bool = False) -> 
             out = []
             for c in clips:
                 t, w = wins[fall_key(c)]
-                out += [(w[j], int(lab)) for j, lab in enumerate(fall_window_labels(t, c["onset"]))]
+                out += [(r, int(lab)) for r, lab in zip(window_refs(w), fall_window_labels(t, c["onset"]))]
             return out
 
         for k, held in enumerate([actors[i::5] for i in range(5)]):

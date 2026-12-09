@@ -2,7 +2,46 @@
 
 Short status for reading on a phone. Detailed numbers: `docs/metrics.md`; choices: `docs/decisions.md`.
 
-_Last update: 2026-12-09 (batch 2026-12 started: unattended, multi-day trainings; partial results below as they land)_
+_Last update: 2026-12-09 (queues now systemd --user services; the 05:47 crash was a memory kill, fixed)_
+
+## Long jobs: how they run, how to restart them (read this first)
+
+**Restart after a reboot or a crash:** `cd ~/homeguard && uv run --no-sync python training/start_background.py`
+(`--status` shows what runs; `--stop queue_actions` stops one queue and its job; `systemctl --user list-units 'homeguard-*'`).
+Every job resumes from its last checkpoint and finished jobs are skipped. Never start a long job from a shell: add it to a
+queue (`configs/train/queue_*.yaml`).
+
+**What runs them:** each queue is its own `systemd --user` service, `homeguard-<queue>` (`systemd-run`), with its own
+control group, no terminal, output appended to `~/hg-data/logs/run_queue_<name>.log`, and restarted by systemd 60 s after a
+crash. Linger is on for this user (`loginctl show-user jawad -p Linger` = yes), so the services keep running after a
+log-out. Closing Claude Code, the terminal, tmux or VNC, or logging out, does not touch them. A reboot stops them: run the
+command above.
+
+**The check (2026-12-09 08:17, lab PC):** `uv run --no-sync python training/check_detached.py`. A stand-in terminal in
+its own control group starts a test queue through start_background, then that whole control group gets SIGHUP and then
+SIGKILL (what closing a terminal / logging out / systemd-oomd do). Result: parent killed, runner alive with the same pid
+(405319), its job still writing (heartbeats 2 before the kill, 7 ten seconds after): **pass**
+(`~/hg-data/logs/check_detached_20261209_081755.json`). Control: the old launch (setsid, no unit) under the same kill
+stopped writing at once.
+
+**What really killed the queues on 2026-12-09 at 05:47:** not a hang-up (the runners already ran in their own sessions,
+`setsid`). The journal says `systemd-oomd killed some process(es) in this unit` for the terminal's
+`vte-spawn-....scope` (41.9 GB memory peak); it killed Firefox too. Every queue had been started from that terminal, so it
+was inside that control group, and a new session does not leave it. The memory pressure came from three jobs started at
+05:36-05:37 next to the detector: the fall trainer reading ~32 GB of cached windows in random order through memory maps,
+the frame-store decoder holding whole videos in RAM (20 workers), and an .npz store numpy cannot memory-map. All three
+fixed (reads go through `os.pread` and drop their pages again; the decoder streams to disk; 8 decoder workers), and each
+queue now sits in its own unit, so a memory kill can take down at most one queue, which systemd then restarts.
+
+**Faster disk (asked 2026-12-09): not used.** The home folder and all data are on the spinning HDD (`sda`, HGST, 6.2 MB/s
+read warning from Ultralytics). The PC has an NVMe SSD (`nvme0n1`, 954 GB), but it holds Windows (NTFS) and a 440 GB
+ext4 partition `nvme0n1p5` that is **not mounted**, not in /etc/fstab and has no label: it may be another user's system.
+Mounting it needs root (or a desktop "mount" click) and a decision about whose disk it is, so Claude left it alone. If it
+is free to use: mount it (e.g. Files -> Other Locations -> 472 GB volume), tell Claude the mount point, and the detector's
+135,949 training + val images (COCO 117k, CrowdHuman 17k, MOT20 1.5k; at most the 52 GB of those three folders) can be
+copied there and the detector's data lists pointed at the copy; the
+epoch time would then be measured again. Today an epoch of `day_x960_full` takes ~4.1 h of training (64,421 batches at
+~4.4 it/s, batch 2, measured 05:27-05:37) plus validation.
 
 ## Reading the git log: commits whose message is not the whole story
 

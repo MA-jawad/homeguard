@@ -14,4 +14,4 @@ jobs:
   - name: actions_large_prep
     retries: 5
     after: actions_large_index
-    cmd: uv run --no-sync python training/train_actions_large.py prep --workers 20
+    cmd: uv run --no-sync python training/train_actions_large.py prep --workers 8   # 8: the decoders share one HDD and the RAM with the trainings

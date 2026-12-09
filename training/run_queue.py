@@ -72,11 +72,11 @@ def main() -> None:
                 break
             log.warning("job %s exited %d", job["name"], code)
             time.sleep(60)
-        else:
+        else:  # every attempt failed
             failed.add(job["name"])
+            progress_log.update(job["name"], "FAILED", notes=f"exit {code}, see {log_path.name}")
         if paused:
             continue
-            progress_log.update(job["name"], "FAILED", notes=f"exit {code}, see {log_path.name}")
 
 
 if __name__ == "__main__":

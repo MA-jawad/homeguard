@@ -9,9 +9,13 @@ actions_large). Everything here was fixed in that file before this script first 
 
 How it works, in plain words:
 - FRAME STORE. Every training video is decoded ONCE at 8 frames per second, each frame squeezed to 256x256 (the
-  whole picture, as the live system squeezes it to 224x224) and kept as JPEG bytes in one file per video
-  (<data>/cache/frames8/). The home disk is a spinning HDD: one compact file per video reads far faster than
-  thousands of loose files, and 16-frame JPEG windows decode in a few milliseconds on the CPU workers.
+  whole picture, as the live system squeezes it to 224x224) and kept as JPEG bytes in one raw file per video
+  (<data>/cache/frames8/<id>.jpgs) plus a small index (<id>.idx.npz: frame times and byte offsets). The home disk is a
+  spinning HDD: one compact file per video reads far faster than thousands of loose files, and 16-frame JPEG windows
+  decode in a few milliseconds on the CPU workers. A window reads ONLY its 16 frames' bytes (os.pread at the indexed
+  offsets) and the decoder streams frames to the file: nothing holds a whole video in memory. (The first version kept
+  the bytes inside an .npz, which numpy cannot memory-map, so every access loaded the whole video; together with the
+  other jobs that pushed the shared PC into memory pressure and systemd-oomd killed everything on 2026-12-09 05:47.)
 - WINDOWS. A training example is 16 consecutive stored frames (2 s) ending at time t, with the class of what happens
   in it. Each epoch draws NEW random end times per video (a fixed number per video, so a 2-hour normal video does
   not drown a 3-second fall clip), then applies the pre-registered augmentation (random resized crop, flip, colour
@@ -32,6 +36,7 @@ import hashlib
 import io
 import json
 import logging
+import os
 import sys
 import time
 from dataclasses import asdict, dataclass, field
@@ -155,47 +160,86 @@ def _fall_source(key: str, c: dict, split: str, group: str) -> Source:
 
 # ------------------------------------------------------------------------------------------------- frame store
 def store_file(key: str) -> Path:
+    """The index file; it is written LAST, so its existence means the video is completely stored."""
+    return STORE / f"{hashlib.sha1(key.encode()).hexdigest()[:20]}.idx.npz"
+
+
+def bytes_file(key: str) -> Path:
+    return STORE / f"{hashlib.sha1(key.encode()).hexdigest()[:20]}.jpgs"
+
+
+def old_store_file(key: str) -> Path:
+    """Layout of the first version (JPEG bytes inside one .npz), converted by `prep`."""
     return STORE / f"{hashlib.sha1(key.encode()).hexdigest()[:20]}.npz"
+
+
+def write_index(key: str, ts: list[float], offsets: list[int]) -> None:
+    tmp = store_file(key).with_name(store_file(key).name + ".part.npz")
+    np.savez(tmp, t=np.array(ts, np.float64), offsets=np.array(offsets, np.int64), key=key)
+    tmp.rename(store_file(key))
+
+
+def convert_old(key: str) -> None:
+    """Old .npz -> .jpgs + .idx.npz (one video in memory at a time, in a worker), then the old file is deleted."""
+    d = np.load(old_store_file(key))
+    part = bytes_file(key).with_suffix(".jpgs.part")
+    part.write_bytes(d["data"].tobytes())
+    part.rename(bytes_file(key))
+    write_index(key, list(d["t"]), list(d["offsets"]))
+    old_store_file(key).unlink()
 
 
 def store_video(args: tuple[str, str]) -> str:
     """Decode one video at 8 fps (the same sampling as video_actions.windows) into JPEG frames, 256x256."""
     key, path = args
-    out = store_file(key)
-    if out.exists():
+    if store_file(key).exists():
         return key
-    ts, blobs = [], []
+    if old_store_file(key).exists():
+        convert_old(key)
+        return key
+    ts, offsets = [], [0]
     next_sample = 0.0
-    for t, frame in frames_of(Path(path)):
-        if t + 1e-6 < next_sample:
-            continue
-        next_sample += 1.0 / FPS
-        small = cv2.resize(frame, (STORE_SIZE, STORE_SIZE), interpolation=cv2.INTER_AREA)
-        ok, buf = cv2.imencode(".jpg", small, [cv2.IMWRITE_JPEG_QUALITY, 90])
-        if ok:
-            ts.append(t)
-            blobs.append(buf.tobytes())
-    offsets = np.cumsum([0] + [len(b) for b in blobs]).astype(np.int64)
-    tmp = out.with_suffix(".part.npz")
-    np.savez(tmp, t=np.array(ts, np.float64), offsets=offsets,
-             data=np.frombuffer(b"".join(blobs), np.uint8) if blobs else np.zeros(0, np.uint8), key=key)
-    tmp.rename(out)
+    part = bytes_file(key).with_suffix(".jpgs.part")
+    with part.open("wb") as out:  # each JPEG goes straight to disk; only the times and offsets stay in memory
+        for t, frame in frames_of(Path(path)):
+            if t + 1e-6 < next_sample:
+                continue
+            next_sample += 1.0 / FPS
+            small = cv2.resize(frame, (STORE_SIZE, STORE_SIZE), interpolation=cv2.INTER_AREA)
+            ok, buf = cv2.imencode(".jpg", small, [cv2.IMWRITE_JPEG_QUALITY, 90])
+            if ok:
+                out.write(buf.tobytes())
+                ts.append(t)
+                offsets.append(offsets[-1] + len(buf))
+    part.rename(bytes_file(key))
+    write_index(key, ts, offsets)  # last: marks the video as complete
     return key
 
 
 class FrameStore:
-    """Read-only access to one stored video; the JPEG bytes stay memory-mapped until a window needs them."""
+    """Read-only access to one stored video. Holds only the index (times, offsets: a few hundred KB for an hour of
+    video); the JPEG bytes are read from disk when a window needs them, 16 frames at a time."""
 
     def __init__(self, key: str) -> None:
-        d = np.load(store_file(key), mmap_mode="r")
-        self.t, self.offsets, self.data = np.asarray(d["t"]), np.asarray(d["offsets"]), d["data"]
+        d = np.load(store_file(key))
+        self.t, self.offsets, self.path = d["t"], d["offsets"], bytes_file(key)
 
     def __len__(self) -> int:
         return len(self.t)
 
+    def frames(self, idx: list[int]) -> list[np.ndarray]:
+        out = []
+        with self.path.open("rb") as f:  # opened per window: thousands of videos would exhaust the open-file limit
+            for i in idx:
+                raw = os.pread(f.fileno(), int(self.offsets[i + 1] - self.offsets[i]), int(self.offsets[i]))
+                out.append(cv2.cvtColor(cv2.imdecode(np.frombuffer(raw, np.uint8), cv2.IMREAD_COLOR), cv2.COLOR_BGR2RGB))
+            # Drop the pages again: the store (22+ GB) is read in random order and must not crowd the shared RAM.
+            start, end = int(self.offsets[min(idx)]), int(self.offsets[max(idx) + 1])
+            os.posix_fadvise(f.fileno(), start, end - start, os.POSIX_FADV_DONTNEED)
+        return out
+
     def frame(self, i: int) -> np.ndarray:
-        raw = np.asarray(self.data[self.offsets[i]:self.offsets[i + 1]])
-        return cv2.cvtColor(cv2.imdecode(raw, cv2.IMREAD_COLOR), cv2.COLOR_BGR2RGB)
+        return self.frames([i])[0]
 
     def window(self, t_end: float, step: int = 1) -> np.ndarray | None:
         """16 frames, every `step`-th stored frame, the last one at or before t_end; None if the clip is too short."""
@@ -203,7 +247,7 @@ class FrameStore:
         first = last - step * (T - 1)
         if first < 0:
             return None
-        return np.stack([self.frame(i) for i in range(first, last + 1, step)])
+        return np.stack(self.frames(list(range(first, last + 1, step))))
 
 
 # ------------------------------------------------------------------------------------------------- data
@@ -373,7 +417,8 @@ def load_index() -> list[Source]:
 def cmd_prep(workers: int = 20) -> None:
     sources = load_index()
     todo = [(s.key, s.path) for s in sources if not store_file(s.key).exists()]
-    log.info("frame store: %d of %d videos to decode", len(todo), len(sources))
+    n_old = sum(old_store_file(k).exists() for k, _ in todo)
+    log.info("frame store: %d of %d videos to do (%d only converted from the first layout)", len(todo), len(sources), n_old)
     STORE.mkdir(parents=True, exist_ok=True)
     with Pool(workers) as pool:
         for k, _ in enumerate(pool.imap_unordered(store_video, todo, chunksize=1), start=1):
