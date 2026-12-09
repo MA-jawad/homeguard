@@ -2325,6 +2325,24 @@ no cap) grew several-fold with them, so "is this CAUCAFall / HMDB footage?" beca
 test this (a new pre-registration, not run): hard negatives FROM the fall datasets' own cameras (more of their daily
 activities), a capped positive weight, and a source-balanced sampler; task 2 already caps class weights at 10.
 
+## Batch 2026-12, task 2: one large video model for fall / fight / climb (in progress)
+
+Rule pre-registered before training: `configs/eval/batch_2026_12.yaml` (`actions_large`). Same model-level alarm
+metric as task 1 (`training/video_score.py`).
+
+**Fight baseline (shipped `video_fight_videomae_hmdb`)**, lab PC, GPU shared with the day detector,
+`uv run --no-sync python training/video_score.py score --model fight_base --sets ucf_normal_test street_scene_train
+meva_seen` (2026-12-09 22:35-23:37):
+
+| Held-out set | Hours | Fight alarms | Per hour |
+|---|---|---|---|
+| UCF-Crime TEST normal videos | 6.00 | 218 | **36.35** |
+| Street Scene TRAIN sequences | 1.04 | 0 | **0.00** |
+| MEVA seen | 7.66 | 4 | **0.52** |
+
+(Model level: no person gating, no "long and near a home zone" condition and no review-only policy, so these are far
+above what the pipeline sends; the 2026-11-11 pipeline-level figure was 0.75 false reviews/h on MEVA.)
+
 ## Compute and data, batch 2026-12 (running tally)
 
 Hours are WALL-CLOCK hours of queue jobs since the batch started (2026-12-09), read from the queues' own logs

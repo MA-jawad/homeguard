@@ -85,10 +85,10 @@ Pre-registered before any training: `configs/eval/batch_2026_12.yaml` (commit d0
 5. "Where this works and where it does not" section: never started; to be written at the end of this batch from its results.
 Why: the session that was given that batch ended before it started; nothing was lost, nothing was half-done.
 
-| Task | State (2026-12-09 22:50; rows 1 and 3 updated, others as at 09:10, after the 05:47 crash and the restart as systemd services) |
+| Task | State (2026-12-09 23:45; rows 1-3 updated, others as at 09:10, after the 05:47 crash and the restart as systemd services) |
 |---|---|
 | 1 fall + hard negatives | **done, NOT shipped** (22:35, pre-registered rule): fall alarms/h 27.84 -> 3.00 (UCF normal), 96.59 -> 0.00 (Street Scene), 2.22 -> 0.00 (MEVA), but GMDCSA-24 falls 74/76 -> 0/76 and CAUCAFall cross-validation 48/50 -> 43/50 with 44/50 daily activities flagged: it learned the camera, not the fall (metrics.md). Shipped fall model unchanged |
-| 2 VideoMAE-large, 4 classes | frame store 4,100 / 4,179 videos (first-layout files converted, not decoded again); training waits for task 1 |
+| 2 VideoMAE-large, 4 classes | frame store complete (09:08, 4,179 videos); fight baseline scored (36.35 / 0.00 / 0.52 fight alarms/h on UCF normal / Street Scene / MEVA, metrics.md); the detector pauses at the end of epoch 6 (~03:30), then the large model trains alone on the GPU |
 | 3 day detector to 30 epochs | 5 epochs done; killed by systemd-oomd at 22:12 at 37 % of epoch 6 (see the top section), restarted by systemd at 22:13 and resumed from the epoch-5 checkpoint (not from scratch); one more ~1 h label scan |
 | 4 night | prepared; waits for LLVIP in `~/hg-data/datasets/incoming/` (watcher running) |
 | 5 housekeeping | done |
