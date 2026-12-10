@@ -85,11 +85,11 @@ Pre-registered before any training: `configs/eval/batch_2026_12.yaml` (commit d0
 5. "Where this works and where it does not" section: never started; to be written at the end of this batch from its results.
 Why: the session that was given that batch ended before it started; nothing was lost, nothing was half-done.
 
-| Task | State (2026-12-10 03:25; rows 1-3 updated, others as at 09:10, after the 05:47 crash and the restart as systemd services) |
+| Task | State (2026-12-10 08:30; rows 1-3 updated, others as at 09:10, after the 05:47 crash and the restart as systemd services) |
 |---|---|
 | 1 fall + hard negatives | **done, NOT shipped** (22:35, pre-registered rule): fall alarms/h 27.84 -> 3.00 (UCF normal), 96.59 -> 0.00 (Street Scene), 2.22 -> 0.00 (MEVA), but GMDCSA-24 falls 74/76 -> 0/76 and CAUCAFall cross-validation 48/50 -> 43/50 with 44/50 daily activities flagged: it learned the camera, not the fall (metrics.md). Shipped fall model unchanged |
-| 2 VideoMAE-large, 4 classes | fight baseline scored (36.35 / 0.00 / 0.52 fight alarms/h on UCF normal / Street Scene / MEVA, metrics.md). Training started 2026-12-10 03:16 alone on the GPU (6.6 GB, 100 %): ~0.9 h per epoch, at most 30 epochs, stops 4 epochs after the best val epoch, so at most ~27 h |
-| 3 day detector to 30 epochs | 6 of 30 epochs done (val mAP50-95 0.575 -> 0.578 at epoch 6; alone on the GPU it ran 4.5 it/s, ~4 h per epoch); paused 2026-12-10 03:15 for task 2 as planned, resumes by itself when the large model finishes |
+| 2 VideoMAE-large, 4 classes | trained 2026-12-10 03:16-08:20 alone on the GPU (~1.0 h per epoch); stopped by the pre-registered patience (4) after epoch 5: best val epoch 1 (mean AP over fall / fight / climb 0.796; fall 0.844, fight 0.543, climb 1.000 on only 31 climb windows), training loss 0.52 -> 0.05 while val went down: it over-fits fast. Scoring on the six test sets running (08:21), then the decision |
+| 3 day detector to 30 epochs | 6 of 30 epochs done (val mAP50-95 0.578); paused 03:15-08:21 for task 2, resumed from the epoch-6 checkpoint without a label scan (the restored cache held); batch 2 while the scorer shares the GPU |
 | 4 night | prepared; waits for LLVIP in `~/hg-data/datasets/incoming/` (watcher running) |
 | 5 housekeeping | done |
 | 6 tally + checklist | done (re-run `training/compute_tally.py` as results land) |
