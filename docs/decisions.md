@@ -718,3 +718,11 @@ Pre-registration: `configs/eval/batch_2026_12.yaml`, committed before training a
   (GMDCSA-24 74 -> 0 of 76; CAUCAFall CV 48 -> 43 of 50 with 44/50 daily activities flagged). It learned the camera,
   not the fall. Alternative considered and NOT done: retrain in this batch with a capped weight or other negatives;
   that would be a second try judged on numbers already seen. Kept: the shipped `video_fall_videomae_hmdb`.
+- **VideoMAE-large 4-class model ships for fight and climb, not for fall (2026-12-10, pre-registered per-class rule):**
+  fight 7/8 test videos (shipped 8/8) with pooled false fight alarms 15.11 -> 2.65/h; climb 28/30 HMDB test climbs,
+  0/150 look-alikes, 0 false alarms in 14.7 h (the skeleton rule found 0/30); fall 31/35 vs 34/35 (needs >= 33), so
+  fall stays the 2026-11-11 model even though the new one gave 0 fall alarms on the normal sets. Alternatives: ship it
+  for fall too (rejected: the rule says no, and recall matters more for falls); keep the old fight model (rejected:
+  the new one passes and cuts false fight alarms ~6x). Routing kept as it was (fight -> review list; climbing rule
+  experimental -> review list) because the evidence is model-level on non-CCTV test clips.
+

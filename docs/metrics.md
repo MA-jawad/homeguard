@@ -2325,7 +2325,7 @@ no cap) grew several-fold with them, so "is this CAUCAFall / HMDB footage?" beca
 test this (a new pre-registration, not run): hard negatives FROM the fall datasets' own cameras (more of their daily
 activities), a capped positive weight, and a source-balanced sampler; task 2 already caps class weights at 10.
 
-## Batch 2026-12, task 2: one large video model for fall / fight / climb (in progress)
+## Batch 2026-12, task 2: one large video model for fall / fight / climb (done 2026-12-10: fight and climb ship, fall does not)
 
 Rule pre-registered before training: `configs/eval/batch_2026_12.yaml` (`actions_large`). Same model-level alarm
 metric as task 1 (`training/video_score.py`).
@@ -2342,6 +2342,45 @@ meva_seen` (2026-12-09 22:35-23:37):
 
 (Model level: no person gating, no "long and near a home zone" condition and no review-only policy, so these are far
 above what the pipeline sends; the 2026-11-11 pipeline-level figure was 0.75 false reviews/h on MEVA.)
+
+**Training** (`uv run --no-sync python training/train_actions_large.py train`, lab PC, alone on the GPU, 2026-12-10
+03:16-08:20): VideoMAE-large (Kinetics-400), batch 4 accumulated to 16, ~1.0 h per epoch, 15,748 windows per epoch.
+Stopped by the pre-registered patience (4) after epoch 5; the best val epoch, kept, is epoch 1:
+
+| Epoch | Train loss | Val AP fall | Val AP fight | Val AP climb | Val mean (the stopping metric) |
+|---|---|---|---|---|---|
+| 1 | 0.515 | 0.844 | 0.543 | 1.000 | **0.796** |
+| 2 | 0.146 | 0.811 | 0.507 | 1.000 | 0.773 |
+| 3 | 0.072 | 0.858 | 0.510 | 1.000 | 0.789 |
+| 4 | 0.057 | 0.808 | 0.445 | 1.000 | 0.751 |
+| 5 | 0.051 | 0.732 | 0.534 | 1.000 | 0.755 |
+
+Val windows: 7,512 (fall 31, fight 513, climb 31 positives). The climb AP of 1.0 rests on 31 windows; the model fits
+the training set within two epochs (loss 0.52 -> 0.15) and val does not improve after epoch 1.
+
+**Test, each set measured once for epoch 1** (`training/video_score.py score --model actions_large --sets gmdcsa24
+ucf_fight_test hmdb_climb_test ucf_normal_test street_scene_train meva_seen`, 08:21-11:21, GPU shared with the day
+detector; shipped fight model on `ucf_fight_test` 11:22; `training/decide_actions_large.py` 11:23,
+`<data>/runs/actions_large/decision.json`). False alarms are model-level alarms/h of that class on the three normal
+sets (14.7 h pooled):
+
+| Class | Test | Shipped component | New model | Rule | Ships? |
+|---|---|---|---|---|---|
+| Fall | GMDCSA-24 Subjects 3-4: falls found / 35 | 34 | 31 | >= 33 | **no** |
+| | daily activities flagged / 42 | 3 | 5 | (reported) | |
+| | fall alarms/h pooled (UCF / Street / MEVA) | 19.32 (27.84 / 96.59 / 2.22) | 0.00 (0 / 0 / 0) | <= 0.8 x | |
+| Fight | UCF-Crime TEST Fighting + Assault videos found / 8 | 8 | 7 | >= 7 | **yes** |
+| | fight alarms/h pooled (UCF / Street / MEVA) | 15.11 (36.35 / 0.00 / 0.52) | **2.65** (6.34 / 0.00 / 0.13) | <= 0.8 x, no set +1/h | |
+| Climb | HMDB-51 split-1 TEST climbs found / 30 | 0 (skeleton rule) | **28** | >= 15 | **yes** |
+| | look-alikes flagged / 150 (stairs, pull-up, jump, handstand, stand) | 0 | 0 | <= 7 | |
+| | climb alarms/h pooled | (rule, 2026-11-17: 4 false alerts on a rotated shop camera) | 0.00 (0 / 0 / 0) | <= 0.2, each set <= 0.5 | |
+
+What ships (accuracy profiles, `configs/profiles.yaml`): fight and climb come from `video_actions_large.pt` (one
+model run per window, both read from it); fall stays `video_fall_videomae_hmdb.pt`. Routing unchanged: fight goes to
+the review list (policy since 2026-11-06), the climbing rule stays experimental (review list) until it has a
+pipeline-level result on real CCTV climbs: HMDB-51 clips are films and home videos, not security cameras, and only 8
+UCF fight videos decide the fight recall. Run-time check: the pipeline's detector class gives the same
+probabilities as the scorer (6 windows of an HMDB climb clip, largest difference 0.00004).
 
 ## Compute and data, batch 2026-12 (running tally)
 

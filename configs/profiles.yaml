@@ -18,7 +18,9 @@ profiles:
     models: &accuracy_models
       detector_local: accuracy_day.pt        # the fine-tuned detector, if it passed its ship rule (training/decide_day.py)
       pose_model: yolo26x-pose.pt
-      video_actions: {fight: video_fight_videomae_hmdb.pt, fall: video_fall_videomae_hmdb.pt}
+      # fight and climb from the 4-class VideoMAE-large of batch 2026-12 (passed its pre-registered rule for those two;
+      # its fall output failed, so fall stays the 2026-11-11 model). docs/metrics.md "Batch 2026-12, task 2".
+      video_actions: {fall: video_fall_videomae_hmdb.pt, fight: video_actions_large.pt, climb: video_actions_large.pt}
 
   - name: accuracy_cuda
     description: "good NVIDIA GPU (12 GB+), PyTorch CUDA: accuracy first"

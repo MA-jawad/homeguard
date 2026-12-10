@@ -1,4 +1,4 @@
-"""Whole-frame video action models (fight, fall) at run time: the VideoMAE models of the accuracy batch.
+"""Whole-frame video action models (fight, fall, climb) at run time: the VideoMAE models of the accuracy batches.
 
 How it was evaluated (training/video_finetune.py), and so how it runs here:
 - frames are sampled at 8 fps and resized to 224x224; every 0.5 s the last 2 s (16 frames) are scored by each model;
@@ -8,6 +8,10 @@ The rule engine's fight/fall rules wait for an observation that lasts (debounce 
 largest, fall: the lowest box, i.e. the most likely person on the floor), so zones, known-person checks and the
 event snapshot still work. The models are trained by us on non-commercial data and are never distributed: without
 their weight files this class is not used and the explainable rules / GRUs run instead (profiles.resolve_models).
+
+Two kinds of weight file: a one-class model (video_finetune.py: "is this a fight?") and the 4-class model of batch
+2026-12 (train_actions_large.py: none / fall / fight / climb, softmax). Several kinds may point at the same 4-class
+file: it is loaded once and run once per window, and each kind reads its own class column (same as video_score.py).
 """
 
 from __future__ import annotations
@@ -59,12 +63,21 @@ class VideoActionDetector:
         sys.path.insert(0, str(Path(__file__).resolve().parents[3] / "training"))
         from video_finetune import VideoClassifier, predict  # noqa: E402
 
-        models = {}
+        models, multi = {}, {}
         for kind, path in weights.items():
-            m = VideoClassifier("videomae")
-            m.load_state_dict(torch.load(path, map_location="cuda"))
-            m.eval()
-            models[kind] = (lambda batch, m=m: predict(m, batch))
+            state = torch.load(path, map_location="cpu", weights_only=False)
+            if isinstance(state, dict) and "backbone" in state:  # the 4-class model (train_actions_large.py)
+                from train_actions_large import CLASSES, load_multi  # noqa: E402
+
+                if path not in multi:  # load_multi takes a torch tensor (as video_score.py feeds it)
+                    run4 = load_multi(Path(path))
+                    multi[path] = _OncePerBatch(lambda batch, run4=run4: run4(torch.from_numpy(np.ascontiguousarray(batch))))
+                models[kind] = (lambda batch, run=multi[path], col=CLASSES.index(kind): run(batch)[:, col])
+            else:                                                 # a one-class model (video_finetune.py)
+                m = VideoClassifier("videomae")
+                m.load_state_dict(state)
+                m.cuda().eval()
+                models[kind] = (lambda batch, m=m: predict(m, batch))
             log.info("video %s model: %s", kind, Path(path).name)
         return cls(models)
 
@@ -108,11 +121,27 @@ class VideoActionDetector:
         def box(p):
             return np.asarray(p.box, np.float32)
 
-        if kind == "fight":  # the two largest people in view
+        if kind == "fight":    # the two largest people in view
             chosen = sorted(people, key=lambda p: -(box(p)[2] - box(p)[0]) * (box(p)[3] - box(p)[1]))[:2]
-        else:                # fall: the person whose box reaches lowest in the frame (on the floor)
+        elif kind == "climb":  # the person whose box reaches highest in the frame (up on the wall or gate)
+            chosen = [min(people, key=lambda p: box(p)[1])]
+        else:                  # fall: the person whose box reaches lowest in the frame (on the floor)
             chosen = [max(people, key=lambda p: box(p)[3])]
         points = tuple(((box(p)[0] + box(p)[2]) / 2, (box(p)[1] + box(p)[3]) / 2) for p in chosen)
         body = points[0] if kind == "fall" else None
         # score 1.0: the model's own rule (two windows >= 0.5) already decided; the rule's min_score was set for the GRU.
         return ActionObs(kind, tuple(int(p.track_id) for p in chosen), 1.0, points, body=body)
+
+
+class _OncePerBatch:
+    """Runs a model once per window batch even when several kinds ask for it (fight and climb share the 4-class
+    model): VideoActionDetector.update passes the same array object to every kind of one window."""
+
+    def __init__(self, run) -> None:
+        self.run, self.last_batch, self.last_out = run, None, None
+
+    def __call__(self, batch: np.ndarray) -> np.ndarray:
+        if batch is not self.last_batch:
+            self.last_batch, self.last_out = batch, np.asarray(self.run(batch))
+        return self.last_out
+

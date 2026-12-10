@@ -85,10 +85,10 @@ Pre-registered before any training: `configs/eval/batch_2026_12.yaml` (commit d0
 5. "Where this works and where it does not" section: never started; to be written at the end of this batch from its results.
 Why: the session that was given that batch ended before it started; nothing was lost, nothing was half-done.
 
-| Task | State (2026-12-10 08:30; rows 1-3 updated, others as at 09:10, after the 05:47 crash and the restart as systemd services) |
+| Task | State (2026-12-10 11:45; rows 1-3 updated, others as at 09:10, after the 05:47 crash and the restart as systemd services) |
 |---|---|
 | 1 fall + hard negatives | **done, NOT shipped** (22:35, pre-registered rule): fall alarms/h 27.84 -> 3.00 (UCF normal), 96.59 -> 0.00 (Street Scene), 2.22 -> 0.00 (MEVA), but GMDCSA-24 falls 74/76 -> 0/76 and CAUCAFall cross-validation 48/50 -> 43/50 with 44/50 daily activities flagged: it learned the camera, not the fall (metrics.md). Shipped fall model unchanged |
-| 2 VideoMAE-large, 4 classes | trained 2026-12-10 03:16-08:20 alone on the GPU (~1.0 h per epoch); stopped by the pre-registered patience (4) after epoch 5: best val epoch 1 (mean AP over fall / fight / climb 0.796; fall 0.844, fight 0.543, climb 1.000 on only 31 climb windows), training loss 0.52 -> 0.05 while val went down: it over-fits fast. Scoring on the six test sets running (08:21), then the decision |
+| 2 VideoMAE-large, 4 classes | **done** (2026-12-10 11:23): ships for FIGHT (7/8 test videos, false fight alarms 15.11 -> 2.65/h pooled) and CLIMB (28/30 HMDB test climbs, 0/150 look-alikes, 0 false alarms in 14.7 h); NOT for fall (31/35 vs 34/35). Wired into the accuracy profiles; fight and climb still go to the review list |
 | 3 day detector to 30 epochs | 6 of 30 epochs done (val mAP50-95 0.578); paused 03:15-08:21 for task 2, resumed from the epoch-6 checkpoint without a label scan (the restored cache held); batch 2 while the scorer shares the GPU |
 | 4 night | prepared; waits for LLVIP in `~/hg-data/datasets/incoming/` (watcher running) |
 | 5 housekeeping | done |
