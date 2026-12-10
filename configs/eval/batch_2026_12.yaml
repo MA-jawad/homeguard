@@ -93,7 +93,7 @@ actions_large:   # task 2: one bigger video model for fall / fight / climb / non
     CLIMB (new; the rule finds 0/30): climbs found >= 15/30 AND look-alikes flagged <= 7/150 AND pooled climb
     alarms/h <= 0.2 AND every normal set <= 0.5/h.
     Each class is judged on its own; reported either way.
-  pipeline_level:   # added 2026-12-10 11:50, after the decision and BEFORE any of these runs; nothing is chosen from them
+  pipeline_level:   # added 2026-12-10 ~11:30 (commit c081ae5), after the decision and BEFORE any of these runs; nothing is chosen from them
     why: "decisions.md (batch 2026-12): a full-pipeline run is made for what ships. Fight and climb shipped."
     runs: >
       The shipped accuracy profile as of the commit that wires video_actions_large.pt (fight + climb), through

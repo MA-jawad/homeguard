@@ -2391,25 +2391,39 @@ frame decoding, decisions) are listed apart. Jobs often overlap and the GPU is s
 exclusive GPU time. Sizes: `du --apparent-size` of each folder under <data>/datasets and <data>/cache.
 
 <!-- TALLY:BEGIN (training/compute_tally.py) -->
-Updated 2026-12-09 04:37 (lab PC; batch started 2026-12-09).
+Updated 2026-12-10 11:32 (lab PC; batch started 2026-12-09).
 
 | GPU job (batch 2026-12) | Wall-clock hours | State |
 |---|---|---|
-| `day_x960_full` | 1.06 | running |
-| `score_fall_base` | 0.54 | running |
-| **GPU jobs, total** | **1.60** | |
+| `day_x960_full` | 24.37 | running |
+| `vft_fall_hn` | 13.47 | finished or paused |
+| `actions_large_train` | 5.08 | finished or paused |
+| `score_actions_large` | 3.02 | finished or paused |
+| `score_fall_base` | 1.16 | finished or paused |
+| `score_fight_base` | 1.02 | finished or paused |
+| `cache_hardneg` | 0.93 | finished or paused |
+| `score_fall_hn` | 0.87 | finished or paused |
+| `score_fight_base_fight_test` | 0.03 | finished or paused |
+| **GPU jobs, total** | **49.94** | |
 
 | CPU-only job | Hours |
 |---|---|
-| `fetch_batch_2026_12` | 1.17 (running) |
-| `watch_incoming` | 0.24 (running) |
+| `watch_incoming` | 28.54 (running) |
+| `pause_detector_for_actions_large` | 3.65 |
+| `fetch_batch_2026_12` | 1.23 |
+| `actions_large_prep` | 0.90 |
+| `decide_fall_hn` | 0.01 |
+| `decide_actions_large` | 0.00 |
+| `actions_large_register` | 0.00 |
+| `actions_large_index` | 0.00 |
 | `prep_day_full` | 0.00 |
+| `resume_detector_after_actions_large` | 0.00 |
 
-Datasets on disk: **452 GB**; caches (frames, features, scores): **26 GB**.
+Datasets on disk: **462 GB**; caches (frames, features, scores): **110 GB**.
 
 | Folder | GB |
 |---|---|
-| datasets/ucf_crime | 195.5 |
+| datasets/ucf_crime | 205.7 |
 | datasets/street_scene | 97.9 |
 | datasets/mevid | 30.1 |
 | datasets/meva | 26.8 |
@@ -2429,7 +2443,8 @@ Datasets on disk: **452 GB**; caches (frames, features, scores): **26 GB**.
 | datasets/lfw | 0.2 |
 | datasets/surv_fight | 0.2 |
 | datasets/market1501 | 0.1 |
-| cache/video_windows | 24.8 |
+| cache/frames8 | 62.5 |
+| cache/video_windows | 46.6 |
 | cache/mevid_test_embeddings.pkl | 0.4 |
 | cache/mevid_test_embeddings_osnet_ain_market.pkl | 0.4 |
 <!-- TALLY:END -->

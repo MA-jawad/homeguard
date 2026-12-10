@@ -40,7 +40,7 @@ pressure started each time the fall scorer (queue_actions) began a new video set
 of page cache. oomd kills the unit whose memory is being reclaimed fastest, and that was the detector's cached
 images. Fixes (commit after b40be86, "Detector protected from systemd-oomd"): (1) the detector's unit is started with `ManagedOOMPreference=avoid`, so oomd
 picks another unit first; only the detector, so the next pick is still a memory hog of ours rather than your other
-programs. Applied to the running unit at 22:30 as well. (2) Video decoding drops its own page cache as it reads
+programs. Also applied to the running unit that evening (before the next scoring step started). (2) Video decoding drops its own page cache as it reads
 (`video_actions.drop_cache`: same frames, checked on a UCF video, 0 MB left cached instead of the whole file). The
 scorer that was running keeps the old code until it ends; the next ones use the new code. Also found: the 08:18 run had
 saved the VALIDATION labels under the train cache's name (the val list still started in the train folder then), so this
@@ -48,7 +48,7 @@ restart re-scanned the train labels once more (~1 h). Then the val scan overwrot
 before naming its cache, so reordering val.txt (commit 5a5f46b) did nothing. Real fix: every day list except train.txt
 is now seen through its own folder of links (`make_accuracy_splits.py views`, `<data>/datasets/accuracy_det/views/`):
 same image and label files (checked for all 7 lists: same real files, same labels, 7 distinct cache names), own cache.
-The good train cache (128,842 labels, hash checked against the current list) was put back at 22:45, so the next
+The good train cache (128,842 labels, hash checked against the current list) was put back right after the val scan overwrote it (22:39:38), so the next
 restart (the hand-over to task 2) starts training without a scan.
 
 **Faster disk (asked 2026-12-09): not used.** The home folder and all data are on the spinning HDD (`sda`, HGST, 6.2 MB/s
@@ -85,7 +85,7 @@ Pre-registered before any training: `configs/eval/batch_2026_12.yaml` (commit d0
 5. "Where this works and where it does not" section: never started; to be written at the end of this batch from its results.
 Why: the session that was given that batch ended before it started; nothing was lost, nothing was half-done.
 
-| Task | State (2026-12-10 12:10; rows 1-3 updated, others as at 09:10, after the 05:47 crash and the restart as systemd services) |
+| Task | State (2026-12-10 11:33; rows 1-3 updated, others as at 09:10, after the 05:47 crash and the restart as systemd services) |
 |---|---|
 | 1 fall + hard negatives | **done, NOT shipped** (22:35, pre-registered rule): fall alarms/h 27.84 -> 3.00 (UCF normal), 96.59 -> 0.00 (Street Scene), 2.22 -> 0.00 (MEVA), but GMDCSA-24 falls 74/76 -> 0/76 and CAUCAFall cross-validation 48/50 -> 43/50 with 44/50 daily activities flagged: it learned the camera, not the fall (metrics.md). Shipped fall model unchanged |
 | 2 VideoMAE-large, 4 classes | **done** (2026-12-10 11:23): ships for FIGHT (7/8 test videos, false fight alarms 15.11 -> 2.65/h pooled) and CLIMB (28/30 HMDB test climbs, 0/150 look-alikes, 0 false alarms in 14.7 h); NOT for fall (31/35 vs 34/35). Wired into the accuracy profiles; fight and climb still go to the review list. Pipeline-level re-run queued (pre-registered in batch_2026_12.yaml `pipeline_level`): HMDB climb test, Street Scene, UCF-Crime test with `--tag b202612`, after the detector and its follow-ups (they do not fit on the GPU together next to Ollama) |
