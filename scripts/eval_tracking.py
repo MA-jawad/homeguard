@@ -97,10 +97,14 @@ def read_seqinfo(seq_dir: Path) -> dict[str, int | float]:
 # ---- 1. detections ---------------------------------------------------------
 
 def cache_detections(model: str, imgsz: int, seq_dir: Path, cache: Path) -> None:
-    """Run the detector on every frame and save boxes + scores + per-frame time."""
-    if cache.exists():
-        return
+    """Run the detector on every frame and save boxes + scores + per-frame time.
+    The cache is keyed by model NAME, and accuracy_day.pt is replaced in place when a fine-tune ships
+    (training/decide_day.py), so a cache older than the weight file is stale and is rebuilt."""
     from homeguard.vision.detect import Detector, load_detector_config
+
+    weights = load_detector_config(model=f"{model}.pt").weights_path
+    if cache.exists() and not (weights.exists() and weights.stat().st_mtime > cache.stat().st_mtime):
+        return
 
     detector = Detector(load_detector_config(model=f"{model}.pt", imgsz=imgsz, conf=DET_CONF,
                                                    classes={"person": 0}))

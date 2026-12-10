@@ -194,3 +194,19 @@ def test_only_the_detector_queue_asks_oomd_to_pick_another_unit(tmp_path, monkey
         sb.start(q)
     runs = [c for c in calls if c[0] == "systemd-run"]
     assert "ManagedOOMPreference=avoid" in runs[0] and "ManagedOOMPreference=avoid" not in runs[1]
+
+
+def test_follow_ups_run_only_when_the_fine_tune_shipped(tmp_path, monkeypatch):
+    import json as _json
+
+    import if_shipped
+
+    monkeypatch.setattr(if_shipped, "data_dir", lambda: tmp_path)
+    run = tmp_path / "runs" / "train" / "r"
+    run.mkdir(parents=True)
+    marker = tmp_path / "ran"
+    cmd = ["r", "--", sys.executable, "-c", f"open({str(marker)!r}, 'w')"]
+    (run / "decision.json").write_text(_json.dumps({"ships": "stock"}))
+    assert if_shipped.main(cmd) == 0 and not marker.exists()
+    (run / "decision.json").write_text(_json.dumps({"ships": "finetuned"}))
+    assert if_shipped.main(cmd) == 0 and marker.exists()

@@ -3,6 +3,7 @@
     uv run --no-sync python scripts/eval_video_set.py hmdb_climb --part dev        # build the list, run, score
     uv run --no-sync python scripts/eval_video_set.py ucf_crime --part test
     uv run --no-sync python scripts/eval_video_set.py hmdb_climb --part dev --no-motion-veto   # diagnostic variant
+    uv run --no-sync python scripts/eval_video_set.py ucf_crime --part test --tag b202612      # re-run, new result files
 
 The sets and their dev / test parts are pre-registered in configs/eval/real_video_splits.yaml; each `build_*` function
 below turns one of them into items {path, group, label, positive, window}. One Pipeline with the profile's models (as
@@ -10,7 +11,7 @@ below turns one of them into items {path, group, label, positive, window}. One P
 histories, video-model windows, motion state and rule timers start empty for each clip, exactly as with a fresh
 pipeline, without reloading four models per clip. The MEVA rule set applies camera-wide, no zones unless the set has
 its own zones file, and each clip starts at noon so the night-only rules stay off. Restartable: finished clips are kept in
-~/hg-data/logs/eval_<set>_<part>[_<variant>].partial.json. The result file records the git commit.
+~/hg-data/logs/eval_<set>_<part>[_noveto][_<tag>].partial.json. The result file records the git commit.
 
 Scoring, per item: `fired` = every event (rule, severity, time). A positive item is FOUND when an event of one of its
 `rules` fires inside its `window` (seconds; None = anywhere in the clip). A negative item is a FALSE ALARM when any
@@ -194,11 +195,12 @@ def main() -> None:
     ap.add_argument("--no-motion-veto", action="store_true", help="diagnostic: the shipped setting is ON")
     ap.add_argument("--zones", type=Path, help="a zones file for the set's camera (Street Scene)")
     ap.add_argument("--fps", type=float, default=10.0)
+    ap.add_argument("--tag", default="", help="suffix for the result files, so a re-run with new models keeps the old ones")
     args = ap.parse_args()
     from homeguard.logging_setup import setup_logging
     setup_logging(level="WARNING")
     items = BUILDERS[args.set](args.part)
-    variant = "_noveto" if args.no_motion_veto else ""
+    variant = ("_noveto" if args.no_motion_veto else "") + (f"_{args.tag}" if args.tag else "")
     logs = data_dir() / "logs"
     partial = logs / f"eval_{args.set}_{args.part}{variant}.partial.json"
     version = code_version()

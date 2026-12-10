@@ -45,4 +45,15 @@ jobs:
   - name: final_test_meva
     retries: 10
     cmd: uv run --no-sync python scripts/eval_long_footage.py --profile accuracy_cuda --name final_test_20261116 --splits-file configs/eval/meva_final_split.yaml --split final
+  # Batch 2026-12, task 3 follow-up: re-run tracking, line counting and the event replay with the 30-epoch day detector,
+  # ONLY if decide_day_full shipped it (training/if_shipped.py; otherwise the 2026-11-15/16 results stay current).
+  - name: track_accuracy_full
+    after: test_day_full
+    cmd: uv run --no-sync python training/if_shipped.py day_x960_full -- uv run --no-sync python scripts/eval_tracking.py --experiments bytetrack_accuracy_960
+  - name: count_accuracy_full
+    after: track_accuracy_full
+    cmd: uv run --no-sync python training/if_shipped.py day_x960_full -- env HG_EVAL_MODELS=accuracy uv run --no-sync python scripts/eval_counting_mot17.py
+  - name: events_accuracy_full
+    after: count_accuracy_full
+    cmd: uv run --no-sync python training/if_shipped.py day_x960_full -- env HG_EVAL_MODELS=accuracy uv run --no-sync python scripts/eval_events_mot17.py --figure -
 

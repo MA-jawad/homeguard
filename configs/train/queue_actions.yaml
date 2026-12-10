@@ -95,3 +95,15 @@ jobs:
   - name: decide_actions_large
     after: score_fight_base_fight_test
     cmd: uv run --no-sync python training/decide_actions_large.py
+  # Task 2 follow-up (batch_2026_12.yaml actions_large.pipeline_level): the full accuracy pipeline with the new fight /
+  # climb model on the 2026-11-17 real-video sets. Waits for the detector to finish: both do not fit on the GPU next to
+  # the owner's Ollama.
+  - name: pipeline_hmdb_climb_b202612
+    after: events_accuracy_full   # after the detector's own follow-ups (queue_side), so the two never share the GPU
+    cmd: uv run --no-sync python scripts/eval_video_set.py hmdb_climb --part test --tag b202612
+  - name: pipeline_street_scene_b202612
+    after: pipeline_hmdb_climb_b202612
+    cmd: uv run --no-sync python scripts/eval_video_set.py street_scene --part dev --zones configs/eval/street_scene_zones.yaml --tag b202612
+  - name: pipeline_ucf_crime_b202612
+    after: pipeline_street_scene_b202612
+    cmd: uv run --no-sync python scripts/eval_video_set.py ucf_crime --part test --tag b202612
