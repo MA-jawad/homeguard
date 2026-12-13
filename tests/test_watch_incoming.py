@@ -112,3 +112,24 @@ def test_members_never_land_outside_the_dataset_folder(tmp_path, monkeypatch):
     assert wi.safe_target(dest, "../../etc/passwd") is None
     assert wi.safe_target(dest, "/abs/x.jpg") == dest / "abs" / "x.jpg"
     assert wi.safe_target(dest, "C:/x.jpg") is None
+
+
+def test_a_redone_download_of_the_same_name_is_taken_in_again(tmp_path, monkeypatch):
+    wi, incoming = _watcher(tmp_path, monkeypatch)
+    _zip(incoming / "XD-Violence_test_videos.zip", {"videos/a.mp4": os.urandom(3000), "videos/b.mp4": os.urandom(3000)})
+    full = (incoming / "XD-Violence_test_videos.zip").read_bytes()
+    (incoming / "XD-Violence_test_videos.zip").write_bytes(full[:full.index(b"videos/b.mp4") + 60])   # cut short
+    clock = [1000.0]
+    monkeypatch.setattr(wi.time, "time", lambda: clock[0])
+    seen = {}
+    wi.one_pass(seen)
+    clock[0] += 300
+    assert [r["files_ok"] for r in wi.one_pass(seen)] == [1]
+    clock[0] += 300
+    assert wi.one_pass(seen) == []                       # same file, same size: not again
+    (incoming / "XD-Violence_test_videos.zip").write_bytes(full)  # the owner downloads it again, whole this time
+    wi.one_pass(seen)
+    clock[0] += 300
+    done = wi.one_pass(seen)
+    assert done[0]["complete"] and done[0]["files_ok"] == 2 and done[0]["previous"]["files_ok"] == 1
+    assert (tmp_path / "datasets" / "xd_violence" / "videos" / "b.mp4").exists()

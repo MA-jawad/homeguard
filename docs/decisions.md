@@ -726,3 +726,22 @@ Pre-registration: `configs/eval/batch_2026_12.yaml`, committed before training a
   the new one passes and cuts false fight alarms ~6x). Routing kept as it was (fight -> review list; climbing rule
   experimental -> review list) because the evidence is model-level on non-CCTV test clips.
 
+
+### 2026-12-14: Incoming archives are checked member by member; what the new datasets can and cannot be used for
+
+- **Every zip member's CRC-32 is checked while it is unpacked; a cut-short zip keeps only its whole members.** Four of
+  the six XD-Violence archives arrived truncated although the browser reported them finished. The old watcher would
+  have treated a zip without its central directory as "not a zip" and copied it as one big file, and would have
+  crashed on a CRC error half-way through a good one. Alternatives: refuse incomplete archives (loses 98 whole videos
+  that cost nothing to keep), or `unzip -t` first and unpack second (reads every archive twice more on the spinning
+  disk the detector trains from; the CRC check during unpacking is the same test).
+- **The dataset marker (`incoming_<name>.done`) is only written for a complete archive**, so a queue job waiting for a
+  dataset never starts on half of it.
+- **CamNuvem normal videos are not new evidence.** 48 of its 49 normal test videos match UCF-Crime's normal TEST videos
+  (same name, duration and frame size; re-encoded, so the bytes differ). False-alarm rates measured on them would repeat
+  the 2026-11-17 UCF numbers, so a CamNuvem rule should measure robbery recall on its 49 anomaly test videos and take
+  false alarms from elsewhere. No rule is written yet.
+- **BDD100K is not usable for the clock router yet**: the two files that arrived are images; the time-of-day labels and
+  the GPS + time info files did not come. The router decision runs on the pre-registered fallback (MEVA day side).
+- **XD-Violence: no re-download requested.** Lowest-value source (film and game footage; fights already 5/5 on
+  UCF-Crime); only its test set has frame-level labels, and 49 of 800 test videos arrived.

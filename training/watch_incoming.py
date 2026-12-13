@@ -304,8 +304,10 @@ def one_pass(seen_sizes: dict[str, tuple[int, float]]) -> list[dict]:
     manifest = json.loads(manifest_file.read_text()) if manifest_file.exists() else {}
     done = []
     for item in sorted(INCOMING.iterdir()):
-        if item.name == "manifest.json" or item.name in manifest or item.name.endswith((".part", ".crdownload")):
+        if item.name == "manifest.json" or item.name.endswith((".part", ".crdownload")):
             continue
+        if item.name in manifest and manifest[item.name]["bytes"] == size_of(item):
+            continue  # taken in already; a file of the same name and a NEW size (a download redone) is taken in again
         size, now = size_of(item), time.time()
         last = seen_sizes.get(item.name)
         if last is None or last[0] != size:
@@ -315,6 +317,8 @@ def one_pass(seen_sizes: dict[str, tuple[int, float]]) -> list[dict]:
             continue
         log.info("taking in %s (%.2f GB)", item.name, size / 1e9)
         rec = take_in(item)
+        if item.name in manifest:
+            rec["previous"] = {k: manifest[item.name].get(k) for k in ("bytes", "sha256", "date", "files_ok")}
         manifest[item.name] = rec
         manifest_file.write_text(json.dumps(manifest, indent=1))
         done.append(rec)

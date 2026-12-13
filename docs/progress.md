@@ -2,7 +2,7 @@
 
 Short status for reading on a phone. Detailed numbers: `docs/metrics.md`; choices: `docs/decisions.md`.
 
-_Last update: 2026-12-13 20:20 (LLVIP arrived and checked against the pre-registered split; detector at epoch 27/30)_
+_Last update: 2026-12-14 01:45 (BDD100K, CamNuvem, XD-Violence ingested and CRC-checked; detector at epoch 28/30)_
 
 ## Long jobs: how they run, how to restart them (read this first)
 
@@ -92,6 +92,7 @@ Why: the session that was given that batch ended before it started; nothing was 
 | 3 day detector to 30 epochs | 26 of 30 epochs done, epoch 27 running (val mAP50-95: 0.578 after epoch 6, 0.600 after 20, 0.6075 best after 25; val is the model-selection split, not the test); ~4 h per epoch at batch 2, alone on the GPU since 2026-12-10, no memory kill since 2026-12-09 22:12. Ends ~2026-12-14 midday, then `decide_day_full` and `test_day_full`. Earlier: paused 03:15-08:21 on 12-10 for task 2, resumed from the epoch-6 checkpoint without a label scan (the restored cache held). Follow-ups queued in queue_side after `test_day_full`: tracking, line counting and the MOT17 event replay, run only if `decide_day_full` ships the fine-tune (`training/if_shipped.py`); the tracking eval now rebuilds its detection cache when the weights file is newer (it would have reused the stock detector's boxes) |
 | 4 night | **LLVIP arrived** 2026-12-13 19:09 (`LLVIP.zip`, 4.00 GB, sha256 b3b55475...; unpacked by the watcher 19:19). Checked before any training, as pre-registered (`llvip_split`): 15,488 pairs, 12,025 train / 3,463 test as the README says, every file name is scene (2 digits) + frame (4 digits), every image has its XML, only `person` boxes; test scenes (19-24, 26) do not occur in train; val = scenes 01, 04, 25 (1,493 images, 12 % of train). `prep_llvip` -> `night_llvip` -> `night_clock_decision` run in the detector queue after `test_day_full` (one GPU job at a time) |
 | 5 housekeeping | done |
+| incoming data (2026-12-14) | **Checked and unpacked** (every zip member's CRC-32 checked, only passing files kept; 00:47-01:22 at idle disk priority, detector speed unchanged at 4.4 it/s). BDD100K: 100,000 images + 2,000 frames, **no labels / info files**, so the router check cannot use it (fallback as pre-registered). CamNuvem: 4 parts merged, 973 files, test labels present for all 49 robbery test videos; its 49 normal test videos are UCF-Crime's normal test videos re-encoded. XD-Violence: 2 of 6 archives whole; 4 cut short (the watcher kept their 98 whole videos): 1,853 of 3,954 train and 49 of 800 test videos. The watcher had stopped 00:41-00:47 so it would not unpack unchecked archives; it now verifies, salvages, and re-takes a same-named file of a new size. Nothing is trained or measured on these three until a rule is pre-registered |
 | 6 tally + checklist | done (re-run `training/compute_tally.py` as results land) |
 
 Commits: d08ddc6 pre-registration and task 1 machinery, 816b0a8 hard negatives + scorer, 0dbc4ca housekeeping,
