@@ -41,6 +41,7 @@ from homeguard.config import data_dir
 REPO = Path(__file__).resolve().parents[1]
 QUEUES = ["queue_detector", "queue_side", "queue_actions", "queue_data", "queue_watch"]  # configs/train/<name>.yaml
 OOMD_AVOID = {"queue_detector"}  # multi-day queue: systemd-oomd kills another unit first (see the docstring)
+LOW_IO = {"queue_watch"}  # unpacks archives of many GB on the disk the detector reads its images from: its reads wait
 
 
 def unit_name(queue: str) -> str:
@@ -104,6 +105,7 @@ def start(queue: str, queue_file: Path | None = None) -> int | None:
              "-p", "StartLimitIntervalSec=0",  # never give up restarting (each restart resumes, it does not redo)
              "-p", "KillMode=control-group",   # stopping the queue also stops the job it is running
              *(["-p", "ManagedOOMPreference=avoid"] if queue in OOMD_AVOID else []),
+             *(["-p", "IOSchedulingClass=idle", "-p", "Nice=10"] if queue in LOW_IO else []),
              *[f"--setenv={k}={v}" for k, v in env.items()],
              *runner_cmd(queue_file)], check=True)
         pid = unit_pid(queue)

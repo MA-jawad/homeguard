@@ -196,6 +196,20 @@ def test_only_the_detector_queue_asks_oomd_to_pick_another_unit(tmp_path, monkey
     assert "ManagedOOMPreference=avoid" in runs[0] and "ManagedOOMPreference=avoid" not in runs[1]
 
 
+def test_the_incoming_watcher_runs_at_idle_disk_priority(tmp_path, monkeypatch):
+    import start_background as sb
+
+    calls = []
+    monkeypatch.setenv("HG_DATA_DIR", str(tmp_path))
+    monkeypatch.setattr(sb, "have_systemd_user", lambda: True)
+    monkeypatch.setattr(sb, "unit_pid", lambda q: 123)
+    monkeypatch.setattr(sb.subprocess, "run", lambda cmd, **kw: calls.append(cmd))
+    for q in ("queue_watch", "queue_detector"):
+        sb.start(q)
+    runs = [c for c in calls if c[0] == "systemd-run"]
+    assert "IOSchedulingClass=idle" in runs[0] and "IOSchedulingClass=idle" not in runs[1]
+
+
 def test_follow_ups_run_only_when_the_fine_tune_shipped(tmp_path, monkeypatch):
     import json as _json
 
