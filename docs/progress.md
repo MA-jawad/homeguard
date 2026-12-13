@@ -2,7 +2,7 @@
 
 Short status for reading on a phone. Detailed numbers: `docs/metrics.md`; choices: `docs/decisions.md`.
 
-_Last update: 2026-12-09 (queues now systemd --user services; the 05:47 crash was a memory kill, fixed)_
+_Last update: 2026-12-13 20:20 (LLVIP arrived and checked against the pre-registered split; detector at epoch 27/30)_
 
 ## Long jobs: how they run, how to restart them (read this first)
 
@@ -85,12 +85,12 @@ Pre-registered before any training: `configs/eval/batch_2026_12.yaml` (commit d0
 5. "Where this works and where it does not" section: never started; to be written at the end of this batch from its results.
 Why: the session that was given that batch ended before it started; nothing was lost, nothing was half-done.
 
-| Task | State (2026-12-10 11:33; rows 1-3 updated, others as at 09:10, after the 05:47 crash and the restart as systemd services) |
+| Task | State (2026-12-13 20:20; rows 3-4 updated, 1-2 as at 2026-12-10 11:33) |
 |---|---|
 | 1 fall + hard negatives | **done, NOT shipped** (22:35, pre-registered rule): fall alarms/h 27.84 -> 3.00 (UCF normal), 96.59 -> 0.00 (Street Scene), 2.22 -> 0.00 (MEVA), but GMDCSA-24 falls 74/76 -> 0/76 and CAUCAFall cross-validation 48/50 -> 43/50 with 44/50 daily activities flagged: it learned the camera, not the fall (metrics.md). Shipped fall model unchanged |
 | 2 VideoMAE-large, 4 classes | **done** (2026-12-10 11:23): ships for FIGHT (7/8 test videos, false fight alarms 15.11 -> 2.65/h pooled) and CLIMB (28/30 HMDB test climbs, 0/150 look-alikes, 0 false alarms in 14.7 h); NOT for fall (31/35 vs 34/35). Wired into the accuracy profiles; fight and climb still go to the review list. Pipeline-level re-run queued (pre-registered in batch_2026_12.yaml `pipeline_level`): HMDB climb test, Street Scene, UCF-Crime test with `--tag b202612`, after the detector and its follow-ups (they do not fit on the GPU together next to Ollama) |
-| 3 day detector to 30 epochs | 6 of 30 epochs done (val mAP50-95 0.578); paused 03:15-08:21 for task 2, resumed from the epoch-6 checkpoint without a label scan (the restored cache held); batch 2 while the scorer shares the GPU. Follow-ups queued in queue_side after `test_day_full`: tracking, line counting and the MOT17 event replay, run only if `decide_day_full` ships the fine-tune (`training/if_shipped.py`); the tracking eval now rebuilds its detection cache when the weights file is newer (it would have reused the stock detector's boxes) |
-| 4 night | prepared; waits for LLVIP in `~/hg-data/datasets/incoming/` (watcher running) |
+| 3 day detector to 30 epochs | 26 of 30 epochs done, epoch 27 running (val mAP50-95: 0.578 after epoch 6, 0.600 after 20, 0.6075 best after 25; val is the model-selection split, not the test); ~4 h per epoch at batch 2, alone on the GPU since 2026-12-10, no memory kill since 2026-12-09 22:12. Ends ~2026-12-14 midday, then `decide_day_full` and `test_day_full`. Earlier: paused 03:15-08:21 on 12-10 for task 2, resumed from the epoch-6 checkpoint without a label scan (the restored cache held). Follow-ups queued in queue_side after `test_day_full`: tracking, line counting and the MOT17 event replay, run only if `decide_day_full` ships the fine-tune (`training/if_shipped.py`); the tracking eval now rebuilds its detection cache when the weights file is newer (it would have reused the stock detector's boxes) |
+| 4 night | **LLVIP arrived** 2026-12-13 19:09 (`LLVIP.zip`, 4.00 GB, sha256 b3b55475...; unpacked by the watcher 19:19). Checked before any training, as pre-registered (`llvip_split`): 15,488 pairs, 12,025 train / 3,463 test as the README says, every file name is scene (2 digits) + frame (4 digits), every image has its XML, only `person` boxes; test scenes (19-24, 26) do not occur in train; val = scenes 01, 04, 25 (1,493 images, 12 % of train). `prep_llvip` -> `night_llvip` -> `night_clock_decision` run in the detector queue after `test_day_full` (one GPU job at a time) |
 | 5 housekeeping | done |
 | 6 tally + checklist | done (re-run `training/compute_tally.py` as results land) |
 

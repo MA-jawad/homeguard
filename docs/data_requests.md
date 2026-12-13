@@ -14,7 +14,7 @@ and only aggregate results are published.
 A watcher (`training/watch_incoming.py`, started by `training/start_background.py`) checks that folder every 5 minutes,
 records the SHA-256, unpacks the file and starts what waits for it. Keep the file name's start as shown.
 
-- [ ] **LLVIP**: after the form, the authors' link gives `LLVIP.zip` (visible + infrared + Annotations) -> `~/hg-data/datasets/incoming/LLVIP.zip` (starts the night retrain and the clock-router rule).
+- [x] **LLVIP** (arrived 2026-12-13 19:09, sha256 b3b55475c093..., unpacked to `~/hg-data/datasets/llvip/`): after the form, the authors' link gives `LLVIP.zip` (visible + infrared + Annotations) -> `~/hg-data/datasets/incoming/LLVIP.zip` (starts the night retrain and the clock-router rule).
 - [ ] **Wall Security**: on IEEE DataPort (DOI 10.21227/5w0z-7y48) download the dataset archive and save it as `~/hg-data/datasets/incoming/wall_security.zip`.
 - [ ] **BDD100K**: from https://bdd-data.berkeley.edu/ download `bdd100k_info.zip` (GPS + time per video) and `bdd100k_labels_release.zip` (time-of-day labels) -> both into `~/hg-data/datasets/incoming/` as named (no images needed for the router check).
 - [ ] **XD-Violence**: from https://roc-ng.github.io/XD-Violence/ download the test videos and the test annotations; save as `~/hg-data/datasets/incoming/XD-Violence_test_videos.zip` and `XD-Violence_test_annotations.txt`.
