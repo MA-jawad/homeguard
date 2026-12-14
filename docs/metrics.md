@@ -2423,6 +2423,25 @@ What this does and does not say:
 - These are detection scores on still frames. Whether tracking, line counting and events on video get better is
   measured next with the same scripts as 2026-11-15/16 (queued; results below when they land).
 
+**Follow-up 1: tracking on MOT17** (`scripts/eval_tracking.py --experiments bytetrack_accuracy_960`, queue_side,
+2026-12-14 12:35-12:45, lab PC, GPU shared with the night training, so the detector time is an upper bound; raw:
+`/home/jawad/hg-data/logs/eval_tracking_20261214_124500.json`). Same sequences, TrackEval setup and tracker settings
+(ByteTrack + re-link by position, 3 s) as the stock row of 2026-11-10; only the detector differs. The tracker settings
+were chosen on these sequences in Phase 3, so the absolute numbers are on seen data; the comparison between the two
+detectors is the point.
+
+| Detector | Group | HOTA | AssA | IDF1 | MOTA | ID switches | FP | FN | detector ms/frame |
+|---|---|---|---|---|---|---|---|---|---|
+| yolo26x@960 (stock, 2026-11-10) | static | 42.5 | 50.4 | 48.6 | 37.0 | 180 | 4389 | 40435 | 64.6 |
+| **fine-tune@960** | static | **53.4** | **56.2** | **63.5** | **51.8** | 257 | 11951 | 22255 | 61.4 |
+| yolo26x@960 (stock, 2026-11-10) | moving | 46.1 | 46.4 | 56.5 | 47.1 | 294 | 6729 | 14570 | 64.6 |
+| **fine-tune@960** | moving | **46.6** | 45.1 | **57.1** | **53.0** | 283 | 4892 | 14019 | 61.4 |
+
+Reading: on the static cameras (the home-CCTV case) HOTA +10.9: the fine-tune finds 18,180 more people (FN 40,435 ->
+22,255) at the cost of 7,562 more false boxes; MOTA still rises by 14.8 points. On the moving cameras the gain is small
+(+0.5 HOTA): fewer false boxes and slightly fewer misses, association a little worse. Same speed (61 vs 65 ms; both
+measured on a shared GPU).
+
 ## Compute and data, batch 2026-12 (running tally)
 
 Hours are WALL-CLOCK hours of queue jobs since the batch started (2026-12-09), read from the queues' own logs
