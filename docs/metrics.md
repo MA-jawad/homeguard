@@ -2442,6 +2442,30 @@ Reading: on the static cameras (the home-CCTV case) HOTA +10.9: the fine-tune fi
 (+0.5 HOTA): fewer false boxes and slightly fewer misses, association a little worse. Same speed (61 vs 65 ms; both
 measured on a shared GPU).
 
+**Follow-ups 2 and 3: line counting and the MOT17 event replay** (queue_side, 2026-12-14 12:45-12:50, lab PC, GPU
+shared with the night training; `HG_EVAL_MODELS=accuracy uv run --no-sync python scripts/eval_counting_mot17.py` and
+`... scripts/eval_events_mot17.py --figure -`; raw: `~/hg-data/logs/eval_counting_mot17_20261214_124753.json`,
+`eval_events_mot17_20261214_125024.json`). Same code, lines, zones and tracker as the stock rows of 2026-11-14; the
+`accuracy` model set now loads the fine-tune.
+
+| Line counting (ground truth 40 crossings) | Pipeline total | Crossings found | Missed | Extra | Counted that are correct |
+|---|---|---|---|---|---|
+| yolo26x@960 (stock, 2026-11-14) | 39 (-3 %) | 33/40 (83 %) | 7 | 6 | 33/39 (85 %) |
+| **fine-tune@960** | 38 (-5 %) | **34/40 (85 %)** | 6 | 4 | **34/38 (89 %)** |
+
+| Event replay | Sequences | Expected | Pipeline | Correct | Missed | False | Recall | Precision |
+|---|---|---|---|---|---|---|---|---|
+| yolo26x@960 (stock) | 04 + 09 (zones tuned here) | 38 | 42 | 33 | 5 | 9 | 87 % | 79 % |
+| **fine-tune@960** | 04 + 09 | 38 | 40 | 33 | 5 | 7 | 87 % | 82 % |
+| yolo26x@960 (stock) | **02 (held out)** | 22 | 30 | 18 | 4 | 12 | 82 % | 60 % |
+| **fine-tune@960** | **02 (held out)** | 22 | 27 | 17 | 5 | 10 | 77 % | 63 % |
+
+Reading: the much better tracking on static cameras turns into only small changes downstream: one more crossing of
+40, two fewer extra counts, and on the held-out sequence one event fewer found and two fewer false ones (the plaza
+re-entries under new track ids are still 9 of the 10 false events). With 22 held-out events, a difference of one or
+two is within noise: the fine-tune is "not worse, slightly cleaner" for counting and events, not a measured gain.
+What limits these rules now is re-identification after occlusion (new track id -> a second "entry"), not detection.
+
 ## Compute and data, batch 2026-12 (running tally)
 
 Hours are WALL-CLOCK hours of queue jobs since the batch started (2026-12-09), read from the queues' own logs
@@ -2451,7 +2475,7 @@ frame decoding, decisions) are listed apart. Jobs often overlap and the GPU is s
 exclusive GPU time. Sizes: `du --apparent-size` of each folder under <data>/datasets and <data>/cache.
 
 <!-- TALLY:BEGIN (training/compute_tally.py) -->
-Updated 2026-12-14 12:38 (lab PC; batch started 2026-12-09).
+Updated 2026-12-14 12:51 (lab PC; batch started 2026-12-09).
 
 | GPU job (batch 2026-12) | Wall-clock hours | State |
 |---|---|---|
@@ -2463,15 +2487,17 @@ Updated 2026-12-14 12:38 (lab PC; batch started 2026-12-09).
 | `score_fight_base` | 1.02 | finished or paused |
 | `cache_hardneg` | 0.93 | finished or paused |
 | `score_fall_hn` | 0.87 | finished or paused |
+| `night_llvip` | 0.27 | running |
+| `track_accuracy_full` | 0.17 | finished or paused |
 | `test_day_full` | 0.16 | finished or paused |
-| `night_llvip` | 0.05 | running |
-| `track_accuracy_full` | 0.05 | running |
+| `count_accuracy_full` | 0.04 | finished or paused |
+| `events_accuracy_full` | 0.04 | finished or paused |
 | `score_fight_base_fight_test` | 0.03 | finished or paused |
-| **GPU jobs, total** | **146.95** | |
+| **GPU jobs, total** | **147.37** | |
 
 | CPU-only job | Hours |
 |---|---|
-| `watch_incoming` | 27.05 (running) |
+| `watch_incoming` | 27.26 (running) |
 | `pause_detector_for_actions_large` | 3.65 |
 | `fetch_batch_2026_12` | 1.23 |
 | `actions_large_prep` | 0.90 |
