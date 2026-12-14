@@ -2382,6 +2382,55 @@ pipeline-level result on real CCTV climbs: HMDB-51 clips are films and home vide
 UCF fight videos decide the fight recall. Run-time check: the pipeline's detector class gives the same
 probabilities as the scorer (6 windows of an HMDB climb clip, largest difference 0.00004).
 
+## Batch 2026-12, task 2 follow-up: the whole accuracy pipeline on the 2026-11-17 real-video sets (2026-12-14)
+
+Same sets, same command and the same scoring as the 2026-11-17 rows, so the two runs can be compared directly. The
+system is the accuracy profile as it stands after this batch: fight and climb come from `video_actions_large.pt`
+(task 2), the detector is the 30-epoch fine-tune (task 3), and fall is unchanged. Lab PC, GPU not shared (the night
+training had finished). Command: `uv run --no-sync python scripts/eval_video_set.py <set> --part <part> --tag
+b202612` (queue `queue_actions`). Runs: HMDB 18:49-18:54 (code cfe3b1d), Street Scene 18:54-19:20, UCF-Crime
+19:20-23:18 (code 2b933f9). Raw: `~/hg-data/logs/eval_*_b202612.json`. **Every alert and review item (204) was
+checked by eye** on contact sheets (frames at the alert time; for camera alerts, 5 s and 1 s before as well).
+- The Street Scene run started at 18:54:05, while the night-model wiring was uncommitted. Its process may have loaded
+  the night model but cannot have used it: that script names each camera after its clip, and unlisted cameras stay
+  on the day model. Its json records "uncommitted changes: true" for this reason.
+- The night model is never used in these runs (no camera has a night setting).
+
+| Set | Measure | 2026-11-17 | 2026-12-14 | By eye (2026-12-14) |
+|---|---|---|---|---|
+| HMDB-51 climb TEST | real climbs found / 30 | 0 (skeleton rule) | **14** | all 15 climbing alerts (one clip alerted twice) are people climbing: walls, bouldering, pole, rock, a fence |
+| | look-alikes with an alert / 150 | 1 (a fall alert on a handstand) | 1 (the same clip, the same fall alert) | a handstand; fall model unchanged |
+| Street Scene dev, 1.04 h | false fall alerts | 33 (31.7 / h), in 21 of 46 sequences | **40 (38.5 / h)**, in 25 of 46 | all false: pedestrians and cyclists seen from a few floors up; nobody fell |
+| | other rules | 0 | 0 | |
+| UCF-Crime TEST, normal 6.01 h | fight review items | 116 (19.3 / h) | **13 (2.2 / h)** | all false: a crowded shop counter (7, one video), people sitting on a passage floor (3), a dark restaurant (2), a lobby (1) |
+| | fall (instant) | 38 (6.3 / h) | 35 (5.8 / h) | all false: counters and an office seen from above, streets, a fisheye shop camera, people sitting on a floor |
+| | climbing (instant) | 4 (0.67 / h) | **0** | |
+| | camera_moved (instant) | 6 | 7 | 2 real cuts in these edited videos; 1 person at the lens; 4 with no visible change (2 at night) |
+| | bike_moved (instant) | 4 | 6 | ambiguous, as before: people riding or wheeling two-wheelers that may have been parked |
+| | **instant alerts, clearly false** | **44 (7.3 / h)** | **40 (6.7 / h)** | 35 falls + 4 camera_moved with no visible change + 1 person at the lens |
+| | normal videos with any alert or review item / 150 | 45 | 26 | |
+| UCF-Crime TEST incidents | Fighting, pre-registered rule / 5 | 5 | 5 | real fights; the fall alerts in them are people knocked to the floor |
+| | Robbery / 5 | 3 | **2** | Robbery048 (a man with a stick at a shop door), Robbery102 (a struggle by a car); Robbery137, flagged on 2026-11-17, is no longer flagged |
+| | Burglary / 13, Stealing / 5, Vandalism / 5 | 0, 0, 0 | 0, 0, 0 | no rule exists for them (see 2026-11-17) |
+| | any alert inside the window (not pre-registered): Burglary, Stealing, Vandalism | 5 / 13, 3 / 5, 3 / 5 | 6 / 13, 3 / 5, 3 / 5 | fight reviews during burglars forcing doors, men loading a truck, a motorbike lifted over a gate, a man smashing a fridge |
+| | fight reviews on incident videos | 69 | 81 | 57 inside the windows; most outside ones are the same incident before or after its window |
+
+Reading:
+- **Fight is now usable as a review list on busy indoor cameras.** On normal CCTV the large video model gives 2.2 false
+  reviews an hour, down from 19.3, and it still flags every test fight. It also flags *more* moments during real
+  incidents (69 -> 81). On these sets it separates "people near each other" from "people physically struggling"
+  much better. One robbery that was flagged on 2026-11-17 is no longer flagged (3/5 -> 2/5).
+- **Climbing goes from inert to half.** 14/30 HMDB test climbs through the pipeline, with no climbing alert on any
+  look-alike or on 7 h of normal video. The other 16 are all HMDB clips filmed with a moving camera ("cm"); the
+  camera-motion veto keeps skeleton and video rules quiet while the camera moves. By that label, found is 3/3 for
+  fixed cameras and 11/27 for moving ones. That is an observation on a test set; nothing was changed because of it.
+- **The video fall model is still the main source of false phone alerts on cameras that look down**: 5.8 / h on UCF
+  normal, 38.5 / h on Street Scene. It is unchanged (task 1's replacement failed its rule). The Street Scene rise
+  (33 -> 40) is consistent with the new detector finding more of the small, distant people there. Likely, not
+  tested.
+- Camera-health alerts differ slightly between runs (6 -> 7). They depend on timing, as noted on 2026-11-06, and
+  these are edited compilations with cuts.
+
 ## Batch 2026-12, task 3: day detector to all 30 epochs (done 2026-12-14: SHIPS)
 
 Rule pre-registered before training: `configs/eval/batch_2026_12.yaml` (`detector_day_full`) = the unchanged
@@ -2501,8 +2550,18 @@ The decision, run once (`uv run --no-sync python training/night_clock_eval.py`, 
   - The night side of the router is untested. BDD100K arrived without its time-of-day labels and GPS + time files,
     so (c) ran on the fallback named in the rule.
   - (b) is true because MOT17 has no capture times, so its cameras are always_day. The rule says so, but it means
-    the night model's own DAY performance was not part of the decision. It is measured, for information only, after
-    the pipeline runs (`training/night_misroute_cost.py`): what a camera loses when it is wrongly routed to night.
+    the night model's own DAY performance was not part of the decision. It was measured afterwards, for information
+    only (`uv run --no-sync python training/night_misroute_cost.py`, 2026-12-14 23:18-23:23, GPU alone,
+    `misroute_cost.json`): what a camera loses when it is wrongly routed to night:
+
+    | Day images | Day model | Night model |
+    |---|---|---|
+    | MOT17 person mAP50-95 (533 frames, in neither model's training) | 0.4807 | 0.4286 (-0.052) |
+    | VAL COCO 4-class mAP50-95 (already used to choose the day model) | 0.5670 | 0.4543 (-0.113) |
+
+    So a wrong location or schedule costs real day accuracy, mostly on cars / bikes (COCO 4-class) and less on people.
+    That is smaller than the November night-only model (-0.214 on COCO), because this one started from the day model,
+    but too large to ignore. Hence the default: always_day.
   - LLVIP is one place: a campus filmed from a few fixed, high cameras, with visible-light images at night. It has no
     indoor rooms, no IR (black-and-white) home cameras, and none of the owner's homes.
 - Shipped as `weights/accuracy_night.pt` (sha256 `1c1f35ee...`, `docs/weights_manifest.md`), named in
@@ -2520,7 +2579,7 @@ frame decoding, decisions) are listed apart. Jobs often overlap and the GPU is s
 exclusive GPU time. Sizes: `du --apparent-size` of each folder under <data>/datasets and <data>/cache.
 
 <!-- TALLY:BEGIN (training/compute_tally.py) -->
-Updated 2026-12-14 18:52 (lab PC; batch started 2026-12-09).
+Updated 2026-12-14 23:24 (lab PC; batch started 2026-12-09).
 
 | GPU job (batch 2026-12) | Wall-clock hours | State |
 |---|---|---|
@@ -2528,23 +2587,26 @@ Updated 2026-12-14 18:52 (lab PC; batch started 2026-12-09).
 | `vft_fall_hn` | 13.47 | finished or paused |
 | `night_llvip` | 6.15 | finished or paused |
 | `actions_large_train` | 5.08 | finished or paused |
+| `pipeline_ucf_crime_b202612` | 3.97 | finished or paused |
 | `score_actions_large` | 3.02 | finished or paused |
 | `score_fall_base` | 1.16 | finished or paused |
 | `score_fight_base` | 1.02 | finished or paused |
 | `cache_hardneg` | 0.93 | finished or paused |
 | `score_fall_hn` | 0.87 | finished or paused |
+| `pipeline_street_scene_b202612` | 0.43 | finished or paused |
 | `track_accuracy_full` | 0.17 | finished or paused |
 | `test_day_full` | 0.16 | finished or paused |
+| `night_misroute_cost` | 0.09 | finished or paused |
+| `pipeline_hmdb_climb_b202612` | 0.08 | finished or paused |
 | `night_clock_decision` | 0.08 | finished or paused |
-| `pipeline_hmdb_climb_b202612` | 0.06 | running |
 | `count_accuracy_full` | 0.04 | finished or paused |
 | `events_accuracy_full` | 0.04 | finished or paused |
 | `score_fight_base_fight_test` | 0.03 | finished or paused |
-| **GPU jobs, total** | **153.38** | |
+| **GPU jobs, total** | **157.90** | |
 
 | CPU-only job | Hours |
 |---|---|
-| `watch_incoming` | 33.29 (running) |
+| `watch_incoming` | 37.82 (running) |
 | `pause_detector_for_actions_large` | 3.65 |
 | `fetch_batch_2026_12` | 1.23 |
 | `actions_large_prep` | 0.90 |

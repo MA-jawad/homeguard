@@ -1,7 +1,6 @@
 # Vacation batch (December 2026): long trainings, honest decisions, a night model that finally ships
 
-Status: written 2026-12-14 while the last pipeline run (UCF-Crime) was running; the sections marked "pending" are
-filled in when it lands. Every number here is in `docs/metrics.md` with its machine, command and date. The rules that
+Status: written 2026-12-14, after the last pipeline run. Every number here is in `docs/metrics.md` with its machine, command and date. The rules that
 decided each result were written down before the training they judge, in `configs/eval/batch_2026_12.yaml`.
 
 ## What it does, in plain words
@@ -14,7 +13,9 @@ put each result through a ship rule written in advance. Four model questions, fo
    (GMDCSA-24 74/76 -> 0/76). It learned "this camera is never a fall", not "this is not a fall".
 2. **One large video model for fall, fight and climb** (VideoMAE-large, 4 classes): ships for fight (false fight alarms
    15.1 -> 2.7 per hour, 7/8 test fights) and climb (28/30 test climbs, 0/150 look-alikes); not for fall (31/35, rule
-   needed 33).
+   needed 33). Through the whole pipeline on real CCTV: fight reviews on normal footage 19.3 -> 2.2
+   per hour, climbs found 0/30 -> 14/30 (the rest were filmed with a moving camera, which the pipeline ignores on
+   purpose).
 3. **Day detector trained for all 30 epochs**: ships. Person accuracy on unseen street frames (MOT17) 0.410 -> 0.481;
    tracking on fixed cameras improves a lot (HOTA 42.5 -> 53.4); line counting and events barely change.
 4. **Night detector on LLVIP, switched on by the clock**: ships. On LLVIP's night test 0.495 -> 0.560 person accuracy.
@@ -82,7 +83,12 @@ restart after a reboot with one command (systemd user services), and a watcher t
 - **Events are limited by tracking, not detection**: on MOT17-02, 9 of 10 false "entered zone" events are people who
   were hidden for a moment and came back under a new track id.
 - **Climbing evidence is sport footage** (HMDB-51), not CCTV of someone climbing a gate.
-- UCF-Crime through the pipeline (incidents and 6 h of normal CCTV): pending.
+- **UCF-Crime through the pipeline** (6 h of normal shop / office / street CCTV): fight reviews dropped from 19.3 to
+  2.2 an hour with all 5 test fights still flagged, but one of three robberies is no longer flagged (3/5 -> 2/5), and
+  burglary, stealing and vandalism still have no rule of their own (0 by their rules; the fight model fires during
+  some of them, which says "something physical", not what).
+- **A wrongly routed camera loses real day accuracy** with the night model: MOT17 person 0.481 -> 0.429, COCO
+  4-class 0.567 -> 0.454. Hence the always_day default.
 
 ## Interview questions
 

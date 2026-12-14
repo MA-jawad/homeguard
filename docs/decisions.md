@@ -773,8 +773,20 @@ Pre-registration: `configs/eval/batch_2026_12.yaml`, committed before training a
 - **The night side of the router is unproven** (BDD100K arrived without the time-of-day and GPS files; asked for in
   data_requests.md). Clock routing itself is arithmetic (the sun's position), so the risk is in the configuration: a
   wrong time zone or location, not the model. `homeguard doctor` should show each camera's mode (to do).
-- **Not run as part of the decision, measured afterwards for information:** the night model's own day performance
-  (`training/night_misroute_cost.py`, queued after the task 2 pipeline runs), i.e. what a misconfigured camera loses.
+- **Not run as part of the decision, measured afterwards for information:** the night model's own day performance,
+  i.e. what a misconfigured camera loses: MOT17 person 0.481 -> 0.429, COCO 4-class 0.567 -> 0.454
+  (`training/night_misroute_cost.py`, 2026-12-14 23:23). Confirms always_day as the default.
 - The weights are trained on LLVIP (non-commercial) and CrowdHuman (non-commercial): never distributed, like the day
   model.
 
+### 2026-12-14: Task 2 pipeline runs: fight review list kept, climbing stays experimental, fall unchanged
+
+- Through the whole pipeline (same sets and scoring as 2026-11-17, every alert checked by eye): fight reviews on UCF
+  normal CCTV 19.3 -> 2.2 an hour with all 5 test fights still flagged; climbing 0/30 -> 14/30 HMDB test climbs with
+  no climbing alert on 7 h of normal video; robbery 3/5 -> 2/5. No routing change: fight stays review-only (policy
+  2026-11-06) and climbing stays experimental / review list. Reason: the climbing evidence is sport footage, and the
+  pipeline result still depends on the camera standing still. Alternative: promote climbing to an instant alert;
+  rejected until it has a result on real CCTV climbs (data_requests.md).
+- The video fall model stays the main false-alert source on cameras looking down (5.8 / h UCF normal, 38.5 / h Street
+  Scene). Task 1's retrained model failed its rule, so there is no candidate to swap in. Next step, not started: a
+  camera-angle gate or negatives from cameras that also contain falls.
