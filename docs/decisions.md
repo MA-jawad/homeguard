@@ -745,3 +745,15 @@ Pre-registration: `configs/eval/batch_2026_12.yaml`, committed before training a
   the GPS + time info files did not come. The router decision runs on the pre-registered fallback (MEVA day side).
 - **XD-Violence: no re-download requested.** Lowest-value source (film and game footage; fights already 5/5 on
   UCF-Crime); only its test set has frame-level labels, and 49 of 800 test videos arrived.
+
+### 2026-12-14: Day detector after 30 epochs ships; the pipeline runs wait for the night chain
+
+- **The 30-epoch day fine-tune ships** (pre-registered rule, VAL only: COCO 4-class 0.5670 vs stock 0.5519, limit
+  0.5469; person 0.6371 vs 0.4652, needs 0.4852). It replaces the stock yolo26x in the accuracy profiles. TEST, run
+  once afterwards, agrees (MOT17 person +0.070, not in the training data; COCO val2017 +0.034). Alternative: keep the
+  stock model until tracking / counting / events are re-measured; rejected because the rule decides on detection and
+  those re-runs are registered as follow-ups, not as a second gate.
+- **The task 2 pipeline runs wait for `night_clock_decision` as well** (2026-12-14 12:40). They were set to start after
+  the day detector's follow-ups, which assumed the GPU would then be free; the detector queue went straight on to the
+  LLVIP night training, the owner's priority. Night training (batch 2, ~6 GB) + a full accuracy pipeline + the owner's
+  Ollama (~7 GB) do not fit in 16 GB. `run_queue.py` now accepts a list in `after:`.

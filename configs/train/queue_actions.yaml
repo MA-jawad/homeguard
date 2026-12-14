@@ -96,10 +96,11 @@ jobs:
     after: score_fight_base_fight_test
     cmd: uv run --no-sync python training/decide_actions_large.py
   # Task 2 follow-up (batch_2026_12.yaml actions_large.pipeline_level): the full accuracy pipeline with the new fight /
-  # climb model on the 2026-11-17 real-video sets. Waits for the detector to finish: both do not fit on the GPU next to
-  # the owner's Ollama.
+  # climb model on the 2026-11-17 real-video sets. Waits for the detector chain: both do not fit on the GPU next to
+  # the owner's Ollama. 2026-12-14: the detector queue went on to the LLVIP night training (owner's priority), so these
+  # also wait for the night decision, not only for the day detector's follow-ups (queue_side).
   - name: pipeline_hmdb_climb_b202612
-    after: events_accuracy_full   # after the detector's own follow-ups (queue_side), so the two never share the GPU
+    after: [events_accuracy_full, night_clock_decision]
     cmd: uv run --no-sync python scripts/eval_video_set.py hmdb_climb --part test --tag b202612
   - name: pipeline_street_scene_b202612
     after: pipeline_hmdb_climb_b202612

@@ -2382,6 +2382,47 @@ pipeline-level result on real CCTV climbs: HMDB-51 clips are films and home vide
 UCF fight videos decide the fight recall. Run-time check: the pipeline's detector class gives the same
 probabilities as the scorer (6 windows of an HMDB climb clip, largest difference 0.00004).
 
+## Batch 2026-12, task 3: day detector to all 30 epochs (done 2026-12-14: SHIPS)
+
+Rule pre-registered before training: `configs/eval/batch_2026_12.yaml` (`detector_day_full`) = the unchanged
+2026-11-10 rule (`accuracy_splits.yaml`, `detector_day`): best VAL epoch; ship if (a) COCO 4-class mAP50-95 >= stock
+- 0.005 and (b) person mAP50-95 on CrowdHuman val half + MOT20-02 >= stock + 0.02. Test reported once either way.
+
+**Run:** `day_x960` continued from its epoch-4 checkpoint to epoch 30 (`training/train_detector.py
+configs/train/day_x960_full.yaml`, queue_detector), yolo26x at 960, same data, recipe and seed; lab PC, RTX 2000 Ada
+16 GB, GPU shared with the batch's other jobs until 2026-12-10, then alone. Batch 2 from the 2026-12-10 08:21 restart
+(the free-VRAM check left 7 GB for other users), ~4.0 h per epoch. Two interruptions, both resumed from the last
+checkpoint: a systemd-oomd kill on 2026-12-09 22:12 (~3.5 h of epoch 6 lost) and a planned pause for task 2
+(2026-12-10 03:15-08:21). Finished 2026-12-14 12:16. Best VAL epoch: **25** (Ultralytics fitness 0.6075; epochs 26-30
+slightly lower, 0.6046-0.6073).
+
+**Choice on VAL** (`training/decide_day.py day_x960_full`, 2026-12-14 12:17-12:25, imgsz 960, conf 0.001):
+
+| VAL part, mAP50-95 | stock yolo26x | fine-tune, best of 30 epochs | rule | fine-tune after 4 epochs (2026-11-15) |
+|---|---|---|---|---|
+| COCO, 4 classes (held-out 4 % of COCO train) | 0.5519 | **0.5670** | >= 0.5469: **pass** | 0.5458 (fail by 0.0011) |
+| person, CrowdHuman val half + MOT20-02 | 0.4652 | **0.6371** | >= 0.4852: **pass** | 0.5891 |
+
+**SHIPS**: `weights/accuracy_day.pt` is now the fine-tune (sha256 `a508bb8c...`, = `runs/train/day_x960_full/weights/best.pt`),
+used by the `accuracy` / `accuracy_cuda` profiles and as the start of the night training.
+
+**TEST, run once** (`training/test_day.py day_x960_full`, 2026-12-14 12:25-12:35, imgsz 960 except the light model):
+
+| TEST set, mAP50-95 (mAP50 / recall) | stock yolo26x@960 | **fine-tune@960** | fine-tune after 4 epochs | light yolo26m@640 (reference) |
+|---|---|---|---|---|
+| COCO val2017, 4 classes, 5,000 images | 0.5325 (0.797 / 0.721) | **0.5663** (0.798 / 0.721) | 0.5295 | 0.5271 |
+| CrowdHuman test half, person | 0.5132 (0.770 / 0.683) | **0.6452** (0.883 / 0.796) | 0.6095 | 0.4432 |
+| MOT17 detection frames, person | 0.4103 (0.676 / 0.616) | **0.4807** (0.789 / 0.684) | 0.4730 | 0.3654 |
+
+What this does and does not say:
+- The gain held on the test sets, including MOT17, whose frames are not in the training data (MOT20 and CrowdHuman
+  are, other parts of them). CrowdHuman test is the same distribution as its training half, so +0.13 there is the
+  in-domain number; MOT17 (+0.07) is the closer guide to a new camera.
+- COCO val2017 went UP (+0.034), the opposite of the 4-epoch run (-0.003): the longer schedule recovered the general
+  4-class accuracy that the first epochs of person-heavy training had cost.
+- These are detection scores on still frames. Whether tracking, line counting and events on video get better is
+  measured next with the same scripts as 2026-11-15/16 (queued; results below when they land).
+
 ## Compute and data, batch 2026-12 (running tally)
 
 Hours are WALL-CLOCK hours of queue jobs since the batch started (2026-12-09), read from the queues' own logs
@@ -2391,11 +2432,11 @@ frame decoding, decisions) are listed apart. Jobs often overlap and the GPU is s
 exclusive GPU time. Sizes: `du --apparent-size` of each folder under <data>/datasets and <data>/cache.
 
 <!-- TALLY:BEGIN (training/compute_tally.py) -->
-Updated 2026-12-10 11:32 (lab PC; batch started 2026-12-09).
+Updated 2026-12-14 12:38 (lab PC; batch started 2026-12-09).
 
 | GPU job (batch 2026-12) | Wall-clock hours | State |
 |---|---|---|
-| `day_x960_full` | 24.37 | running |
+| `day_x960_full` | 121.11 | includes a kill at an unknown time: upper bound |
 | `vft_fall_hn` | 13.47 | finished or paused |
 | `actions_large_train` | 5.08 | finished or paused |
 | `score_actions_large` | 3.02 | finished or paused |
@@ -2403,28 +2444,35 @@ Updated 2026-12-10 11:32 (lab PC; batch started 2026-12-09).
 | `score_fight_base` | 1.02 | finished or paused |
 | `cache_hardneg` | 0.93 | finished or paused |
 | `score_fall_hn` | 0.87 | finished or paused |
+| `test_day_full` | 0.16 | finished or paused |
+| `night_llvip` | 0.05 | running |
+| `track_accuracy_full` | 0.05 | running |
 | `score_fight_base_fight_test` | 0.03 | finished or paused |
-| **GPU jobs, total** | **49.94** | |
+| **GPU jobs, total** | **146.95** | |
 
 | CPU-only job | Hours |
 |---|---|
-| `watch_incoming` | 28.54 (running) |
+| `watch_incoming` | 27.05 (running) |
 | `pause_detector_for_actions_large` | 3.65 |
 | `fetch_batch_2026_12` | 1.23 |
 | `actions_large_prep` | 0.90 |
+| `decide_day_full` | 0.13 |
 | `decide_fall_hn` | 0.01 |
 | `decide_actions_large` | 0.00 |
 | `actions_large_register` | 0.00 |
+| `prep_llvip` | 0.00 |
 | `actions_large_index` | 0.00 |
 | `prep_day_full` | 0.00 |
 | `resume_detector_after_actions_large` | 0.00 |
+| `wait_for_llvip` | 0.00 |
 
-Datasets on disk: **462 GB**; caches (frames, features, scores): **110 GB**.
+Datasets on disk: **513 GB**; caches (frames, features, scores): **110 GB**.
 
 | Folder | GB |
 |---|---|
 | datasets/ucf_crime | 205.7 |
 | datasets/street_scene | 97.9 |
+| datasets/xd_violence | 34.7 |
 | datasets/mevid | 30.1 |
 | datasets/meva | 26.8 |
 | datasets/crowdhuman | 22.1 |
@@ -2433,6 +2481,9 @@ Datasets on disk: **462 GB**; caches (frames, features, scores): **110 GB**.
 | datasets/mot20 | 10.1 |
 | datasets/hmdb51 | 8.6 |
 | datasets/caucafall | 8.5 |
+| datasets/camnuvem | 6.6 |
+| datasets/bdd100k | 6.0 |
+| datasets/llvip | 4.1 |
 | datasets/randperson | 3.0 |
 | datasets/exdark | 2.7 |
 | datasets/gmdcsa24 | 2.2 |

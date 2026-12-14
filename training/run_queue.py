@@ -7,7 +7,7 @@ that is itself resumable (training/train_detector.py resumes from last.pt). A jo
 in <data>/runs/queue/; a job that crashes is retried (which resumes it) up to `retries` times, then the queue moves
 on and the failure is written to docs/training_log.md. The yaml is re-read before each job, so jobs can be appended
 while the queue runs.
-A job may say `after: <other job>` to wait for a job of another queue (a second queue shares the GPU when both fit).
+A job may say `after: <other job>` (or a list of jobs) to wait for jobs of other queues (a second queue shares the GPU when both fit).
 PAUSE: while <data>/runs/queue/PAUSE_<job> exists the job is not started; a running job that sees it may stop at a
 safe point (the day detector: right after an epoch's checkpoint) and exit with code 75, which is not a failure: the
 job starts again, resuming, once the file is gone (training/gpu_pause.py). Used to give one big job the whole GPU.
@@ -33,6 +33,11 @@ REPO = Path(__file__).resolve().parents[1]
 PAUSED = 75  # exit code of a job that stopped itself because of its PAUSE file (EX_TEMPFAIL)
 
 
+def waits_for(job: dict) -> list[str]:
+    after = job.get("after") or []
+    return [after] if isinstance(after, str) else list(after)
+
+
 def main() -> None:
     setup_logging()
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
@@ -49,8 +54,9 @@ def main() -> None:
             log.info("queue empty")
             return
         job = todo[0]
-        # `after: <job name>`: wait for that job's done marker (it may run in another queue), checking every minute.
-        if job.get("after") and not (marks / f"{job['after']}.done").exists():
+        # `after: <job name>` or a list of names: wait for their done markers (they may run in other queues),
+        # checking every minute.
+        if not all((marks / f"{name}.done").exists() for name in waits_for(job)):
             time.sleep(60)
             continue
         pause = marks / f"PAUSE_{job['name']}"

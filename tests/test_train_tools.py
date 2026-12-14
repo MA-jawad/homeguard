@@ -224,3 +224,11 @@ def test_follow_ups_run_only_when_the_fine_tune_shipped(tmp_path, monkeypatch):
     assert if_shipped.main(cmd) == 0 and not marker.exists()
     (run / "decision.json").write_text(_json.dumps({"ships": "finetuned"}))
     assert if_shipped.main(cmd) == 0 and marker.exists()
+
+
+def test_a_job_can_wait_for_several_jobs():
+    import run_queue
+
+    assert run_queue.waits_for({"after": "a"}) == ["a"]
+    assert run_queue.waits_for({"after": ["a", "b"]}) == ["a", "b"]
+    assert run_queue.waits_for({}) == []

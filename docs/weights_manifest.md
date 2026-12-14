@@ -18,12 +18,12 @@ file on 2026-11-16 10:3x (raw list: `~/hg-data/logs/weights_audit_20261116.json`
   disk, all 12 verified (20.2 GB); 41 archives were deleted after unpacking and can no longer be checked; 0 mismatches.
 - **Per-machine exports** (TensorRT engines, ONNX, OpenVINO: 32 files, 422 MiB under `weights/**/exports/`): rebuilt on
   demand from the models below, never distributed, not hashed.
-- **Identical files, expected:** `accuracy_day.pt` = `yolo26x.pt`; the two InsightFace packs share one face detector;
+- **Identical files, expected:** `accuracy_day.pt` = `runs/train/day_x960_full/weights/best.pt` (until 2026-12-14: = `yolo26x.pt`); the two InsightFace packs share one face detector;
   each exported OSNet file equals the training checkpoint it was copied from.
 
 | File (under `~/hg-data/`) | MiB | What it is, and whether it is used | SHA-256 |
 |---|---|---|---|
-| `weights/accuracy_day.pt` | 113.2 | the accuracy profile's detector = a copy of the public yolo26x.pt (the fine-tune was not shipped); SHIPS (as the public file) | `9fdd44a31c504547ffb81d2c6d9e6dac3493c8eaa8b0398d3f43bae6c7003e92` |
+| `weights/accuracy_day.pt` | 113.2 | the accuracy profile's detector: from 2026-12-14 the 30-epoch fine-tune of yolo26x (ours; 112,612 COCO train2017 + 15,000 CrowdHuman + 1,230 MOT20 images, `day_x960_full` best.pt), shipped by its pre-registered rule (metrics.md, task 3); until then a copy of the public yolo26x.pt (`9fdd44a3...`). Not distributed (CrowdHuman is non-commercial) | `a508bb8cc74313feed518ecf4fe996f5c2f71d116a747ee83099cef768e9f23f` |
 | `weights/actions/fall_gru.pt` | 0.1 | fall GRU on skeletons (ours; CAUCAFall); used with the fall rule when present; not distributed | `f1f1a36ab073cae17ea31ef091d9f0a9216a57717cf7c91ef5bf8a8caba88a41` |
 | `weights/actions/fall_gru.json` | 0.0 | its settings | `6e4f16c0fdbae0f2590a15f627a97fc3cd5163e7a9bad4c826ea87e49c94119a` |
 | `weights/actions/fight_gru.pt` | 0.4 | first fight GRU (ours; Surveillance Camera Fight); superseded | `a69c8ed0462b9e30e88284a6f60b0ee26404769d078bef1170b2ed03b3fefc9c` |
