@@ -29,7 +29,8 @@ class Profile:
     pose_ok: bool = True         # enough headroom for the pose model (suspicious activity)
     # Optional model choices (accuracy profile): pose_model, face_pack, face_threshold, reid_weights, and
     # detector_local = a locally trained detector used INSTEAD of detector.model when that file exists (trained
-    # weights are never distributed, so a fresh install falls back to the public model and says so).
+    # weights are never distributed, so a fresh install falls back to the public model and says so); detector_night =
+    # a locally trained night detector for the cameras that configs/night.yaml routes to night, if that file exists.
     models: dict = field(default_factory=dict)
 
 
@@ -42,7 +43,7 @@ class Choice:
 def resolve_models(profile: Profile, weights_dir: Path) -> tuple[dict, dict, list[str]]:
     """(detector overrides, other model overrides for the Pipeline, human-readable notes for the log/doctor)."""
     detector = dict(profile.detector)
-    models = {k: v for k, v in profile.models.items() if k != "detector_local"}
+    models = {k: v for k, v in profile.models.items() if k not in ("detector_local", "detector_night")}
     notes = []
     local = profile.models.get("detector_local")
     if local:
@@ -51,6 +52,14 @@ def resolve_models(profile: Profile, weights_dir: Path) -> tuple[dict, dict, lis
             notes.append(f"detector: locally trained {local} (instead of the public {profile.detector.get('model')})")
         else:
             notes.append(f"detector: {local} not found in {weights_dir}, using the public {profile.detector.get('model')}")
+    night = profile.models.get("detector_night")
+    if night:
+        # Used only for cameras that configs/night.yaml routes to night (by the clock); see Pipeline._setup_night.
+        if (weights_dir / night).is_file():
+            models["detector_night"] = night
+            notes.append(f"detector at night: locally trained {night}, for the cameras configs/night.yaml routes to night")
+        else:
+            notes.append(f"detector at night: {night} not found in {weights_dir}, the day detector runs at night too")
     reid = models.get("reid_weights")
     if reid and not (weights_dir / "osnet" / reid).is_file():
         notes.append(f"reid: {reid} not found, using the public MSMT17 weights")

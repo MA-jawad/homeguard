@@ -108,3 +108,8 @@ jobs:
   - name: pipeline_ucf_crime_b202612
     after: pipeline_street_scene_b202612
     cmd: uv run --no-sync python scripts/eval_video_set.py ucf_crime --part test --tag b202612
+  # 2026-12-14: the night model shipped (clock-routed); information only, after the pipeline runs (shares no GPU time):
+  # what a camera wrongly routed to night loses by day.
+  - name: night_misroute_cost
+    after: pipeline_ucf_crime_b202612
+    cmd: uv run --no-sync python training/night_misroute_cost.py

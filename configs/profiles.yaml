@@ -17,6 +17,9 @@ profiles:
     max_cameras: 4
     models: &accuracy_models
       detector_local: accuracy_day.pt        # the fine-tuned detector, if it passed its ship rule (training/decide_day.py)
+      # night detector (LLVIP + ExDark + NightOwls), passed its pre-registered rule 2026-12-14 (batch_2026_12.yaml
+      # night_clock_router); used only for cameras that configs/night.yaml routes to night by the clock.
+      detector_night: accuracy_night.pt
       pose_model: yolo26x-pose.pt
       # fight and climb from the 4-class VideoMAE-large of batch 2026-12 (passed its pre-registered rule for those two;
       # its fall output failed, so fall stays the 2026-11-11 model). docs/metrics.md "Batch 2026-12, task 2".

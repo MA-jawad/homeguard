@@ -247,6 +247,7 @@ class Pipeline:
         self.detector = detector or Detector(load_detector_config(conf=track_cfg.low_conf_det_threshold,
                                                                   **(detector_overrides or {})))
         self.engine = engine or RuleEngine.from_config()
+        self._setup_night(mo.get("detector_night"))
         self.identity = IdentityResolver(load_identity_config())
         self.sink = EventSink(cfg.event_dir, cfg.snapshots)
         # Counting lines come from the same zones file as the rules' geometry.
@@ -312,6 +313,53 @@ class Pipeline:
                 reid_cfg = replace(reid_cfg, backend=self.detector.cfg.backend, device=self.detector.cfg.device)
             self.reid = ReidEncoder(reid_cfg)
 
+    # -- day / night detector (accuracy profiles, batch 2026-12 night_clock_router) ----------------------
+
+    def _setup_night(self, night_weights: str | None, night_cfg: dict | None = None) -> None:
+        """A second detector for night frames, chosen per camera by the CLOCK (configs/night.yaml).
+
+        Only when the profile names a night model whose file exists AND some camera can be night: with the
+        default (every camera always_day) nothing is loaded and every frame goes to the day detector, as before."""
+        from homeguard.runtime.clock_router import routers_from_config
+        self.clock = routers_from_config(night_cfg if night_cfg is not None else load_yaml(CONFIG_DIR / "night.yaml"))
+        self.night_detector: Detector | None = None
+        self._is_night: dict[str, bool] = {}   # camera -> last routing, to log each switch once
+        if not night_weights:
+            return
+        if not self.clock.can_ever_be_night():
+            log.info("night model %s not loaded: every camera is always_day in configs/night.yaml", night_weights)
+            return
+        # Same settings as the day detector (size, backend, precision), other weights.
+        self.night_detector = Detector(replace(self.detector.cfg, model=night_weights))
+
+    def detector_for(self, camera_id: str, now: datetime) -> Detector:
+        """The detector that should look at this camera's frame at this moment."""
+        if self.night_detector is None:
+            return self.detector
+        # A naive `now` is this machine's local time (datetime.now()); astimezone() makes that explicit.
+        night = self.clock.is_night(camera_id, now.astimezone())
+        if self._is_night.get(camera_id) != night:
+            log.info("camera %s: %s detector from %s", camera_id, "night" if night else "day", now.isoformat(timespec="seconds"))
+            self._is_night[camera_id] = night
+        return self.night_detector if night else self.detector
+
+    def detect_many(self, frames: list[tuple[str, np.ndarray, datetime]]) -> tuple[list[sv.Detections], float]:
+        """(camera, frame, now) for several cameras -> detections in the same order, total ms.
+
+        Frames that go to the same detector share one batched call (Detector.detect_batch)."""
+        out: list = [None] * len(frames)
+        total_ms = 0.0
+        groups: dict[int, tuple[Detector, list[int]]] = {}
+        for i, (cam, _, now) in enumerate(frames):
+            det = self.detector_for(cam, now)
+            groups.setdefault(id(det), (det, []))[1].append(i)
+        for det, idx in groups.values():
+            dets, ms = det.detect_batch([frames[i][1] for i in idx])
+            total_ms += ms
+            for i, d in zip(idx, dets):
+                out[i] = d
+        return out, total_ms
+
     def camera(self, camera_id: str, fps: float = 30.0) -> CameraState:
         if camera_id not in self.cameras:
             tracker_cfg = load_tracker_config(frame_rate=fps)
@@ -348,7 +396,7 @@ class Pipeline:
         mono = time.monotonic()
         detections = inp.detections
         if detections is None:  # not already detected in a batch with the other cameras
-            detections = self.detector.detect(inp.frame)
+            detections = self.detector_for(inp.camera_id, inp.now).detect(inp.frame)
         t1 = time.perf_counter()
         tracked = cam.tracker.update(detections)
         if cam.relinker is not None:

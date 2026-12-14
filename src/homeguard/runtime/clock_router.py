@@ -83,6 +83,10 @@ class ClockRouter:
     def config(self, camera: str) -> CameraClock:
         return self.cameras.get(camera, self.default)
 
+    def can_ever_be_night(self) -> bool:
+        """False when every camera (and the default) is always_day: then the night model need not even be loaded."""
+        return any(c.mode != "always_day" for c in [self.default, *self.cameras.values()])
+
     def is_night(self, camera: str, when: datetime, frame_grey: float | None = None) -> bool:
         cfg = self.config(camera)
         if when.tzinfo is None:                  # naive times are the camera's local time

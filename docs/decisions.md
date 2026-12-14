@@ -757,3 +757,24 @@ Pre-registration: `configs/eval/batch_2026_12.yaml`, committed before training a
   the day detector's follow-ups, which assumed the GPU would then be free; the detector queue went straight on to the
   LLVIP night training, the owner's priority. Night training (batch 2, ~6 GB) + a full accuracy pipeline + the owner's
   Ollama (~7 GB) do not fit in 16 GB. `run_queue.py` now accepts a list in `after:`.
+
+### 2026-12-14: Night detector ships behind a per-camera clock; every camera stays on the day model by default
+
+- **The LLVIP night model ships** by its pre-registered rule (run once, `decision_clock.json`): LLVIP TEST person
+  mAP50-95 0.4948 (day model) -> 0.5602 (needed +0.05); MOT17 day unchanged (its cameras are always_day); router day
+  side on MEVA 182 / 183 clips (needed 99.5 %). The day model it is compared with is the one shipped this morning
+  (task 3), not stock yolo26x: the rule says "the day model", and the router chooses between the models in use.
+- **Wired as a second detector, chosen per camera per frame by `configs/night.yaml`**, loaded only when some camera
+  can be night. Default: every camera always_day, so an install that has not set a location or schedule behaves
+  exactly as before, and offline evaluations (file replays with no real capture time) are untouched. Alternatives:
+  make sun mode the default (needs a location the installer does not know); a schedule default such as 18:30-06:00
+  (wrong for indoor cameras, the failure that sank the brightness router on 2026-11-17, and wrong for replayed files,
+  which carry the time they are replayed at, not the time they were filmed).
+- **The night side of the router is unproven** (BDD100K arrived without the time-of-day and GPS files; asked for in
+  data_requests.md). Clock routing itself is arithmetic (the sun's position), so the risk is in the configuration: a
+  wrong time zone or location, not the model. `homeguard doctor` should show each camera's mode (to do).
+- **Not run as part of the decision, measured afterwards for information:** the night model's own day performance
+  (`training/night_misroute_cost.py`, queued after the task 2 pipeline runs), i.e. what a misconfigured camera loses.
+- The weights are trained on LLVIP (non-commercial) and CrowdHuman (non-commercial): never distributed, like the day
+  model.
+

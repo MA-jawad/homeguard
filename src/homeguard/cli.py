@@ -44,6 +44,24 @@ def env_keys(path: Path) -> set[str]:
     return keys
 
 
+def night_routing_lines(cfg: dict | None = None) -> list[str]:
+    """configs/night.yaml in words: which cameras can get the night detector, and when."""
+    from homeguard.config import CONFIG_DIR, load_yaml
+    cfg = cfg if cfg is not None else load_yaml(CONFIG_DIR / "night.yaml")
+
+    def say(c: dict) -> str:
+        mode = c.get("mode", "sun")
+        if mode == "sun":
+            return f"sun below -6 degrees at {c.get('lat')}, {c.get('lon')}"
+        if mode == "schedule":
+            return f"{c.get('night_start', '18:30')}-{c.get('night_end', '06:00')} {c.get('tz', 'UTC')}"
+        return mode
+
+    out = [f"other cameras: {say(cfg.get('default') or {'mode': 'always_day'})}"]
+    out += [f"{name}: {say(c or {})}" for name, c in (cfg.get("cameras") or {}).items()]
+    return out
+
+
 def doctor(check_cameras: bool, camera_seconds: float) -> int:
     from homeguard.runtime.hardware import probe
     from homeguard.runtime.profiles import choose, load_profiles
@@ -76,8 +94,11 @@ def doctor(check_cameras: bool, camera_seconds: float) -> int:
         from homeguard.vision.detect import load_detector_config
         for note in resolve_models(p, load_detector_config().weights_dir)[2]:
             print(f"       - models: {note}")
-        others = {k: v for k, v in p.models.items() if k != "detector_local"}
+        others = {k: v for k, v in p.models.items() if k not in ("detector_local", "detector_night")}
         print(f"       - models: {others}")
+        if p.models.get("detector_night"):
+            for text in night_routing_lines():
+                print(f"       - night: {text}")
 
     try:
         import imageio_ffmpeg

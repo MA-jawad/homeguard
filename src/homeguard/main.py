@@ -274,7 +274,7 @@ def main(argv: list[str] | None = None) -> int:
             dets: list = [None] * len(batch)
             per_frame_ms = None
             if batch and batch_detect:
-                dets, total_ms = pipeline.detector.detect_batch([b[1] for b in batch])
+                dets, total_ms = pipeline.detect_many([(c, frame, now) for c, frame, _, now in batch])
                 per_frame_ms = total_ms / len(batch)
             # 3. Everything after detection: per camera, except ReID and pose, which run once for the
             #    crops of all cameras (Pipeline.process_batch).

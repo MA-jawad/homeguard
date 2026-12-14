@@ -136,3 +136,62 @@ def test_square_crop_maps_back_to_the_frame():
     crop = cut_square(frame, -50, -50, 200, 100)              # half of it outside the frame
     assert crop.shape == (100, 100, 3)
     assert crop[10, 10, 0] == 114 and crop[60, 60, 0] == 255  # outside = grey padding, inside = frame
+
+
+# ---- day / night detector routing by the clock (no models) ---------------------------------------
+
+class _FakeDetector:
+    def __init__(self, name):
+        self.name, self.calls = name, []
+
+    def detect_batch(self, frames):
+        self.calls.append(len(frames))
+        return [self.name] * len(frames), 1.0
+
+
+def _routed_pipeline(night_cfg, with_night=True):
+    from homeguard.runtime.clock_router import routers_from_config
+    pipe = object.__new__(Pipeline)
+    pipe.detector = _FakeDetector("day")
+    pipe.clock = routers_from_config(night_cfg)
+    pipe.night_detector = _FakeDetector("night") if with_night else None
+    pipe._is_night = {}
+    return pipe
+
+
+def test_without_a_night_model_every_frame_goes_to_the_day_detector():
+    pipe = _routed_pipeline({"default": {"mode": "always_night"}}, with_night=False)
+    assert pipe.detector_for("cam", datetime(2026, 12, 14, 23, 0)) is pipe.detector
+
+
+def test_the_default_config_never_loads_the_night_model():
+    pipe = object.__new__(Pipeline)
+    pipe._setup_night("accuracy_night.pt", {"default": {"mode": "always_day"}})
+    assert pipe.night_detector is None  # every camera always_day: no second model in memory
+
+
+def test_frames_go_to_the_detector_their_camera_clock_picks_and_share_one_call_each():
+    cfg = {"default": {"mode": "always_day"},
+           "cameras": {"yard": {"mode": "schedule", "tz": "Asia/Kolkata", "night_start": "18:30", "night_end": "06:00"}}}
+    pipe = _routed_pipeline(cfg)
+    from zoneinfo import ZoneInfo
+    late = datetime(2026, 12, 14, 23, 0, tzinfo=ZoneInfo("Asia/Kolkata"))
+    noon = datetime(2026, 12, 14, 12, 0, tzinfo=ZoneInfo("Asia/Kolkata"))
+    dets, _ = pipe.detect_many([("yard", None, late), ("hall", None, late), ("yard", None, noon), ("hall", None, noon)])
+    assert dets == ["night", "day", "day", "day"]          # the unlisted hall stays on the day model
+    assert pipe.night_detector.calls == [1] and pipe.detector.calls == [3]
+
+
+def test_doctor_says_when_each_camera_gets_the_night_detector():
+    from homeguard.cli import night_routing_lines
+    lines = night_routing_lines({"default": {"mode": "always_day"},
+                                 "cameras": {"yard": {"mode": "schedule", "tz": "Asia/Kolkata"},
+                                             "gate": {"mode": "sun", "lat": 17.4, "lon": 78.5}}})
+    assert lines == ["other cameras: always_day", "yard: 18:30-06:00 Asia/Kolkata", "gate: sun below -6 degrees at 17.4, 78.5"]
+
+
+def test_the_shipped_night_config_routes_no_camera_to_night():
+    from homeguard.config import CONFIG_DIR, load_yaml
+    from homeguard.runtime.clock_router import routers_from_config
+    # Offline evaluations replay old footage with today's clock: a shipped night camera would change their results.
+    assert not routers_from_config(load_yaml(CONFIG_DIR / "night.yaml")).can_ever_be_night()

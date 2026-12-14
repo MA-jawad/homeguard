@@ -2466,6 +2466,51 @@ re-entries under new track ids are still 9 of the 10 false events). With 22 held
 two is within noise: the fine-tune is "not worse, slightly cleaner" for counting and events, not a measured gain.
 What limits these rules now is re-identification after occlusion (new track id -> a second "entry"), not detection.
 
+## Batch 2026-12, task 4: night detector on LLVIP, routed by the clock (done 2026-12-14: SHIPS)
+
+Lab PC (RTX 2000 Ada 16 GB), GPU not shared during the decision. Rule pre-registered before LLVIP arrived:
+`configs/eval/batch_2026_12.yaml` (`night_clock_router`, `llvip_split`). Training: `configs/train/night_llvip.yaml`
+(`uv run --no-sync python training/train_detector.py configs/train/night_llvip.yaml`, queue `queue_detector`), from the
+shipped day model, LLVIP visible TRAIN minus the val scenes (10,532 images, 16 scenes) + ExDark / NightOwls night list;
+val = LLVIP scenes 01 / 04 / 25 (1,493 images); 960 px, batch 2 (the GPU is shared with the owner's Ollama), 20 epochs
+at most, patience 5. 2026-12-14 12:35-18:43 (6.1 h).
+
+| Epoch | 1 | **2** | 3 | 4 | 5 | 6 | 7 |
+|---|---|---|---|---|---|---|---|
+| VAL mAP50-95 (LLVIP val scenes) | 0.4772 | **0.4965** | 0.4873 | 0.4816 | 0.4749 | 0.4893 | 0.4789 |
+| train box loss | 1.053 | 1.015 | 0.990 | 0.962 | 0.957 | 0.946 | 0.926 |
+
+Best at epoch 2; no gain in the next 5 epochs, so early stopping ended it at 7 of 20. Training loss kept falling while
+val did not: with 16 training scenes the model learns the scenes, not more about night. Epoch 2's weights are used.
+
+The decision, run once (`uv run --no-sync python training/night_clock_eval.py`, 2026-12-14 18:43-18:48, commit 024451f;
+`~/hg-data/runs/train/night_llvip/decision_clock.json`):
+
+| Check (pre-registered) | Day model | Night model | Needed | Result |
+|---|---|---|---|---|
+| (a) LLVIP TEST, person mAP50-95 (3,463 images, scenes 19-24 + 26, 8,302 people; used once) | 0.4948 | **0.5602** | night >= day + 0.05 (0.5448) | **passes (+0.065)** |
+| (b) MOT17 day, person mAP50-95 (533 frames, 12,636 people) | 0.4807 | (not run: the cameras are always_day) | routed >= day - 0.005 | passes by construction |
+| (c) router: MEVA day side, 183 clips, capture time in the file name (Indiana) | | | >= 99.5 % routed day | **passes: 182 / 183 = 99.89 %** |
+
+- LLVIP TEST at mAP50: 0.838 -> 0.933; recall 0.752 -> 0.884 at Ultralytics' chosen threshold. The gain is in people
+  found, not only in tighter boxes.
+- The one MEVA clip routed to night: `2018-03-14.07-30-04...school.G336`, sun at -6.05 degrees, i.e. 0.05 degrees
+  below the night line at dawn. By the rule's own definition it is night; it is counted as a miss anyway, as the rule
+  says the day side is all day.
+- **What this does NOT show:**
+  - The night side of the router is untested. BDD100K arrived without its time-of-day labels and GPS + time files,
+    so (c) ran on the fallback named in the rule.
+  - (b) is true because MOT17 has no capture times, so its cameras are always_day. The rule says so, but it means
+    the night model's own DAY performance was not part of the decision. It is measured, for information only, after
+    the pipeline runs (`training/night_misroute_cost.py`): what a camera loses when it is wrongly routed to night.
+  - LLVIP is one place: a campus filmed from a few fixed, high cameras, with visible-light images at night. It has no
+    indoor rooms, no IR (black-and-white) home cameras, and none of the owner's homes.
+- Shipped as `weights/accuracy_night.pt` (sha256 `1c1f35ee...`, `docs/weights_manifest.md`), named in
+  `configs/profiles.yaml` (`detector_night`, accuracy profiles only). The pipeline loads it only when some camera can be
+  night in `configs/night.yaml`. Out of the box every camera is always_day, so nothing changes until the owner gives
+  a camera its location (sun mode) or a schedule. Smoke-tested with the real weights: a scheduled camera at 23:00
+  got the night model, and an unlisted camera at the same moment got the day model.
+
 ## Compute and data, batch 2026-12 (running tally)
 
 Hours are WALL-CLOCK hours of queue jobs since the batch started (2026-12-09), read from the queues' own logs
@@ -2475,29 +2520,31 @@ frame decoding, decisions) are listed apart. Jobs often overlap and the GPU is s
 exclusive GPU time. Sizes: `du --apparent-size` of each folder under <data>/datasets and <data>/cache.
 
 <!-- TALLY:BEGIN (training/compute_tally.py) -->
-Updated 2026-12-14 12:51 (lab PC; batch started 2026-12-09).
+Updated 2026-12-14 18:52 (lab PC; batch started 2026-12-09).
 
 | GPU job (batch 2026-12) | Wall-clock hours | State |
 |---|---|---|
 | `day_x960_full` | 121.11 | includes a kill at an unknown time: upper bound |
 | `vft_fall_hn` | 13.47 | finished or paused |
+| `night_llvip` | 6.15 | finished or paused |
 | `actions_large_train` | 5.08 | finished or paused |
 | `score_actions_large` | 3.02 | finished or paused |
 | `score_fall_base` | 1.16 | finished or paused |
 | `score_fight_base` | 1.02 | finished or paused |
 | `cache_hardneg` | 0.93 | finished or paused |
 | `score_fall_hn` | 0.87 | finished or paused |
-| `night_llvip` | 0.27 | running |
 | `track_accuracy_full` | 0.17 | finished or paused |
 | `test_day_full` | 0.16 | finished or paused |
+| `night_clock_decision` | 0.08 | finished or paused |
+| `pipeline_hmdb_climb_b202612` | 0.06 | running |
 | `count_accuracy_full` | 0.04 | finished or paused |
 | `events_accuracy_full` | 0.04 | finished or paused |
 | `score_fight_base_fight_test` | 0.03 | finished or paused |
-| **GPU jobs, total** | **147.37** | |
+| **GPU jobs, total** | **153.38** | |
 
 | CPU-only job | Hours |
 |---|---|
-| `watch_incoming` | 27.26 (running) |
+| `watch_incoming` | 33.29 (running) |
 | `pause_detector_for_actions_large` | 3.65 |
 | `fetch_batch_2026_12` | 1.23 |
 | `actions_large_prep` | 0.90 |

@@ -1,5 +1,7 @@
-# Day / night routing per camera (src/homeguard/runtime/clock_router.py). NOT wired into the pipeline yet: it is
-# prepared for a night model that passes the pre-registered rule (configs/eval/batch_2026_12.yaml, night_clock_router).
+# Day / night routing per camera (src/homeguard/runtime/clock_router.py), used by the accuracy profiles: a camera
+# routed to night is looked at by the night detector (weights/accuracy_night.pt), which passed its pre-registered
+# rule on 2026-12-14 (configs/eval/batch_2026_12.yaml night_clock_router; docs/metrics.md). Other profiles: no effect.
+# Out of the box every camera is always_day, so nothing changes until you give a camera its location or a schedule.
 #
 # mode:  sun          night while the sun is > 6 degrees below the horizon at lat / lon (needs the location)
 #        schedule     night between night_start and night_end, local time (tz)
@@ -10,9 +12,15 @@
 
 default: {mode: always_day}          # a camera not listed below stays on the day model
 
-cameras:
-  replay:                            # example: replace with your camera's place (2 decimals is enough)
-    mode: schedule
-    tz: Asia/Kolkata
-    night_start: "18:30"
-    night_end: "06:00"
+cameras: {}
+# Examples (use your own camera names; "replay", the example camera of the other configs, must stay out of this list:
+# the evaluations replay old footage with today's clock and would switch to the night model in the evening):
+#   yard:                            # by the sun: give the place (2 decimals is enough)
+#     mode: sun
+#     lat: 17.39
+#     lon: 78.49
+#   gate:                            # by a fixed local schedule
+#     mode: schedule
+#     tz: Asia/Kolkata
+#     night_start: "18:30"
+#     night_end: "06:00"
