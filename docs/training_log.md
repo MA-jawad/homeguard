@@ -27,3 +27,4 @@ and are for selection only; test numbers are in `docs/metrics.md`.
 | actions_large | done | 5/30 | 2026-12-10 08:20 |  | val mean AP 0.7956 @ ep 1 | VideoMAE-large; stopped: patience |
 | decide_actions_large | done |  | 2026-12-10 11:23 | ships {"fall": false, "fight": true, "climb": true} | fall 31/35 vs 34; fight 7/8 vs 8; climb 28/30 |  |
 | night_llvip | done | 7/20 | 2026-12-14 18:43 |  | val mAP50-95 0.4965 @ ep 2 | night: from the shipped day model, LLVIP visible train + ExDark + NightOwls; stopped: training ended (all epochs, or Ultralytics' early stopping) |
+| night_clock_decision | done |  | 2026-12-14 18:48 | ships True: {"a_night_better": true, "b_day_unchanged": true, "c_router": true} | LLVIP test person mAP day 0.4948 night 0.5602 |  |
