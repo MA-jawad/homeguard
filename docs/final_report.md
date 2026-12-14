@@ -1,6 +1,6 @@
 # HomeGuard: final report
 
-_2026-11-17 (real-video results of the same day added). Every number here comes from a real run on the machine named next to it. Commands, raw files and dates for
+_2026-11-17, updated 2026-12-14 with the vacation batch (new day, night, fight and climb models; real-video re-runs). Every number here comes from a real run on the machine named next to it. Commands, raw files and dates for
 each are in [`metrics.md`](metrics.md); choices and their alternatives in [`decisions.md`](decisions.md); what each
 alert rule is and is not proven to do in [`evidence_map.md`](evidence_map.md); plain-words limits in
 [`limitations.md`](limitations.md)._
@@ -19,7 +19,7 @@ profile: a large detector and video models on a good NVIDIA GPU, a mid-size dete
 a CPU. Everything stays on the owner's machine.
 
 It started as a final-year student project and grew into something meant for a stranger to install. The code is
-Python 3.12; 319 automated tests run on CPU.
+Python 3.12; 357 automated tests run on CPU.
 
 ## 2. Architecture
 
@@ -53,7 +53,7 @@ Code layout: `src/homeguard/` (runtime, ingest, vision, events, storage, bot, ap
 
 | Profile | Chosen when | Detector and models | Measured on the lab PC |
 |---|---|---|---|
-| `accuracy` / `accuracy_cuda` | NVIDIA GPU with 12 GB+ | stock YOLO26x at 960, YOLO26x-pose, VideoMAE fall and fight models (not distributed: trained here on non-commercial data) | stock x@960 48.6 fps batch 1 (PyTorch FP16, 490 MB). Final test: one 10 fps camera processed at 2.7x real time with every model on (4.75 h of video in 1.77 h, GPU otherwise idle) |
+| `accuracy` / `accuracy_cuda` | NVIDIA GPU with 12 GB+ | YOLO26x at 960 fine-tuned here (from 2026-12-14; stock before), an LLVIP night detector for cameras set to night by the clock (off by default), YOLO26x-pose, VideoMAE fall model and VideoMAE-large fight / climb model (none distributed: trained here on non-commercial data) | stock x@960 48.6 fps batch 1 (PyTorch FP16, 490 MB). Final test: one 10 fps camera processed at 2.7x real time with every model on (4.75 h of video in 1.77 h, GPU otherwise idle) |
 | `nvidia_tensorrt` / `nvidia_cuda` | NVIDIA GPU 4 GB+ | YOLO26m at 640, YOLO26s-pose, fight GRU, fall rule (+ GRU) | YOLO26m 4.6 ms TensorRT FP16 / 5.4 ms PyTorch; 4 cameras: ~15 fps per camera (TensorRT), ~10.8 (PyTorch) |
 | `nvidia_small` | NVIDIA GPU 1.5 GB+ | YOLO26s | not benchmarked separately |
 | `cpu_openvino` / `cpu_onnx` | no NVIDIA GPU | YOLO26s / n; **detection only, no pose alerts** | YOLO26s OpenVINO 14.6 ms on 4 cores; two 1080p cameras ~5.7 fps each on 4 cores |
@@ -80,10 +80,11 @@ What the clean final test does NOT show: recall. No fall, fight, climb, crouch a
 known to happen in those clips, and the pan-tilt camera did not move that day, so the camera-motion veto and the
 camera-health rules were not exercised. 0 events in 4.75 h is compatible with a true rate up to 0.78 per hour (95 %).
 
-**On cameras unlike MEVA it is not quiet.** UCF-Crime's 6 h of normal shop, office, mall and street CCTV (run once,
-2026-11-17, every alert checked by eye): **7.3 clearly false phone alerts an hour** (6.3 of them falls from the video
-fall model, which has never seen a counter from above) and 19 false fight review items an hour. The MEVA numbers above
-hold for outdoor, mid-height cameras like MEVA's.
+**On cameras unlike MEVA it is not quiet.** UCF-Crime's 6 h of normal shop, office, mall and street CCTV (every alert
+checked by eye): **7.3 clearly false phone alerts an hour on 2026-11-17, 6.7 on 2026-12-14** (5.8 of them falls from
+the video fall model, which has never seen a counter from above). False fight review items fell from 19.3 to **2.2 an
+hour** with the batch's large video model. On Street Scene (a street seen from a few floors up) the fall model gives
+38.5 false alerts an hour. The MEVA numbers above hold for outdoor, mid-height cameras like MEVA's.
 
 ### Is it sensitive? (recall on real video)
 
@@ -94,9 +95,9 @@ hold for outdoor, mid-height cameras like MEVA's.
 | Fall, rule with the accuracy models' skeletons | 31/76 (test, seen), 13/50 (dev); 0/131 daily activities | GMDCSA-24, CAUCAFall | 2026-11-15 |
 | Bike taken | 4 ride-offs found with the accuracy models, 1 with the light ones (all checked by eye; total unknown) | MEVA test (seen) | 2026-11-15 |
 | Fight, video model | cross-validated F1 0.844 (GRU 0.687) on short YouTube clips; false review items on CCTV 14.2 → 0.75/h | Surveillance Camera Fight (5 folds); MEVA test (seen) | 2026-11-11 |
-| **Climbing** | **0 of 100 real climbing videos** (the rule); a skeleton model trained on dev found 18/30 on test but would alarm in 23 of 34 normal MEVA clips, so it is not shipped | HMDB-51 "climb", official split 1, pre-registered | 2026-11-17 |
+| **Climbing** | rule: **0 of 100 real climbing videos** (2026-11-17). Large video model (2026-12): 28/30 test climbs scored alone, **14/30 through the whole pipeline** (all 16 misses were filmed with a moving camera, which the pipeline ignores on purpose); 0 look-alikes, 0 climbing alerts in 7 h of normal video | HMDB-51 "climb", official split 1, pre-registered | 2026-11-17 / 12-14 |
 | Vandalism, stealing, burglary | **0 of 23 real crimes** by the rules meant for them; the fight model fires during about half of them under the wrong name | UCF-Crime test, pre-registered, run once | 2026-11-17 |
-| Fights and robberies (review list) | 5/5 real fights, 3/5 robberies with a struggle | UCF-Crime test | 2026-11-17 |
+| Fights and robberies (review list) | 5/5 real fights, 3/5 robberies with a struggle (2026-11-17); with the large video model 5/5 and 2/5 (2026-12-14) | UCF-Crime test | 2026-11-17 / 12-14 |
 | Crouching at a lock | no real video exists; synthetic (19/20) and one re-timed real squat (10/10) only | recall suite | 2026-11-15 |
 | Camera moved | 6/6 real pan-tilt moves alerted, 0 false | MEVA test + fresh (seen) | 2026-11-16 |
 
@@ -106,10 +107,12 @@ hold for outdoor, mid-height cameras like MEVA's.
 |---|---|---|---|
 | Detector (light), YOLO26m@640 | COCO 4-class mAP50-95 0.527; MOT17 person 0.365 | COCO val2017, MOT17 | 2026-10-30 / 11-10 |
 | Detector (accuracy), stock YOLO26x@960 | COCO 0.533; CrowdHuman 0.513; MOT17 0.410 | test sets | 2026-11-15 |
+| Detector (accuracy), YOLO26x@960 fine-tuned 30 epochs (ships) | COCO 0.566; CrowdHuman 0.645; **MOT17 0.481** (not in training) | test sets, run once after the val decision | 2026-12-14 |
 | Night detection (the same day model) | NightOwls night test 0.418 vs 0.533 on COCO by day | NightOwls half never seen before | 2026-11-15 |
-| Tracking | MOT17 static HOTA 37.4 (m@640) → 42.5 (x@960) | MOT17 train | 2026-11-10 |
+| Night detector on LLVIP (ships, clock-routed, off by default) | LLVIP night test person 0.495 (day model) → **0.560**; on day images 0.481 → 0.429 (MOT17) if a camera is wrongly routed | LLVIP test scenes, run once | 2026-12-14 |
+| Tracking | MOT17 static HOTA 37.4 (m@640) → 42.5 (x@960) → **53.4** (fine-tuned x@960); moving cameras 46.1 → 46.6 | MOT17 train | 2026-11-10 / 12-14 |
 | Line counting | daily total within 3-8 % (39 or 35 vs truth 40 or 38); 71-83 % of single crossings found | MOT17 | 2026-11-01 / 11-14 |
-| Event replay | held-out sequence: recall 82-86 %, precision 60-61 % | MOT17-02 (zones drawn before tuning) | 2026-11-14 |
+| Event replay | held-out sequence: recall 82-86 %, precision 60-61 % (2026-11-14); fine-tuned detector 77 % / 63 % vs stock x@960 82 % / 60 % (within noise; 9 of 10 false events are re-entries under a new track id) | MOT17-02 (zones drawn before tuning) | 2026-11-14 / 12-14 |
 | Face verification (optional) | LFW 99.65 % (10-fold), TAR 0.9987 at FAR 1e-5 | LFW | 2026-11-01 |
 | Identity across cameras (optional) | door face names 29 % of tracks (0.9 % wrong); body handover 16 % correct, 0.1 % wrong | MEVID (household of 4) | 2026-11-08 |
 | Crash safety | hard kill: 441/441 events kept, 0/345 clips unplayable, back in 7-9 s; simulated power cut: playable clips 0 % → ~100 % after fsync fixes | lab PC, 4 public cameras | 2026-11-06 / 11-08 |
@@ -137,7 +140,9 @@ hold for outdoor, mid-height cameras like MEVA's.
 
 | Experiment | Result | Why not shipped |
 |---|---|---|
-| Day detector fine-tune (YOLO26x@960 on COCO + CrowdHuman + MOT20, 4 epochs under a compute cap) | crowded people val +0.124 (test: CrowdHuman +0.096, MOT17 +0.063), COCO val -0.0061 | pre-registered limit was -0.005: missed by 0.0011. The owner declined to bend a written threshold for a 0.001 difference |
+| Day detector fine-tune (YOLO26x@960 on COCO + CrowdHuman + MOT20, 4 epochs under a compute cap) | crowded people val +0.124 (test: CrowdHuman +0.096, MOT17 +0.063), COCO val -0.0061 | pre-registered limit was -0.005: missed by 0.0011. The owner declined to bend a written threshold for a 0.001 difference. **Superseded 2026-12-14:** the same recipe run for all 30 epochs passed a new pre-registered rule (COCO +0.015, person +0.172 on val) and ships |
+| Fall video model with "hard negatives" (overhead street and shop footage) | false falls 96.6 → 0 / h (Street Scene), 27.8 → 3.0 (UCF normal) | real falls 74/76 → **0/76**: it learned the cameras, not the motion (2026-12-09) |
+| One VideoMAE-large for fall / fight / climb: its FALL output | 31/35 test falls | rule needed 33/35; fight and climb from it ship, fall stays on the older model (2026-12-10) |
 | Night detectors, four attempts (ExDark; ExDark + COCO; head-only / early stop / brightness-routed; YOLO26x on ExDark + NightOwls: night-only, mixed, routed) | best on the clean night test: 0.418 → 0.532 | every one lost more day accuracy than the limit (night-only -0.214, mixed -0.0146 vs -0.01, routed -0.033) |
 | Body ReID fine-tuned on Market-1501 | Market mAP 43 → 77 (in-domain) | on other cameras (MEVID) strangers got a family name 0.6 → 4.4 % of the time |
 | Largest face pack (antelopev2) | equal on clean LFW | worse on small and blurred faces (16 px: 0.78 vs 0.93) |
@@ -148,17 +153,43 @@ hold for outdoor, mid-height cameras like MEVA's.
 | Night model routed by image brightness (2026-11-17, after the owner overrode the per-photo day rule for routing) | night +0.062 | a new pre-registered rule failed on 3 of 4 points: dim indoor cameras are routed to "night" 33-100 % of the day |
 | Climbing skeleton GRU trained on HMDB-51 | real climbs 0/30 -> 18/30 on test | alarms in 23 of 34 normal MEVA clips |
 
-Training compute: 65.9 GPU-hours of training, of which 13.0 (20 %) produced a model that ships (the two video
-models); the rest bought the knowledge that those models should not ship. All jobs, evaluations included: 89.2 GPU
-job-hours on one RTX 2000 Ada (metrics.md, "Compute and data used").
+Training compute: 65.9 GPU-hours of training up to 2026-11-17, of which 13.0 (20 %) produced a model that ships (the
+two video models); the rest bought the knowledge that those models should not ship. All jobs, evaluations included:
+89.2 GPU job-hours on one RTX 2000 Ada (metrics.md, "Compute and data used"). The December batch: 157.9 wall-clock
+hours of GPU jobs (day detector at most 121.1, fall candidate 13.5, night 6.2, large video model 5.1; the rest
+evaluations); 132.3 of the 145.8 training hours went into models that ship (metrics.md, running tally).
+
+## 6b. Where this works and where it does not (2026-12-14)
+
+What the evidence supports, in one place. "Works" means measured on real video that was not used to tune it.
+
+| Situation | Works? | Evidence |
+|---|---|---|
+| Outdoor camera at mid height (a driveway, a yard, a campus path), by day | **yes, quiet**: 0 phone alerts in 4.75 h of clean final test; 0.13 false / h on seen MEVA | MEVA final test, 2026-11-16 |
+| Counting people across a line on a fixed camera | **yes**, daily totals within 3-8 %; single crossings 34 of 40 found with the accuracy detector | MOT17, 2026-11-14 / 12-14 |
+| Following people on a fixed camera | **yes**, clearly better since December (HOTA 42.5 → 53.4) | MOT17 static, 2026-12-14 |
+| A fight in view | **found** (5/5 real fights) as a review item, 2.2 false reviews / h on busy indoor CCTV | UCF-Crime test, 2026-12-14 |
+| A parked bike ridden away in plain view | **found** (4 real ride-offs on MEVA); total recall unknown | MEVA, 2026-11-15 |
+| A camera turned or covered | **found** (6/6 real moves) | MEVA, 2026-11-16 |
+| Someone climbing, on a fixed camera | **partly**: 3/3 fixed-camera sport climbs and 11/27 moving-camera ones; never tested on a gate or wall at a home | HMDB-51, 2026-12-14 |
+| A fall in a room at eye level | **found** (74/76) but lying down / sitting also flags (9/81) | GMDCSA-24, 2026-11-11 |
+| Any camera that looks DOWN (shop counter, office ceiling, a street from a few floors up, fisheye) | **no: noisy**: the video fall model fires 6-38 times an hour | UCF-Crime, Street Scene, 2026-12-14 |
+| Burglary, stealing, vandalism | **no**: 0/23 by their rules; the fight model sometimes fires during them under the wrong name | UCF-Crime, 2026-12-14 |
+| Night | **not proven at a home**: a better night model exists (LLVIP +0.065), used only for cameras given a location or schedule; router night side untested | LLVIP, 2026-12-14 |
+| A camera on the move (pan-tilt, hand-held) | **by design silent** for skeleton and video rules while it moves (veto); camera-moved alerts instead | MEVA G339, HMDB "cm" clips |
+| CPU-only machine | **detection, tracking, counting and zone rules only**; no pose-based alerts | lab PC benchmarks, 2026-11 |
+| Recognising family by face | **at the door, close up** (29 % of tracks named, 0.9 % wrong); not across a yard | MEVID, 2026-11-08 |
 
 ## 7. Known gaps
 
-1. **Climbing, burglary, theft and vandalism are not detected on real video** (0/100 climbs, 0/23 crimes), and
-   crouching at a lock has no real video at all.
-1b. **Noisy on indoor and overhead cameras:** ~7 false phone alerts an hour on UCF-Crime's normal videos.
-2. **Night is unproven.** Night detection is the day model's (0.42 vs 0.53 by day) and no night CCTV video was tested.
-3. **Fight recall on real CCTV is unknown**; fights go to a review list, never to the phone.
+1. **Burglary, theft and vandalism are not detected on real video** (0/23 crimes by their rules), and crouching at a
+   lock has no real video at all. Climbing: 14/30 real (sport) climbs through the pipeline, none on CCTV.
+1b. **Noisy on indoor and overhead cameras:** ~6.7 false phone alerts an hour on UCF-Crime's normal videos and 38 an
+   hour on a street seen from above, nearly all from the video fall model.
+2. **Night is only half proven.** The LLVIP night model is better at night (0.495 → 0.560 on one campus), but the
+   router's night side is untested, the model is off until a camera is configured, and no night home-CCTV video was
+   tested.
+3. **Fight recall on real CCTV rests on 5-8 videos**; fights go to a review list, never to the phone.
 4. **The video fall model flags 11 % of daily activities** (lying down, sitting) on the indoor test set.
 5. **A real event during a camera move is not reported** (the veto holds alerts back for 3 s after it moves).
 6. **The two latest rule fixes** (climbing needs the hips to rise; people inside a vehicle are ignored) are validated on
@@ -173,8 +204,9 @@ draft requests are in [`data_requests.md`](data_requests.md).
 
 ## 8. Data
 
-18 public datasets, 152 GB on disk; the largest are MEVID 28 GB, MEVA 25 GB, CrowdHuman 21 GB, COCO train 19 GB,
-NightOwls 18 GB. Licences and what may be shown are in [`licenses.md`](licenses.md); several are non-commercial,
+21 public datasets (COCO and MEVA in several folders), 479 GB on disk on 2026-12-14 including derived training
+copies (152 GB on 2026-11-16); the largest are UCF-Crime 192 GB (97 GB videos + 95 GB downloaded archives, which could
+be deleted), Street Scene 92 GB, XD-Violence 33 GB (partial, unused), MEVID 28 GB, MEVA 25 GB, CrowdHuman 21 GB. Licences and what may be shown are in [`licenses.md`](licenses.md); several are non-commercial,
 which is why the models trained on them stay on the lab PC. No home footage, family photos or face embeddings were
 ever stored on the shared lab PC; face features were tested on public data only.
 

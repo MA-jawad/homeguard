@@ -2,7 +2,7 @@
 
 Read this before you install. It is written for a home owner, not a developer. Every number comes from a measured run
 (`docs/metrics.md`, with the machine, command and date); "not tested" means nobody has tried it yet, so it is unknown,
-not broken. Last checked: 2026-12-09 (climbing, bike-taken and vandalism rules made experimental: review list only).
+not broken. Last checked: 2026-12-14 (new day, night, fight and climb models in the GPU profile; real-video re-runs).
 
 ## The short version
 
@@ -33,8 +33,8 @@ not broken. Last checked: 2026-12-09 (climbing, bike-taken and vandalism rules m
 - Needs an NVIDIA GPU with 12 GB or more, chosen automatically. Measured on one GPU only (RTX 2000 Ada 16 GB); about 4
   cameras. Everything below the line "light profiles" still applies to the other profiles.
 - Its best parts are **models trained on this PC that are not in the download** (non-commercial training data and
-  backbones): the video fight / fall models (the fine-tuned detector missed its ship rule, so the detector is the
-  public yolo26x for everyone). A new install gets the public yolo26x and
+  backbones): the fine-tuned detector, the night detector and the video fight / fall / climb models. A new install
+  gets the public yolo26x and
   yolo26x-pose and falls back to the rules and GRUs, and says so at start-up and in `homeguard doctor`.
 - The video models also need the optional `train` dependency group (`uv sync --group train`).
 - **Fall (video model):** found 74 of 76 real falls on unseen videos, but also raised an alarm on **9 of 81 normal
@@ -57,13 +57,17 @@ not broken. Last checked: 2026-12-09 (climbing, bike-taken and vandalism rules m
   been tuned around. Then the clean test on footage nobody had seen (4.75 hours, run once on 2026-11-16, with the two
   rule fixes): 0 phone alerts and 0 review items. Nothing alarming happened in that footage either, so it shows the
   system stays quiet on a normal day; it does not show that it would catch an intruder.
-- **The detector is the public yolo26x, by day and by night.** A detector trained here saw crowded people clearly
-  better but lost a hair too much on everyday objects for the limit fixed beforehand, and was not shipped. Three
-  night detectors were better at night and worse by day, and were not shipped either. So night detection is the day
-  model's: clearly weaker than by day.
-- **Fight (video model):** about 0.75 review items per hour on unseen normal CCTV (light profile: 14 per hour), and
-  0.4 per hour on four more days (the same as the light profile there); still review-only, and never tested on real
-  CCTV fights.
+- **The detector (from 2026-12-14) is a yolo26x trained here** for 30 epochs: on unseen street frames it finds people
+  clearly better (MOT17 0.410 -> 0.481) and tracking on fixed cameras improved a lot, but line counting and zone
+  events barely changed (the errors left are people lost behind others and picked up again under a new number).
+- **Night: a better night detector exists but is OFF until you switch it on per camera** (`configs/night.yaml`: give
+  the camera its location, or a night schedule such as 18:30-06:00). It is chosen by the clock, never by how dark the
+  picture is. At night it finds people clearly better (0.495 -> 0.560 on one public campus at night), but a camera
+  set up wrongly loses day accuracy with it (0.481 -> 0.429 on street frames), and it was never tested on a real
+  home camera at night or on black-and-white infrared images.
+- **Fight (video model, from 2026-12-10 the large one):** 2.2 false review items per hour on 6 hours of busy shop and
+  office CCTV (19.3 with the previous model) while all 5 real test fights were still listed. Review-only, never on
+  your phone.
 - **Larger models did not help everywhere:** the largest face model was worse on small and blurred faces, and body
   recognition fine-tuned on public data gave strangers family names 7 times more often, so both stay as before.
 
@@ -79,16 +83,21 @@ not broken. Last checked: 2026-12-09 (climbing, bike-taken and vandalism rules m
 
 - **On busy indoor cameras the GPU profile raises many false alarms.** On 6 hours of ordinary shop, office, mall and
   street CCTV (UCF-Crime's normal videos) it sent about 7 false alerts an hour to the phone, mostly "falls" of people
-  seen from above at a counter, and listed 19 false "fights" an hour. On the campus footage it was tuned and tested on
+  seen from above at a counter (re-measured 2026-12-14: 6.7 an hour), and listed 19 false "fights" an hour (2.2 since
+  the December fight model). On the campus footage it was tuned and tested on
   it was near zero. Expect the campus numbers only from cameras like those: outdoor, mid-height, not looking down.
 - **A camera that looks down makes the GPU profile's fall model cry wolf.** From a few floors up over a street it
-  raised a false fall alert every two minutes (Street Scene, 33 in an hour). Mount cameras at head height or above a
+  raised a false fall alert every two minutes (Street Scene, 33 in an hour; 40 on 2026-12-14). Mount cameras at head height or above a
   door, not looking straight down, or use the light profiles, whose fall rule raised no such alerts.
-- **Climbing is not detected on real video.** 0 of 100 real climbing clips (HMDB-51). It has never caught a real climb.
-  Since 2026-12-09 it is marked **experimental**: its events go to the review list, never to your phone.
+- **Climbing: half, and only on sport footage.** The skeleton rule caught 0 of 100 real climbing clips (HMDB-51). The
+  GPU profile's video model (from 2026-12-10) caught 14 of 30 unseen climbing clips through the whole system, and
+  raised no climbing alert on look-alikes or in 7 hours of normal CCTV. The clips it missed were all filmed with a
+  moving camera, which the system ignores on purpose. Nobody has tested it on someone climbing a gate or wall at a
+  home. It stays **experimental**: review list only, never your phone.
 - **Burglary, theft and vandalism are not recognised.** 0 of 23 such real crimes were reported by the rules meant
   for them. The bike-taken and vandalism rules are marked **experimental** (review list only) since 2026-12-09. A fight alert sometimes appears during them, under the wrong name.
-- **Real fights do reach the review list** (5 of 5), and so do robberies with a struggle (3 of 5).
+- **Real fights do reach the review list** (5 of 5), and so do robberies with a struggle (3 of 5; 2 of 5 with the
+  December fight model).
 
 ## Alerts, feature by feature
 
@@ -98,9 +107,9 @@ not broken. Last checked: 2026-12-09 (climbing, bike-taken and vandalism rules m
 | **Loitering** | Counts time in a zone. Cannot judge intent: a neighbour chatting at your gate for a minute is "loitering". Sent in the daily digest, not instantly. |
 | **Fall** | Caught 28 of 76 real falls on unseen videos (0 false alarms on 81 daily-life clips). Misses falls **toward or away from the camera**, slow collapses, and falls where the person is soon hidden. Not tested outdoors or at night. A slow lie-down on a sofa can trigger it if a learned fall model is present (17 of 40 synthetic lie-downs); draw an `exclude_zones` zone around beds and sofas. The learned fall model is **not included** in the download: a new install uses the simpler rule only. |
 | **Crouching at a door** | **Never tested on a real crouch at a lock** (no public video exists). Proven only to fire on synthetic figures and one re-timed real squat, and to stay quiet on people sitting. |
-| **Climbing a wall or gate** | **Caught 0 of 100 real climbing videos** (HMDB-51, 2026-11-17). Works only on stick figures and edited skeletons. Treat it as not working. **Experimental: review list only.** |
+| **Climbing a wall or gate** | Skeleton rule (all profiles): **caught 0 of 100 real climbing videos** (HMDB-51, 2026-11-17); treat it as not working. GPU profile's video model: 14 of 30 unseen sport-climbing clips through the whole system, none on a fixed home camera tested. **Experimental: review list only.** |
 | **Bike or motorbike taken** | Real ride-offs caught on footage (1 with the light models, 4 with the accuracy models, nobody knows how many there were in total); it cannot tell the owner from a thief. A real theft where the bike is carried off was never filmed. Motorbikes and night not tested. **Experimental: review list only** (0 of 18 real burglaries / thefts on UCF-Crime). |
-| **Fighting** | **Not reliable.** It goes to a review list on the dashboard and never to your phone. On unseen footage both items it listed were false (two people walking side by side). |
+| **Fighting** | Goes to a review list on the dashboard, never to your phone. Light profiles: **not reliable** (on unseen footage both items listed were false). GPU profile: 5 of 5 real CCTV fights listed, 2.2 false items an hour on busy indoor cameras. |
 | **Vandalism** | **Caught 0 of 5 real vandalism videos** (UCF-Crime). It only looks for fast arm movement ON a vehicle or a marked zone; smashing a shop window or a fridge is not that. People inside a vehicle are ignored. **Experimental: review list only.** |
 | **Running at night** | Not tested at night. |
 | **Camera covered / moved / offline** | Covering and power loss were tested in code only, not with a real camera. A camera nudged slightly may not be noticed. |
@@ -131,10 +140,9 @@ not broken. Last checked: 2026-12-09 (climbing, bike-taken and vandalism rules m
 - Something standing in front of a counting line (a pillar, a bush, a parked car): counts fell from 38 to 22 of 40.
 - The camera knocked a few degrees after you drew zones: about a third of line crossings and alerts lost; redraw.
 - Rain and sensor noise: people's tracks break more often (ID switches nearly doubled); counts barely change.
-- A dark scene without IR: about 10 % more people missed. A night-tuned detector was tried four times (the last
-  time with a big model and 16,000 night images) and rejected each time because it made daytime detection worse than
-  the limit fixed beforehand. On night footage it had never seen, the best of them scored 0.53 against the shipped
-  model's 0.42: the gain is real, and you do not get it.
+- A dark scene without IR: about 10 % more people missed. Four night-tuned detectors were rejected in November
+  because they made daytime detection worse. Since 2026-12-14 a fifth one (LLVIP) is used only at night, by the clock,
+  for cameras you set up in `configs/night.yaml`; out of the box you do not get it.
 - A low-resolution stream (640 px wide) costs little.
 
 ## Storage and reliability

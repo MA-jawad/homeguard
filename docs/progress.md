@@ -2,7 +2,7 @@
 
 Short status for reading on a phone. Detailed numbers: `docs/metrics.md`; choices: `docs/decisions.md`.
 
-_Last update: 2026-12-14 23:24 (tasks 1-4 done; task 2 pipeline runs done; queues idle; end-of-batch write-up next)_
+_Last update: 2026-12-14 23:29 (batch 2026-12 done: end-of-batch report below; queues idle)_
 
 ## Long jobs: how they run, how to restart them (read this first)
 
@@ -72,7 +72,7 @@ Pushed history is never rewritten (other clones would break), so the corrections
 | `20e040b` (2026-11-08) | "Power cut (simulated): database survives, clips mostly do not" | **Its clip numbers were wrong** ("31-49 % of events keep a clip"). The simulator dropped every file call that strace splits over two lines (common with several threads), so it under-counted losses; with the parser fixed, the same code keeps 0 % in the worst case (67-81 of ~160 events in the typical ext4 case). | `5ef49c3`: parser fixed and tested, before/after re-run with the same simulator (0/157 -> 146/146), correction noted in `docs/metrics.md`. |
 | `6a7cd8d` (2026-11-08) | "Fall recall on the held-out set ... 27/76 -> shipped 28/76" | Correct, but the shipped fall model is NOT in the repository or the download (weights stay out of git), so a fresh install uses the rule alone (27/76). | `docs/limitations.md`, start-up log line (`182106f`). |
 
-## Batch 2026-12: long trainings over the vacation (in progress, started 2026-12-09)
+## Batch 2026-12: long trainings over the vacation (done 2026-12-14, started 2026-12-09)
 
 Pre-registered before any training: `configs/eval/batch_2026_12.yaml` (commit d08ddc6). Live state:
 `uv run --no-sync python training/start_background.py --status`; GPU hours / sizes: `docs/metrics.md` (running tally).
@@ -82,7 +82,7 @@ Pre-registered before any training: `configs/eval/batch_2026_12.yaml` (commit d0
 2. Fall model with overhead hard negatives: never started -> task 1 of this batch (training queued).
 3. Clock-based night router: never started -> done (task 4): code + tests, wired into the accuracy profiles 2026-12-14 with the night model that passed its rule (off until a camera gets a location or schedule).
 4. Dataset loaders (LLVIP etc.): never started -> LLVIP loader + split + incoming watcher written (task 4), no data yet.
-5. "Where this works and where it does not" section: never started; to be written at the end of this batch from its results.
+5. "Where this works and where it does not" section: never started -> done (2026-12-14): `docs/final_report.md` section 6b.
 Why: the session that was given that batch ended before it started; nothing was lost, nothing was half-done.
 
 | Task | State (2026-12-14 23:24; rows 2-4 updated, row 1 as at 2026-12-10 11:33) |
@@ -95,8 +95,36 @@ Why: the session that was given that batch ended before it started; nothing was 
 | incoming data (2026-12-14) | **Checked and unpacked** (every zip member's CRC-32 checked, only passing files kept; 00:47-01:22 at idle disk priority, detector speed unchanged at 4.4 it/s). BDD100K: 100,000 images + 2,000 frames, **no labels / info files**, so the router check cannot use it (fallback as pre-registered). CamNuvem: 4 parts merged, 973 files, test labels present for all 49 robbery test videos; its 49 normal test videos are UCF-Crime's normal test videos re-encoded. XD-Violence: 2 of 6 archives whole; 4 cut short (the watcher kept their 98 whole videos): 1,853 of 3,954 train and 49 of 800 test videos. The watcher had stopped 00:41-00:47 so it would not unpack unchecked archives; it now verifies, salvages, and re-takes a same-named file of a new size. Nothing is trained or measured on these three until a rule is pre-registered |
 | 6 tally + checklist | done (re-run `training/compute_tally.py` as results land) |
 
-Commits: d08ddc6 pre-registration and task 1 machinery, 816b0a8 hard negatives + scorer, 0dbc4ca housekeeping,
-0d049c2 task 2 trainer + GPU hand-over, 923b295 night preparation, then this tally.
+**End-of-batch report (2026-12-14 23:29).** All four model questions answered by rules written before training:
+
+| Task | Result | Ships? |
+|---|---|---|
+| 1 fall + hard negatives | false falls down sharply, but real falls 74/76 -> 0/76 | **no** |
+| 2 VideoMAE-large fall / fight / climb | fight and climb pass, fall 31/35 (needed 33); through the pipeline: fight reviews on normal CCTV 19.3 -> 2.2 / h (fights 5/5, robbery 3/5 -> 2/5), climbs 0/30 -> 14/30, falls on cameras looking down unchanged (Street Scene 33 -> 40, UCF normal 38 -> 35) | **fight, climb** |
+| 3 day detector, 30 epochs | MOT17 person 0.410 -> 0.481, static tracking HOTA 42.5 -> 53.4; counting 33 -> 34 / 40, events within noise | **yes** |
+| 4 night (LLVIP + clock router) | LLVIP test person 0.495 -> 0.560 (+0.065, needed +0.05); router day side 182 / 183; night side untested; off by default | **yes** |
+| 5 housekeeping | climbing / bike / vandalism experimental, weights manifest, figures | done |
+| 6 tally + checklist | 157.9 GPU job-hours this batch (training 145.8, of which 132.3 in shipped models) | done |
+| incoming data | LLVIP used; BDD100K without labels / info; CamNuvem merged, test labels present; XD-Violence partial (1,853 / 3,954 train, 49 / 800 test) | recorded |
+
+Written up: `docs/metrics.md` (every number), `docs/decisions.md`, `docs/concepts/vacation_batch_2026_12.md`
+(10 interview Q&As), `docs/final_report.md` (updated, new section 6b), `docs/limitations.md`, `docs/evidence_map.md`,
+README status table. Tests: 357 passed. Queues idle (only the incoming watcher runs).
+
+Open, for you to decide: BDD100K's `bdd100k_info.zip` + `bdd100k_labels_release.zip` would test the router's night
+side (data_requests.md); the video fall model on cameras looking down is the largest false-alarm source and has no
+candidate fix yet; CamNuvem robbery recall needs a rule written first; `ucf_crime/downloads` (95 GB of archives) can
+be deleted once you no longer want to re-extract.
+
+Commits of this batch (45 automatic "Training log" commits not listed):
+d01f8d8 weights ignored + manifest re-check · d08ddc6 pre-registration · 816b0a8 task 1 / 3 machinery ·
+0dbc4ca housekeeping · 0d049c2 task 2 trainer + GPU hand-over · 923b295 night preparation · 543af4f tally + task 2
+decision script · c53b21e queues as systemd --user services · 5a5f46b label cache fix · b40be86 task 1 trained ·
+e52cd2e detector protected from systemd-oomd · eb2bd94 task 1 done (not shipped) · d1bc719 label caches separate ·
+3aa3d1a fight baseline · 5e89c39 / 56c28f1 status · 51826f5 task 2 done · c081ae5 follow-ups queued · 1ec8b3c tally
+fix · 1e98c5b LLVIP checked · 0665940 CRC-checking watcher · 1052322 incoming data unpacked · 5aef97d task 3 ships ·
+846fe43 tracking · f00120a progress · 28dc6d3 counting + events · d326aa0 night ships · dd15882 / 2b933f9 progress ·
+1aab764 Street Scene + concepts draft · b72d52f pipeline runs done + misroute cost · then this report.
 
 ## Check 2026-12-09: weights and large files in the repo (done 2026-12-09)
   - [x] `weights/yolo26n.pt` in the repo folder: never tracked, never in any commit (`*.pt` was already ignored); same

@@ -26,11 +26,11 @@ Measured on public footage only (no home has been tested). Details per rule: **[
 | Falls | yes | 28 of 76 real falls (light profiles, 0 false on 81 daily-life clips); 74 of 76 with the GPU video model, which also flags 9 of those 81 clips |
 | A bike taken | yes, a few | 4 real ride-offs found on public footage; a real theft was never filmed. **Experimental: review list only** |
 | Camera moved | yes | 6 of 6 real moves of a pan-tilt camera |
-| Fighting | partly | 5 of 5 real fights reach the review list (UCF-Crime), but so do ~19 normal scenes an hour on busy indoor cameras; **never sent to your phone** |
+| Fighting | partly | 5 of 5 real fights reach the review list (UCF-Crime); with the GPU profile's December model ~2 normal scenes an hour on busy indoor cameras do too (light profiles: many more); **never sent to your phone** |
 | Burglary, theft (other than a bike), vandalism | **no** | 0 of 23 real crimes caught by the rules meant for them (UCF-Crime). Vandalism rule: **experimental, review list only** |
-| **Climbing** | **tested, does not work** | 0 of 100 real climbing videos (HMDB-51). **Experimental: review list only** |
+| **Climbing** | GPU profile: half, on sport footage | skeleton rule 0 of 100 real climbing videos (HMDB-51); the GPU profile's video model 14 of 30 unseen clips through the whole system, none on a home camera tested. **Experimental: review list only** |
 | Crouching at a lock | no | no public real video exists; stick figures only |
-| **Night** | **no** | night detection is the day model's (0.42 vs 0.53 mAP on photos); no night CCTV video tested |
+| **Night** | not proven at home | GPU profile: a night detector (people 0.495 -> 0.560 at night on LLVIP) used per camera by the clock, **off until you configure it** (`configs/night.yaml`); other profiles: the day model; no night home-CCTV video tested |
 | Covered / offline camera | no | unit tests only |
 
 ## Demo
