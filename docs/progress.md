@@ -2,7 +2,7 @@
 
 Short status for reading on a phone. Detailed numbers: `docs/metrics.md`; choices: `docs/decisions.md`.
 
-_Last update: 2026-12-14 19:10 (task 4 done: night model SHIPS, clock-routed; task 2 pipeline run 1 of 3 in)_
+_Last update: 2026-12-14 18:57 (task 4 done: night model SHIPS, clock-routed; task 2 pipeline run 1 of 3 in)_
 
 ## Long jobs: how they run, how to restart them (read this first)
 
@@ -85,7 +85,7 @@ Pre-registered before any training: `configs/eval/batch_2026_12.yaml` (commit d0
 5. "Where this works and where it does not" section: never started; to be written at the end of this batch from its results.
 Why: the session that was given that batch ended before it started; nothing was lost, nothing was half-done.
 
-| Task | State (2026-12-14 19:20; rows 3-4 updated, 1-2 as at 2026-12-10 11:33) |
+| Task | State (2026-12-14 18:57; rows 2-4 updated, 1-2 as at 2026-12-10 11:33) |
 |---|---|
 | 1 fall + hard negatives | **done, NOT shipped** (22:35, pre-registered rule): fall alarms/h 27.84 -> 3.00 (UCF normal), 96.59 -> 0.00 (Street Scene), 2.22 -> 0.00 (MEVA), but GMDCSA-24 falls 74/76 -> 0/76 and CAUCAFall cross-validation 48/50 -> 43/50 with 44/50 daily activities flagged: it learned the camera, not the fall (metrics.md). Shipped fall model unchanged |
 | 2 VideoMAE-large, 4 classes | **done** (2026-12-10 11:23): ships for FIGHT (7/8 test videos, false fight alarms 15.11 -> 2.65/h pooled) and CLIMB (28/30 HMDB test climbs, 0/150 look-alikes, 0 false alarms in 14.7 h); NOT for fall (31/35 vs 34/35). Wired into the accuracy profiles; fight and climb still go to the review list. Pipeline-level re-run queued (pre-registered in batch_2026_12.yaml `pipeline_level`): HMDB climb test, Street Scene, UCF-Crime test with `--tag b202612`, after the detector and its follow-ups (they do not fit on the GPU together next to Ollama) **Pipeline runs (2026-12-14, `--tag b202612`):** HMDB-51 climb TEST through the whole accuracy pipeline 0/30 (2026-11-17) -> **14/30**, look-alikes still 1 false alert in 150 (the same handstand clip, a FALL alert, fall model unchanged); all 16 alerts checked by eye (15 real climbs, 1 handstand). All 16 misses are moving-camera clips (camera-motion veto); Street Scene dev and UCF-Crime test running |
