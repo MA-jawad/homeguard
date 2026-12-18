@@ -836,3 +836,11 @@ Pre-registration: `configs/eval/batch_2026_12.yaml`, committed before training a
   split lists (`Anomaly_Train.txt`, `Anomaly_Test.txt`), the temporal annotation and every `.sha256` record, because
   `training/video_score.py`, `video_finetune.py` and `train_actions_large.py` read them from that folder. Re-extracting
   needs a fresh download, which the recorded checksums can verify.
+
+### 2026-12-19: The clock router's night side passes on BDD100K; nothing changes
+
+- Rule (c) on BDD100K val as pre-registered: 97.88 % (needed 97 %); daytime 99.30 %, night 95.98 %. The night model
+  was already shipped behind the clock (2026-12-14, on the fallback's day-side check), so the result confirms that
+  decision and changes no setting: every camera stays always_day by default.
+- Not done because of it: the -6 degree line is not moved and brightness confirmation is not switched on, although
+  most misses are twilight. Either would be tuned on this test set; a change there needs its own split.

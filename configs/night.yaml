@@ -9,6 +9,8 @@
 #        always_night always the night model (e.g. an IR-only camera)
 # confirm_brightness (sun mode): inside the twilight band (sun -6 to +3 degrees) a dark picture switches early and a
 # bright one stays day. Brightness never decides on its own.
+# Tested 2026-12-19 on BDD100K val (sun mode, no brightness): right for 97.88 % of 9,182 dash-cam images (day 99.30 %,
+# night 95.98 %); most misses are the half hour after sunset, still "day" by the -6 degree line (docs/metrics.md).
 
 default: {mode: always_day}          # a camera not listed below stays on the day model
 

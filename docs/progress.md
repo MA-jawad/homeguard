@@ -2,7 +2,7 @@
 
 Short status for reading on a phone. Detailed numbers: `docs/metrics.md`; choices: `docs/decisions.md`.
 
-_Last update: 2026-12-19 00:42 (follow-ups 2026-12-19: fall as review, BDD100K router test, clean-up; runs going)_
+_Last update: 2026-12-19 01:06 (follow-ups 2026-12-19: router night side PASSES 97.88 %; fall runs going)_
 
 ## Long jobs: how they run, how to restart them (read this first)
 
@@ -78,7 +78,7 @@ Pre-registered first (`configs/eval/batch_2026_12.yaml`: `bdd100k_router_test`, 
 
 | # | Item | Status |
 |---|---|---|
-| 1 | BDD100K info + labels: the router's night side, rule (c) >= 97 % on BDD100K val | `training/router_bdd100k.py` queued in queue_data (waits for both zips); arrived in ~/Downloads, hard-linked into incoming; the watcher unpacks them (fixed first: both zips hold `100k/val/<video>.json`, so the second now gets its own folder) |
+| 1 | BDD100K info + labels: the router's night side, rule (c) >= 97 % on BDD100K val | **done 01:03: PASSES, 97.88 %** (8,987 / 9,182; daytime 99.30 %, night 95.98 %; 818 left out as pre-registered). Most misses are twilight labelled night; the 4 most extreme misses are wrong labels (checked by eye). No setting changed (decisions.md) |
 | 2 | Fall: REVIEW on every camera, instant only on cameras marked `view: eye_level` (zones.yaml) | code done (rules.yaml, eval rules, doctor line, tests); runs queued in `queue_actions`: Street Scene, UCF-Crime, MEVA after + before |
 | 3 | CamNuvem robbery rule: skipped | done: decisions.md 2026-12-19 (49 robbery videos the only new evidence, its normals are UCF's, the fight model already lists struggles, a rule fitted to one set needs its own split) |
 | 4 | UCF-Crime archives deleted | done 2026-12-19 00:36: the 7 zips (95 GB) removed after file counts and bytes matched the extracted folders exactly; the split lists, annotations and `.sha256` records stay (the code reads them). Free on / : 343 GiB -> 438 GiB (BDD100K info still unpacking) |

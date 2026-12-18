@@ -62,7 +62,8 @@ not broken. Last checked: 2026-12-14 (new day, night, fight and climb models in 
   events barely changed (the errors left are people lost behind others and picked up again under a new number).
 - **Night: a better night detector exists but is OFF until you switch it on per camera** (`configs/night.yaml`: give
   the camera its location, or a night schedule such as 18:30-06:00). It is chosen by the clock, never by how dark the
-  picture is. At night it finds people clearly better (0.495 -> 0.560 on one public campus at night), but a camera
+  picture is. The clock is right about day or night for 98 of 100 dash-cam pictures (BDD100K, 97.88 %); its misses
+  are mostly the half hour after sunset, which it still calls day. At night it finds people clearly better (0.495 -> 0.560 on one public campus at night), but a camera
   set up wrongly loses day accuracy with it (0.481 -> 0.429 on street frames), and it was never tested on a real
   home camera at night or on black-and-white infrared images.
 - **Fight (video model, from 2026-12-10 the large one):** 2.2 false review items per hour on 6 hours of busy shop and

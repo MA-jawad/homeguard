@@ -175,7 +175,7 @@ What the evidence supports, in one place. "Works" means measured on real video t
 | A fall in a room at eye level | **found** (74/76) but lying down / sitting also flags (9/81) | GMDCSA-24, 2026-11-11 |
 | Any camera that looks DOWN (shop counter, office ceiling, a street from a few floors up, fisheye) | **no: noisy**: the video fall model fires 6-38 times an hour | UCF-Crime, Street Scene, 2026-12-14 |
 | Burglary, stealing, vandalism | **no**: 0/23 by their rules; the fight model sometimes fires during them under the wrong name | UCF-Crime, 2026-12-14 |
-| Night | **not proven at a home**: a better night model exists (LLVIP +0.065), used only for cameras given a location or schedule; router night side untested | LLVIP, 2026-12-14 |
+| Night | **not proven at a home**: a better night model exists (LLVIP +0.065), used only for cameras given a location or schedule; router right on 97.88 % of BDD100K val (night 95.98 %, 2026-12-19) | LLVIP, 2026-12-14 |
 | A camera on the move (pan-tilt, hand-held) | **by design silent** for skeleton and video rules while it moves (veto); camera-moved alerts instead | MEVA G339, HMDB "cm" clips |
 | CPU-only machine | **detection, tracking, counting and zone rules only**; no pose-based alerts | lab PC benchmarks, 2026-11 |
 | Recognising family by face | **at the door, close up** (29 % of tracks named, 0.9 % wrong); not across a yard | MEVID, 2026-11-08 |
@@ -186,9 +186,10 @@ What the evidence supports, in one place. "Works" means measured on real video t
    lock has no real video at all. Climbing (review-only): 14/30 is HMDB-51 sport-climbing footage (walls, bouldering, poles, rock), not wall or fence intrusion; all 16 misses are moving-camera clips the pipeline ignores by design; 3/3 fixed-camera climbs were found. No intrusion-climbing footage has been tested.
 1b. **Noisy on indoor and overhead cameras:** ~6.7 false phone alerts an hour on UCF-Crime's normal videos and 38 an
    hour on a street seen from above, nearly all from the video fall model.
-2. **Night is only half proven.** The LLVIP night model is better at night (0.495 → 0.560 on one campus), but the
-   router's night side is untested, the model is off until a camera is configured, and no night home-CCTV video was
-   tested.
+2. **Night is only half proven.** The LLVIP night model is better at night (0.495 → 0.560 on one campus) and the
+   clock router picks day or night correctly for 97.88 % of BDD100K val dash-cam images (night 95.98 %, mostly
+   twilight that annotators called night; 2026-12-19), but the model is off until a camera is configured, and no
+   night home-CCTV video was tested.
 3. **Fight recall on real CCTV rests on 5-8 videos**; fights go to a review list, never to the phone.
 4. **The video fall model flags 11 % of daily activities** (lying down, sitting) on the indoor test set.
 5. **A real event during a camera move is not reported** (the veto holds alerts back for 3 s after it moves).

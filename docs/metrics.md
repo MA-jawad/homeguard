@@ -2382,6 +2382,37 @@ pipeline-level result on real CCTV climbs: HMDB-51 clips are films and home vide
 UCF fight videos decide the fight recall. Run-time check: the pipeline's detector class gives the same
 probabilities as the scorer (6 windows of an HMDB climb clip, largest difference 0.00004).
 
+## Batch 2026-12, task 4 follow-up: the clock router's night side on BDD100K val (2026-12-19: PASSES)
+
+Rule (c) as pre-registered (`configs/eval/batch_2026_12.yaml`, `night_clock_router.bdd100k_router_test`, commit
+4bb1a7c, written before either zip was unpacked): BDD100K val, the annotators' `timeofday` (daytime vs night;
+dawn/dusk and undefined left out), capture time = the video's start time + the frame's offset (10 s), place = the
+nearest GPS fix within 60 s; router as shipped (mode sun, no brightness confirmation: night = sun below -6 degrees).
+Pass: >= 97 %. Run once: `uv run --no-sync python training/router_bdd100k.py` (queue_data), 2026-12-19 00:41-01:03, lab
+PC, CPU only, code 19a1010. Raw: `~/hg-data/runs/train/night_llvip/router_bdd100k.json`. Data: `bdd100k_info.zip`
+(sha256 862f878c...) and `bdd100k_labels.zip` (sha256 7f1f9043...), 100,000 files each, every CRC good.
+
+| BDD100K val images | Images | Routed right | Rate |
+|---|---|---|---|
+| labelled daytime | 5,255 | 5,218 | 99.30 % |
+| labelled night | 3,927 | 3,769 | 95.98 % |
+| **both (the rule)** | **9,182** | **8,987** | **97.88 %: passes (needed 97 %)** |
+| left out | 818 | | dawn/dusk 778, undefined 35, no GPS fix 5 |
+
+Where the 195 misses are (information only, nothing changed because of it):
+- 139 are labelled night with the sun between -6 and +3 degrees: twilight the annotators called night and the
+  router, by its definition, calls day. This is the router's real limit: in the half hour after sunset a street can
+  already look like night. The optional brightness confirmation (`confirm_brightness: true`) exists for exactly this
+  band but was not tested here (off by default, and the rule tested the default).
+- 19 are labelled night with the sun more than 3 degrees up, and 33 labelled daytime with the sun more than 12
+  degrees down. The four most extreme (sun +48.7 / +46.4 labelled night; -61.9 / -61.7 labelled daytime) were checked
+  by eye: **in all four the label is wrong and the router right** (two plain daylight streets with snow, two dark
+  streets under street lights). They are still counted as misses; the score is not corrected.
+
+What this does NOT show: BDD100K is dash-cam video from cars in US cities (and some in Israel), so it tests the sun
+arithmetic and the time/GPS handling over thousands of places and dates, not a home camera's configuration. On a
+home camera the risk is a wrong setting (time zone, location), which `homeguard doctor` prints per camera.
+
 ## Batch 2026-12, task 2 follow-up: the whole accuracy pipeline on the 2026-11-17 real-video sets (2026-12-14)
 
 Same sets, same command and the same scoring as the 2026-11-17 rows, so the two runs can be compared directly. The
@@ -2560,8 +2591,9 @@ The decision, run once (`uv run --no-sync python training/night_clock_eval.py`, 
   below the night line at dawn. By the rule's own definition it is night; it is counted as a miss anyway, as the rule
   says the day side is all day.
 - **What this does NOT show:**
-  - The night side of the router is untested. BDD100K arrived without its time-of-day labels and GPS + time files,
-    so (c) ran on the fallback named in the rule.
+  - The night side of the router was untested at the decision: BDD100K arrived without its time-of-day labels and
+    GPS + time files, so (c) ran on the fallback named in the rule. **Tested on 2026-12-19, once they arrived: 97.88 %
+    on BDD100K val (night 95.98 %, day 99.30 %), passes** (section "task 4 follow-up" below).
   - (b) is true because MOT17 has no capture times, so its cameras are always_day. The rule says so, but it means
     the night model's own DAY performance was not part of the decision. It was measured afterwards, for information
     only (`uv run --no-sync python training/night_misroute_cost.py`, 2026-12-14 23:18-23:23, GPU alone,

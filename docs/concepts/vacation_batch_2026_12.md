@@ -72,9 +72,11 @@ restart after a reboot with one command (systemd user services), and a watcher t
 
 ## Failure cases and limits
 
-- **The night side of the clock router is untested.** BDD100K arrived without its time-of-day labels and GPS / time
-  files, so the router was checked only on daytime MEVA clips (182/183 routed day; the one miss is at dawn, 0.05
-  degrees past the night line). The risk is a wrong camera setting (time zone, location), not the arithmetic.
+- **The clock router's weak spot is twilight.** At the decision only its day side could be checked (MEVA 182/183).
+  When BDD100K's labels and GPS / time files arrived (2026-12-19) it scored 97.88 % on 9,182 val images: 99.30 % of
+  daytime and 95.98 % of night images. Most misses are the half hour after sunset, which annotators call night and
+  the -6 degree line still calls day; a few are wrong labels. The remaining risk is a wrong camera setting (time
+  zone, location), not the arithmetic.
 - **LLVIP is one campus**, filmed from a few high cameras in visible light. No indoor rooms, no infrared
   black-and-white home cameras.
 - **The video fall model still fires on cameras looking down**: Street Scene 40 false falls in 1.04 h through the
