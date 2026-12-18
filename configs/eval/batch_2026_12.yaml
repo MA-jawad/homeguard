@@ -131,3 +131,39 @@ night_clock_router:   # task 4 (prepare only)
     val = images of scenes with hash_pct(scene id) < 15 (scene id = the first digits of the file name as the
     authors number them; confirmed from the file list when it arrives, before any training). TEST is used once.
   incoming: "~/hg-data/datasets/incoming/: anything dropped there is checksummed, unpacked to its own folder and recorded; LLVIP triggers the night retrain + this rule."
+  bdd100k_router_test:   # (c) above made concrete. Added 2026-12-19 00:34, BEFORE bdd100k_info.zip / bdd100k_labels.zip were unpacked or any label read
+    set: >
+      BDD100K val (the authors' split), the 10,000 per-image label files of bdd100k_labels.zip (100k/val/<name>.json)
+      and the matching per-video info files of bdd100k_info.zip (100k/val/<name>.json). Label: attributes.timeofday;
+      'daytime' = day, 'night' = night; 'dawn/dusk' and 'undefined' are left out (counted). Train / test are not used.
+    capture_time: "info startTime (ms since 1970, UTC) + the label's frames[0].timestamp (ms into the video; 10000 for the 10th-second key frame)"
+    location: >
+      the info file's GPS fix (`locations`, else `gps`) nearest to that capture time, if it is within 60 s of it and
+      not (0, 0). Images with no info file, no fix within 60 s or no time are left out and counted.
+    router: "src/homeguard/runtime/clock_router.py as shipped: CameraClock(mode='sun', lat, lon), confirm_brightness false (its default); night = sun below -6 degrees"
+    metric: "accuracy = correct / (day + night images kept); per-class rates and the left-out counts reported too"
+    rule: "(c) holds if accuracy >= 97 %. Run once (training/router_bdd100k.py), reported either way; nothing is tuned on it."
+    on_fail: "the night model stays shipped behind the clock and off by default (it already is); the result goes into docs/limitations.md and the night.yaml header"
+
+# --------------------------------------------------------------------------------------------------------------------
+fall_review_default:   # owner's decision 2026-12-19 (docs/decisions.md). Added 2026-12-19 00:34, BEFORE the code change or any run
+  change: >
+    The fall rule becomes a REVIEW item (dashboard only) on every camera. It is an instant phone alert only on a
+    camera whose zones.yaml entry says `view: eye_level` (fall rule: review: true, instant_views: [eye_level]).
+    The same change goes into configs/eval/meva_rules.yaml (the shipped rules for the eval scripts). No eval camera is
+    marked eye_level: none of them was set up by an owner.
+  why: "the video fall model is the largest source of false phone alerts on cameras that look down (Street Scene 38.5/h, UCF-Crime normal 5.8/h, 2026-12-14); retraining with hard negatives failed (task 1)"
+  measure: >
+    Same sets, commands and scoring as the 2026-12-14 b202612 runs, with --tag fall_review:
+    (1) UCF-Crime TEST (150 normal videos, 6.01 h, + incidents) and (2) Street Scene dev (46 normal, 1.04 h) through
+    scripts/eval_video_set.py; "before" = the 2026-12-14 b202612 runs (same models, code 2b933f9 / cfe3b1d), already
+    checked by eye. (3) the MEVA false-alarm budget (test_unseen + test_seen_cameras + fresh, 92 clips, 7.67 h,
+    already seen) with scripts/eval_long_footage.py --profile accuracy_cuda, run twice on today's models:
+    before = the rules file as of commit 29f62f5, after = the changed one.
+    Reported per set: clearly false instant (phone) alerts per hour before -> after, review items per hour, and every
+    instant alert that is new or changed, checked by eye. Real falls are counted too (UCF incident windows): with the
+    change they arrive as review items, not phone alerts; that cost is reported, not hidden.
+  rule: >
+    The owner decided the change; the runs check it does only what it says. It is reverted only if (a) any set's
+    clearly false instant alerts per hour go UP, or (b) a non-fall instant alert disappears or appears beyond the
+    camera-health timing differences already seen between identical runs (2026-12-14: camera_moved 6 -> 7).

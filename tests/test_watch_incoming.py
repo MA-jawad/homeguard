@@ -133,3 +133,20 @@ def test_a_redone_download_of_the_same_name_is_taken_in_again(tmp_path, monkeypa
     done = wi.one_pass(seen)
     assert done[0]["complete"] and done[0]["files_ok"] == 2 and done[0]["previous"]["files_ok"] == 1
     assert (tmp_path / "datasets" / "xd_violence" / "videos" / "b.mp4").exists()
+
+
+def test_an_archive_that_would_overwrite_another_gets_its_own_folder(tmp_path, monkeypatch):
+    # BDD100K: the labels zip and the info zip both hold 100k/val/<video>.json, different files with the same name.
+    wi, incoming = _watcher(tmp_path, monkeypatch)
+    _zip(incoming / "bdd100k_labels.zip", {"100k/val/a.json": b'{"label": 1}'})
+    _zip(incoming / "bdd100k_info.zip", {"100k/val/a.json": b'{"gps": 2}', "100k/val/b.json": b"{}"})
+    first = Path(wi.take_in(incoming / "bdd100k_labels.zip")["unpacked_to"])
+    second = Path(wi.take_in(incoming / "bdd100k_info.zip")["unpacked_to"])
+    assert first == tmp_path / "datasets" / "bdd100k" and second == first / "bdd100k_info"
+    assert (first / "100k/val/a.json").read_bytes() == b'{"label": 1}'      # not overwritten
+    assert (second / "100k/val/a.json").read_bytes() == b'{"gps": 2}'
+    # parts of one set with different file names still share one folder
+    _zip(incoming / "CamNuvem_part1.zip", {"videos/x.mp4": b"x"})
+    _zip(incoming / "CamNuvem_part2.zip", {"videos/y.mp4": b"y"})
+    assert {Path(wi.take_in(incoming / n)["unpacked_to"]) for n in ("CamNuvem_part1.zip", "CamNuvem_part2.zip")} \
+        == {tmp_path / "datasets" / "camnuvem"}

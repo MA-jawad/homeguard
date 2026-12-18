@@ -13,7 +13,8 @@ said "finished"): every member's CRC-32 is checked and only members that pass ar
 (central directory) was cut short: its members are then walked from the start through their local headers and every
 member that arrived whole is kept ("salvaged"); the manifest says how many, and where the cut is. Parts of one dataset
 (CamNuvem_part1..4.zip) land in the same folder; an archive whose members do not share one top folder gets its own
-sub-folder (<dataset>/<archive name>/), so loose files from different archives never mix. Reads are rate-limited and
+sub-folder (<dataset>/<archive name>/), so loose files from different archives never mix; so does one that would
+overwrite a file another archive put there. Reads are rate-limited and
 drop their page cache: the datasets sit on the spinning disk the detector trains from.
 
 Recognised names (docs/data_requests.md checklist):
@@ -216,14 +217,18 @@ def stored_or_deflated(r: Reader, f, m: Member):
         yield inflate.flush()
 
 
-def zip_dest(dest: Path, item: Path, names: list[str]) -> Path:
-    """Members under one top folder go straight into dest (LLVIP/..., videos/...); loose ones into dest/<archive>/."""
+def zip_dest(dest: Path, item: Path, names: list[str], again: bool = False) -> Path:
+    """Members under one top folder go straight into dest (LLVIP/..., videos/...); loose ones into dest/<archive>/.
+    An archive that would overwrite a file already there also gets dest/<archive>/: BDD100K's info and labels zips
+    both hold 100k/val/<video>.json (2026-12-19), and parts of one set (CamNuvem) never share a file name. A redone
+    download of the same archive (`again`) overwrites its own earlier files, so it goes where it went before."""
     tops = {PurePosixPath(n).parts[0] for n in names if PurePosixPath(n).parts}
     one_folder = len(tops) == 1 and any("/" in n.strip("/") for n in names)
-    return dest if one_folder else dest / item.stem
+    clash = not again and any((dest / n).is_file() for n in names if not n.endswith("/"))
+    return dest if one_folder and not clash else dest / item.stem
 
 
-def unpack_zip(item: Path, dest: Path) -> dict:
+def unpack_zip(item: Path, dest: Path, again: bool = False) -> dict:
     """Unpack a zip member by member, keeping only members whose CRC-32 checks out. See the module docstring."""
     ok, bad, skipped = 0, [], []
     whole = zipfile.is_zipfile(item)  # False when the end of the file (the central directory) is missing
@@ -232,7 +237,7 @@ def unpack_zip(item: Path, dest: Path) -> dict:
         if whole:
             with zipfile.ZipFile(f) as z:
                 infos = z.infolist()
-                out_dir = zip_dest(dest, item, [i.filename for i in infos])
+                out_dir = zip_dest(dest, item, [i.filename for i in infos], again)
                 for info in infos:
                     target = safe_target(out_dir, info.filename)
                     if target is None:
@@ -248,7 +253,7 @@ def unpack_zip(item: Path, dest: Path) -> dict:
             cut_at = None
         else:
             members, cut_at = local_members(item)
-            out_dir = zip_dest(dest, item, [m.name for m in members])
+            out_dir = zip_dest(dest, item, [m.name for m in members], again)
             for m in members:
                 target = safe_target(out_dir, m.name)
                 if target is None or m.encrypted or m.method not in (0, 8):
@@ -268,7 +273,7 @@ def unpack_zip(item: Path, dest: Path) -> dict:
     return rec
 
 
-def take_in(item: Path) -> dict:
+def take_in(item: Path, again: bool = False) -> dict:
     ds = dataset_of(item.name)
     dest = data_dir() / "datasets" / (ds or f"incoming_unpacked/{item.stem}")
     dest.mkdir(parents=True, exist_ok=True)
@@ -278,7 +283,7 @@ def take_in(item: Path) -> dict:
     if item.is_file():
         record["sha256"] = sha256(item)
         if item.suffix.lower() == ".zip" or zipfile.is_zipfile(item):  # a cut-short zip is no longer "a zip" to zipfile
-            record |= unpack_zip(item, dest)
+            record |= unpack_zip(item, dest, again)
             complete = record["complete"]
         elif tarfile.is_tarfile(item):
             with tarfile.open(item) as t:
@@ -316,7 +321,7 @@ def one_pass(seen_sizes: dict[str, tuple[int, float]]) -> list[dict]:
         if now - last[1] < STABLE_S:
             continue
         log.info("taking in %s (%.2f GB)", item.name, size / 1e9)
-        rec = take_in(item)
+        rec = take_in(item, again=item.name in manifest)
         if item.name in manifest:
             rec["previous"] = {k: manifest[item.name].get(k) for k in ("bytes", "sha256", "date", "files_ok")}
         manifest[item.name] = rec
