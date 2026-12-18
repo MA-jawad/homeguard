@@ -34,6 +34,7 @@ ENCLOSING_VEHICLES = ("car", "truck", "bus")   # vehicles a person can sit INSID
 RULE_TYPES = {"zone_intrusion", "line_crossing", "loitering", "object_moved",
               "camera_offline", "camera_covered", "camera_moved", "action", "vandalism"}
 ACTIONS = {"fight", "crouch", "climb", "fall", "run"}
+VIEWS = ("eye_level", "looking_down", "unknown")   # zones.yaml `view:` per camera
 
 
 # ---- inputs and outputs ------------------------------------------------------------------
@@ -88,6 +89,9 @@ class Line:
 class CameraGeometry:
     zones: dict[str, list[Point]] = field(default_factory=dict)
     lines: dict[str, Line] = field(default_factory=dict)
+    # How the camera looks at people (zones.yaml `view:`): eye_level | looking_down | unknown. Only the owner knows,
+    # so it is never guessed. The fall rule alerts the phone only on eye_level cameras (docs/decisions.md 2026-12-19).
+    view: str = "unknown"
 
 
 @dataclass(frozen=True)
@@ -114,6 +118,9 @@ class Rule:
     min_score: float = 0.0            # action rules: minimum score (fight probability, run speed, ...)
     min_interaction_s: float = 2.0    # object_moved: a stranger must have touched the object this long
     review: bool = False              # action rules: first emit a "review" event (stored, listed, no instant alert)
+    # ... except on cameras whose view (zones.yaml) is listed here: there the event keeps the rule's severity. Fall:
+    # [eye_level], the only view its model was trained on (on cameras looking down it fired 38.5 times an hour).
+    instant_views: tuple[str, ...] = ()
     # No demonstrated recall on real video (docs/evidence_map.md): every event goes to the dashboard's review list,
     # never to the phone, whatever its severity. Climbing, bike theft and vandalism ship like this (2026-12-09).
     experimental: bool = False
@@ -160,7 +167,10 @@ def load_rules(rules_path: Path | None = None, zones_path: Path | None = None
         for name, poly in zones.items():
             if len(poly) < 3:
                 raise ConfigError(f"zone {cam}/{name} needs at least 3 points")
-        geometry[cam] = CameraGeometry(zones, lines)
+        view = g.get("view") or "unknown"
+        if view not in VIEWS:
+            raise ConfigError(f"camera {cam}: view must be one of {', '.join(VIEWS)}")
+        geometry[cam] = CameraGeometry(zones, lines, view)
 
     rules = []
     for raw in rules_cfg.get("rules") or []:
@@ -172,6 +182,8 @@ def load_rules(rules_path: Path | None = None, zones_path: Path | None = None
             raw["furniture"] = "auto" if raw["furniture"] else "off"
         if "exclude_zones" in raw:
             raw["exclude_zones"] = tuple(raw["exclude_zones"] or ())
+        if "instant_views" in raw:
+            raw["instant_views"] = tuple(raw["instant_views"] or ())
         if "protected_classes" in raw:
             raw["protected_classes"] = tuple(raw["protected_classes"] or ())
         try:
@@ -186,6 +198,10 @@ def load_rules(rules_path: Path | None = None, zones_path: Path | None = None
             raise ConfigError(f"rule {rule.id}: severity must be low or high")
         if rule.review and rule.type != "action":
             raise ConfigError(f"rule {rule.id}: review is only for action rules")
+        if rule.instant_views and not rule.review:
+            raise ConfigError(f"rule {rule.id}: instant_views only makes sense with review: true")
+        if any(v not in VIEWS for v in rule.instant_views):
+            raise ConfigError(f"rule {rule.id}: instant_views must be among {', '.join(VIEWS)}")
         if rule.type == "action" and rule.action not in ACTIONS:
             raise ConfigError(f"rule {rule.id}: action must be one of {sorted(ACTIONS)}")
         if rule.furniture not in ("auto", "off"):
@@ -499,15 +515,16 @@ class RuleEngine:
                         continue
                     target = f"{vehicle.class_name} #{vehicle.track_id}" if vehicle else rule.zone
                     what = f"fast hand movement by #{a.track_ids[0]} on {target}"
+                review_here = rule.review and geo.view not in rule.instant_views
                 key = a.track_ids
                 present.add(key)
                 if self._trigger(rule, camera, key).update(True, ts) == Edge.FIRED:
                     ev = self._event(rule, camera, now, Edge.FIRED, a.track_ids[0], what)
-                    if rule.review:  # weak detector: list it for the owner to look at, don't wake them
+                    if review_here:  # weak detector (on this camera): list it for the owner to look at, don't wake them
                         ev = Event(ev.rule_id, ev.type, ev.camera, ev.time, ev.edge, ev.track_id,
                                    "for review: " + what, "review")
                     events.append(ev)
-                if rule.review and rule.escalate_zones:
+                if review_here and rule.escalate_zones:
                     # Escalate once: it has lasted escalate_after_s AND someone involved is in a home zone.
                     in_zone = any(point_in_polygon(anchor(by_id[i].box, width, height), geo.zones[z])
                                   for i in a.track_ids if i in by_id for z in rule.escalate_zones if z in geo.zones)

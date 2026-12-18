@@ -437,3 +437,41 @@ def test_people_inside_a_vehicle_are_left_out_of_the_skeleton_rules():
     fall = Rule("fall", "action", "cam", action="fall", severity="high", debounce_s=0.2)
     assert run(engine(fall), [([Obs("fall", (2,))], [driver, car])] * 4) == []
     assert len(run(engine(fall), [([Obs("fall", (1,))], [at_car, car])] * 4)) == 1
+
+
+def test_a_fall_alerts_the_phone_only_on_cameras_marked_eye_level():
+    # Owner's decision 2026-12-19: the fall model misfires on cameras looking down, so a fall is a review item unless
+    # the owner marked the camera eye_level in zones.yaml.
+    fall = Rule("fall", "action", "*", action="fall", severity="high", debounce_s=0.2, review=True,
+                instant_views=("eye_level",))
+    person = TrackObs(1, "person", (380, 250, 460, 580))
+    seen = [([Obs("fall", (1,))], [person])] * 4
+    for view, expected in (("eye_level", "high"), ("looking_down", "review"), ("unknown", "review")):
+        eng = RuleEngine([fall], {"cam": CameraGeometry(view=view)}, (time(22, 0), time(6, 0)), TamperConfig())
+        assert [e.severity for e in run(eng, seen)] == [expected], view
+    # a camera with no zones.yaml entry at all is "unknown"
+    assert [e.severity for e in run(engine(fall), seen)] == ["review"]
+
+
+def test_the_shipped_fall_rule_is_review_unless_eye_level(tmp_path):
+    from homeguard.config import CONFIG_DIR
+    from homeguard.events.rules import ConfigError, load_rules
+    rules, geometry, *_ = load_rules()
+    fall = next(r for r in rules if r.id == "fall")
+    assert fall.review and fall.instant_views == ("eye_level",) and fall.severity == "high"
+    assert all(g.view != "eye_level" for g in geometry.values())    # no example camera is marked
+    for path in (CONFIG_DIR / "eval" / "meva_rules.yaml",):          # the eval scripts' copy of the shipped rules
+        rules, *_ = load_rules(path, CONFIG_DIR / "eval" / "no_zones.yaml")
+        assert next(r for r in rules if r.id == "fall").instant_views == ("eye_level",)
+    bad = tmp_path / "zones.yaml"
+    bad.write_text("cameras:\n  hall:\n    view: sideways\n")
+    with pytest.raises(ConfigError):
+        load_rules(None, bad)
+
+
+def test_doctor_says_where_fall_alerts_go():
+    from homeguard.setup_check import review_route_lines
+    fall = Rule("fall", "action", "*", action="fall", severity="high", review=True, instant_views=("eye_level",))
+    lines = review_route_lines([fall], {"hall": CameraGeometry(view="eye_level")}, ["hall", "yard"])
+    assert lines == ["fall: phone alert on hall; review list only on yard (set view: eye_level for a camera in "
+                     "zones.yaml to get phone alerts there)"]

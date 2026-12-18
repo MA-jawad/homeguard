@@ -130,7 +130,13 @@ rules:
     type: action
     action: fall
     camera: "*"
-    severity: high            # a family member may need help
+    severity: high            # a family member may need help ...
+    # ... but only cameras at eye level get the phone alert (owner's decision 2026-12-19, docs/decisions.md): the
+    # video fall model was trained on eye-level falls and fires on cameras looking down (Street Scene 38.5 false
+    # alerts/h, UCF-Crime shop/office cameras 5.8/h); a retrain with hard negatives failed. Everywhere else a fall
+    # is a review item on the dashboard. Mark a camera `view: eye_level` in zones.yaml to get instant fall alerts.
+    review: true
+    instant_views: [eye_level]
     debounce_s: 2.0           # lying for 2 s after the fall
     cooldown_s: 600
     # Beds and sofas: a person lying ON one is resting, not fallen.

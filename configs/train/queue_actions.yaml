@@ -113,3 +113,17 @@ jobs:
   - name: night_misroute_cost
     after: pipeline_ucf_crime_b202612
     cmd: uv run --no-sync python training/night_misroute_cost.py
+  # 2026-12-19, owner's decision: fall is a review item except on cameras marked view: eye_level. Pre-registered in
+  # configs/eval/batch_2026_12.yaml (fall_review_default): the same sets and commands as the b202612 runs ("before"),
+  # then the MEVA budget after and before (frozen rules of 29f62f5), all on today's models.
+  - name: fall_review_street_scene
+    cmd: uv run --no-sync python scripts/eval_video_set.py street_scene --part dev --zones configs/eval/street_scene_zones.yaml --tag fall_review
+  - name: fall_review_ucf_crime
+    after: fall_review_street_scene
+    cmd: uv run --no-sync python scripts/eval_video_set.py ucf_crime --part test --tag fall_review
+  - name: fall_review_meva_after
+    after: fall_review_ucf_crime
+    cmd: uv run --no-sync python scripts/eval_long_footage.py --profile accuracy_cuda --name fall_review_after_20261219 --split test_unseen test_seen_cameras fresh
+  - name: fall_review_meva_before
+    after: fall_review_meva_after
+    cmd: uv run --no-sync python scripts/eval_long_footage.py --profile accuracy_cuda --name fall_review_before_20261219 --rules configs/eval/meva_rules_fall_instant_29f62f5.yaml --split test_unseen test_seen_cameras fresh

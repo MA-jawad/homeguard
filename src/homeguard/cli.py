@@ -131,7 +131,7 @@ def check_rules() -> int:
     """WARN for every rule that can never fire on the cameras pipeline.yaml runs (a silent alarm is the worst kind)."""
     from homeguard.events.rules import load_rules
     from homeguard.pipeline import load_pipeline_config
-    from homeguard.setup_check import rule_warnings
+    from homeguard.setup_check import review_route_lines, rule_warnings
     try:
         rules, geometry, *_ = load_rules()
         cameras = list(load_pipeline_config().cameras)
@@ -143,6 +143,8 @@ def check_rules() -> int:
          + (f"; {len(warnings)} cannot fire as configured:" if warnings else ", all can fire"))
     for w in warnings:
         print(f"       - {w}")
+    for text in review_route_lines(rules, geometry, cameras):
+        print(f"       - {text}")
     return 0
 
 

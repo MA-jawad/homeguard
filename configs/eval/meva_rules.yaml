@@ -90,6 +90,8 @@ rules:
   action: fall
   camera: '*'
   severity: high
+  review: true                 # 2026-12-19, as configs/rules.yaml: instant only on cameras marked view: eye_level
+  instant_views: [eye_level]
   debounce_s: 2.0
   cooldown_s: 600
 - id: running_at_night

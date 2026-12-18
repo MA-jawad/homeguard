@@ -3,6 +3,13 @@
 # when the bottom centre of its box (its feet / wheels) is inside the polygon.
 #
 # These are EXAMPLES on the replay camera (no home cameras exist yet). Redraw them per real camera.
+#
+# view (optional, per camera): eye_level | looking_down | unknown (the default). Only you know how a camera hangs,
+# so it is never guessed. A fall is an instant phone alert only on an `eye_level` camera (roughly head height,
+# looking across the room); on every other camera it goes to the dashboard's review list, because the fall model
+# misfires on cameras that look down steeply (docs/limitations.md). Example:
+#   hallway:
+#     view: eye_level
 
 cameras:
   replay:

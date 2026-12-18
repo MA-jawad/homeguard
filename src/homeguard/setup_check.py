@@ -43,6 +43,24 @@ def rule_warnings(rules, geometry: dict, cameras: list[str]) -> list[str]:
     return out
 
 
+def review_route_lines(rules, geometry: dict, cameras: list[str]) -> list[str]:
+    """For rules that alert the phone only on some camera views (fall): where they go on each running camera."""
+    out = []
+    for r in rules:
+        if not (r.review and r.instant_views):
+            continue
+        targets = cameras if r.camera == "*" else [c for c in cameras if c == r.camera]
+        view = {c: getattr(geometry.get(c), "view", "unknown") for c in targets}
+        phone = [c for c in targets if view[c] in r.instant_views]
+        review = [c for c in targets if view[c] not in r.instant_views]
+        text = f"{r.id}: phone alert on {', '.join(phone) or 'no camera'}"
+        if review:
+            text += (f"; review list only on {', '.join(review)} (set view: {'/'.join(r.instant_views)} "
+                     "for a camera in zones.yaml to get phone alerts there)")
+        out.append(text)
+    return out
+
+
 def retarget_examples(config_dir: Path, cameras: list[str], door: str | None) -> list[str]:
     """Point the example rules at the user's cameras and give each camera a COPY of the example shapes.
 
