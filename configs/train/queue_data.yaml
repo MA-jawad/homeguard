@@ -15,3 +15,7 @@ jobs:
     retries: 5
     after: actions_large_index
     cmd: uv run --no-sync python training/train_actions_large.py prep --workers 8   # 8: the decoders share one HDD and the RAM with the trainings
+  # 2026-12-19: the clock router's night side (rule (c), batch_2026_12.yaml bdd100k_router_test). CPU only; waits by
+  # itself until the watcher has taken in both BDD100K zips whole.
+  - name: router_bdd100k
+    cmd: uv run --no-sync python training/router_bdd100k.py

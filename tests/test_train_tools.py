@@ -232,3 +232,28 @@ def test_a_job_can_wait_for_several_jobs():
     assert run_queue.waits_for({"after": "a"}) == ["a"]
     assert run_queue.waits_for({"after": ["a", "b"]}) == ["a", "b"]
     assert run_queue.waits_for({}) == []
+
+
+def test_bdd100k_router_test_reads_time_and_place_as_pre_registered(tmp_path):
+    import json
+    from datetime import datetime, timezone
+
+    import router_bdd100k as rb
+    noon_ny = int(datetime(2017, 6, 1, 16, 0, tzinfo=timezone.utc).timestamp() * 1000)     # 12:00 in New York
+    night_ny = int(datetime(2017, 6, 2, 4, 0, tzinfo=timezone.utc).timestamp() * 1000)     # 00:00 in New York
+    fix = lambda t, lat=40.7, lon=-74.0: {"timestamp": t, "latitude": lat, "longitude": lon}  # noqa: E731
+    # the frame is startTime + its offset; the nearest fix gives the place
+    when, lat, lon = rb.capture({"startTime": noon_ny - 10_000, "locations": [fix(noon_ny + 500)]}, 10_000)
+    assert when == datetime(2017, 6, 1, 16, 0, tzinfo=timezone.utc) and (lat, lon) == (40.7, -74.0)
+    assert rb.capture({"startTime": noon_ny, "locations": [fix(noon_ny + 120_000)]}, 0) == "no GPS fix within 60 s"
+    assert rb.capture({"startTime": noon_ny, "locations": [fix(noon_ny, 0, 0)]}, 0) == "no GPS fix"
+    assert rb.capture({"locations": [fix(noon_ny)]}, 0) == "no start time"
+    labels, info = tmp_path / "labels", tmp_path / "info"
+    labels.mkdir(), info.mkdir()
+    cases = {"a": ("daytime", noon_ny), "b": ("night", night_ny), "c": ("night", noon_ny), "d": ("dawn/dusk", noon_ny)}
+    for name, (tod, t) in cases.items():
+        (labels / f"{name}.json").write_text(json.dumps({"attributes": {"timeofday": tod}, "frames": [{"timestamp": 0}]}))
+        (info / f"{name}.json").write_text(json.dumps({"startTime": t, "locations": [fix(t)]}))
+    r = rb.evaluate(labels, info)
+    assert (r["kept"], r["correct"], r["left_out"]) == (3, 2, {"timeofday dawn/dusk": 1})
+    assert r["night"] == {"images": 2, "routed_night": 1, "rate": 0.5} and [m["image"] for m in r["misses"]] == ["c"]
