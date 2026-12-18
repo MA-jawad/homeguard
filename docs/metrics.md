@@ -2382,6 +2382,33 @@ pipeline-level result on real CCTV climbs: HMDB-51 clips are films and home vide
 UCF fight videos decide the fight recall. Run-time check: the pipeline's detector class gives the same
 probabilities as the scorer (6 windows of an HMDB climb clip, largest difference 0.00004).
 
+## Follow-up 2026-12-19: fall becomes a review item except on eye-level cameras (owner's decision)
+
+Pre-registered before the change (`configs/eval/batch_2026_12.yaml`, `fall_review_default`, commit 4bb1a7c; code
+511bf69). The fall rule is `review: true, instant_views: [eye_level]`; no evaluation camera is marked eye_level.
+Same models, sets, commands and scoring as the 2026-12-14 b202612 runs, with `--tag fall_review` (queue_actions, lab
+PC, GPU not shared): Street Scene 00:39-01:14 (code 511bf69), UCF-Crime 01:14-05:14 (code 43417a3). Raw:
+`~/hg-data/logs/eval_*_fall_review.json`. "Before" = the b202612 runs, every alert of which was checked by eye on
+2026-12-14. Clip by clip, the two runs give **the same alerts at the same moments**: every fall is there at the same
+second, now as a review item, and the only other differences are four camera-health alerts 0.4-2 s apart (timing,
+as between any two runs). So no instant alert is new and none needed a new eye check.
+
+| Set | Clearly false phone alerts, before -> after | Review items (dashboard) before -> after |
+|---|---|---|
+| Street Scene dev, 1.04 h (camera looking down at a street) | **40 (38.5 / h) -> 0 (0 / h)**: all 40 were falls | 0 -> 40 falls |
+| UCF-Crime TEST normal, 6.01 h (shop, office, street CCTV) | **40 (6.7 / h) -> 5 (0.83 / h)**: 35 falls left; 4 camera_moved with no visible change + 1 person at the lens stay | 13 fight -> 13 fight + 35 falls |
+| UCF-Crime normal, other phone alerts (not counted as clearly false) | 2 real cuts (camera_moved) + 6 ambiguous bike_moved, unchanged | |
+| MEVA budget, 7.67 h | (running) | |
+
+What it costs, on the same runs (UCF-Crime TEST incident videos, checked by eye today on frames at the alert):
+- 3 real "person down" moments in fights (Fighting018 at 18.3 s; Fighting033 at 24.4 s and 33.3 s: people knocked to
+  the floor) were phone alerts and are now review items. Both videos still have their fight review items; fight
+  recall (5 / 5) and robbery (2 / 5) are unchanged.
+- One fall alert on Burglary005 (163.8 s) was not a fall: a man kicking at a building's window / door. As a phone alert
+  it happened to point at a break-in under the wrong name; it is now a review item.
+- On a camera marked eye_level nothing changes: falls there are phone alerts as before (unit-tested; no eye-level
+  CCTV set was run, since none of the evaluation cameras was set up by an owner).
+
 ## Batch 2026-12, task 4 follow-up: the clock router's night side on BDD100K val (2026-12-19: PASSES)
 
 Rule (c) as pre-registered (`configs/eval/batch_2026_12.yaml`, `night_clock_router.bdd100k_router_test`, commit
