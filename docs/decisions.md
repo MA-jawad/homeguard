@@ -790,3 +790,49 @@ Pre-registration: `configs/eval/batch_2026_12.yaml`, committed before training a
 - The video fall model stays the main false-alert source on cameras looking down (5.8 / h UCF normal, 38.5 / h Street
   Scene). Task 1's retrained model failed its rule, so there is no candidate to swap in. Next step, not started: a
   camera-angle gate or negatives from cameras that also contain falls.
+
+### 2026-12-19: Fall is a review item except on cameras marked eye-level (owner's decision)
+
+- **Choice:** the fall rule is `review: true` with `instant_views: [eye_level]`. A fall goes to the dashboard's
+  review list on every camera, and to the phone only on a camera the owner marked `view: eye_level` in zones.yaml.
+  The view is never guessed: only the owner knows how a camera hangs.
+- **Why:** falls are not among the four priorities (CLAUDE.md), and the video fall model is the largest source of
+  false phone alerts on cameras that look down: Street Scene 33 alerts in 1.04 h (31.7 / h, 2026-11-17), then 40
+  (38.5 / h, 2026-12-14); UCF-Crime normal shop / office CCTV 5.8 / h. The model was trained on eye-level falls. The
+  obvious fix, retraining with hard negatives from those cameras, was tried (task 1) and failed its rule: it learned
+  the cameras and found 0 of 76 real falls.
+- **Alternatives:** retrain again (rejected by the owner: no candidate fix, and falls are not a priority); a
+  camera-angle detector that guesses the view (a new model to validate, and a wrong guess silently changes alerts);
+  turn falls off (a real fall on an eye-level indoor camera is still worth a phone alert, and every fall stays on
+  the review list).
+- **Cost:** on an unmarked camera, a real fall waits on the dashboard instead of waking someone. The installer must mark
+  eye-level cameras; `homeguard doctor` lists where fall alerts go per camera.
+- Pre-registered before the change (`batch_2026_12.yaml`, `fall_review_default`), measured in `docs/metrics.md`.
+
+### 2026-12-19: No CamNuvem robbery rule for now (owner's decision)
+
+- **Choice:** CamNuvem stays on disk, evaluation-only, with no rule and no measurement.
+- **Why:**
+  - Its 49 robbery test videos (0.97 h) are its only new evidence. 48 of its 49 "normal" test videos are UCF-Crime's
+    normal test videos re-encoded, already used for the UCF false-alarm numbers (2026-12-14 check above).
+  - The fight model already lists robberies that involve a struggle (UCF-Crime Robbery 2 / 5, 2026-12-14).
+  - A robbery rule written to fit one dataset would need its own pre-registered split (a dev part to write it on and
+    an untouched test part) to mean anything. 49 videos split in two leave about 25 per part, too few to show more
+    than "it fires sometimes".
+- **Alternative:** a rule on the 437 training robbery videos, tested on the 49 test ones. Possible later, if robbery
+  becomes a priority. Not now: the four priorities come first.
+
+### 2026-12-19: The fight model's robbery cost is kept, not tuned back (owner's decision)
+
+- The large video model cut false fight reviews on UCF-Crime normal CCTV from 19.3 to 2.2 an hour, and the same change
+  stopped flagging one robbery (Robbery137): robberies flagged 3 / 5 -> 2 / 5. Recorded in metrics.md as a trade. No
+  threshold is tuned to win it back: the UCF test videos decided it, so any tuning on them would report on data it was
+  tuned on.
+
+### 2026-12-19: UCF-Crime archives deleted, small files kept
+
+- The 7 UCF-Crime zips (95 GB) in `datasets/ucf_crime/downloads/` were deleted on the owner's instruction, after
+  each zip's file count and total uncompressed bytes matched its extracted folder exactly. Kept (148 KB): the official
+  split lists (`Anomaly_Train.txt`, `Anomaly_Test.txt`), the temporal annotation and every `.sha256` record, because
+  `training/video_score.py`, `video_finetune.py` and `train_actions_large.py` read them from that folder. Re-extracting
+  needs a fresh download, which the recorded checksums can verify.

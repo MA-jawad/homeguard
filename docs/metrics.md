@@ -2431,6 +2431,19 @@ Reading:
 - Camera-health alerts differ slightly between runs (6 -> 7). They depend on timing, as noted on 2026-11-06, and
   these are edited compilations with cuts.
 
+**The fight / robbery trade (recorded 2026-12-19, owner's instruction).** The large fight model's gain has a price:
+
+| | 2026-11-17 (fight model before) | 2026-12-14 (VideoMAE-large) |
+|---|---|---|
+| false fight review items on UCF-Crime normal CCTV (6.01 h) | 116 (19.3 / h) | 13 (2.2 / h) |
+| UCF-Crime TEST robberies flagged / 5 | 3 | 2 (Robbery137 lost) |
+| UCF-Crime TEST fights flagged / 5 | 5 | 5 |
+
+So 17 fewer false review items an hour cost one of five robberies. This is the trade as measured, and it stays:
+nothing is tuned to win Robbery137 back, because these test videos decided it, and a threshold tuned on them would
+be reported on data it was tuned on (docs/decisions.md, 2026-12-19). Robbery recall rests on 5 videos; 3/5 -> 2/5 is one
+video, not a measured rate.
+
 ## Batch 2026-12, task 3: day detector to all 30 epochs (done 2026-12-14: SHIPS)
 
 Rule pre-registered before training: `configs/eval/batch_2026_12.yaml` (`detector_day_full`) = the unchanged

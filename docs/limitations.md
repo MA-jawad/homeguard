@@ -86,14 +86,22 @@ not broken. Last checked: 2026-12-14 (new day, night, fight and climb models in 
   seen from above at a counter (re-measured 2026-12-14: 6.7 an hour), and listed 19 false "fights" an hour (2.2 since
   the December fight model). On the campus footage it was tuned and tested on
   it was near zero. Expect the campus numbers only from cameras like those: outdoor, mid-height, not looking down.
-- **A camera that looks down makes the GPU profile's fall model cry wolf.** From a few floors up over a street it
-  raised a false fall alert every two minutes (Street Scene, 33 in an hour; 40 on 2026-12-14). Mount cameras at head height or above a
-  door, not looking straight down, or use the light profiles, whose fall rule raised no such alerts.
+- **A camera that looks down makes the GPU profile's fall model cry wolf, so falls go to the review list by default
+  (2026-12-19).** The video fall model was trained on eye-level falls (people filmed from about head height) and
+  misfires on cameras that look steeply down: from a few floors up over a street it raised a false fall alert every
+  two minutes (Street Scene: 33 in 1.04 h; 40 with the December detector), and on overhead shop / office cameras
+  5.8 an hour (UCF-Crime). The obvious fix, retraining it with "nobody fell" clips from such cameras, was tried in
+  December and failed: the new model learned the cameras and then missed every real fall (0 of 76). So a fall now
+  reaches your phone only from a camera you marked `view: eye_level` in zones.yaml; from every other camera it waits
+  on the dashboard's review list. Mark only cameras that really are at head height and look across the room
+  (`homeguard doctor` lists where fall alerts go). The light profiles' fall rule raised no such alerts.
 - **Climbing: half, and only on sport footage.** The skeleton rule caught 0 of 100 real climbing clips (HMDB-51). The
   GPU profile's video model (from 2026-12-10) caught 14 of 30 unseen climbing clips through the whole system, and
-  raised no climbing alert on look-alikes or in 7 hours of normal CCTV. The clips it missed were all filmed with a
-  moving camera, which the system ignores on purpose. Nobody has tested it on someone climbing a gate or wall at a
-  home. It stays **experimental**: review list only, never your phone.
+  raised no climbing alert on look-alikes or in 7 hours of normal CCTV. **What the 14/30 means:** those clips are
+  HMDB-51 sport climbing (walls, bouldering, poles, rock), not someone climbing a wall or fence to get in. All 16 it
+  missed were filmed with a moving camera, which the system ignores on purpose; it found 3 of 3 filmed with a fixed
+  camera, too few to call a rate. **No intrusion-climbing footage has been tested.** It stays **experimental**:
+  review list only, never your phone.
 - **Burglary, theft and vandalism are not recognised.** 0 of 23 such real crimes were reported by the rules meant
   for them. The bike-taken and vandalism rules are marked **experimental** (review list only) since 2026-12-09. A fight alert sometimes appears during them, under the wrong name.
 - **Real fights do reach the review list** (5 of 5), and so do robberies with a struggle (3 of 5; 2 of 5 with the
@@ -107,7 +115,7 @@ not broken. Last checked: 2026-12-14 (new day, night, fight and climb models in 
 | **Loitering** | Counts time in a zone. Cannot judge intent: a neighbour chatting at your gate for a minute is "loitering". Sent in the daily digest, not instantly. |
 | **Fall** | Caught 28 of 76 real falls on unseen videos (0 false alarms on 81 daily-life clips). Misses falls **toward or away from the camera**, slow collapses, and falls where the person is soon hidden. Not tested outdoors or at night. A slow lie-down on a sofa can trigger it if a learned fall model is present (17 of 40 synthetic lie-downs); draw an `exclude_zones` zone around beds and sofas. The learned fall model is **not included** in the download: a new install uses the simpler rule only. |
 | **Crouching at a door** | **Never tested on a real crouch at a lock** (no public video exists). Proven only to fire on synthetic figures and one re-timed real squat, and to stay quiet on people sitting. |
-| **Climbing a wall or gate** | Skeleton rule (all profiles): **caught 0 of 100 real climbing videos** (HMDB-51, 2026-11-17); treat it as not working. GPU profile's video model: 14 of 30 unseen sport-climbing clips through the whole system, none on a fixed home camera tested. **Experimental: review list only.** |
+| **Climbing a wall or gate** | Skeleton rule (all profiles): **caught 0 of 100 real climbing videos** (HMDB-51, 2026-11-17); treat it as not working. GPU profile's video model: 14 of 30 unseen HMDB-51 sport-climbing clips through the whole system (all 16 misses filmed with a moving camera, ignored by design; 3/3 fixed-camera clips found). **No wall or fence intrusion footage tested. Experimental: review list only.** |
 | **Bike or motorbike taken** | Real ride-offs caught on footage (1 with the light models, 4 with the accuracy models, nobody knows how many there were in total); it cannot tell the owner from a thief. A real theft where the bike is carried off was never filmed. Motorbikes and night not tested. **Experimental: review list only** (0 of 18 real burglaries / thefts on UCF-Crime). |
 | **Fighting** | Goes to a review list on the dashboard, never to your phone. Light profiles: **not reliable** (on unseen footage both items listed were false). GPU profile: 5 of 5 real CCTV fights listed, 2.2 false items an hour on busy indoor cameras. |
 | **Vandalism** | **Caught 0 of 5 real vandalism videos** (UCF-Crime). It only looks for fast arm movement ON a vehicle or a marked zone; smashing a shop window or a fridge is not that. People inside a vehicle are ignored. **Experimental: review list only.** |

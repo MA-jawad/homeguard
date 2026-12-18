@@ -2,7 +2,7 @@
 
 Short status for reading on a phone. Detailed numbers: `docs/metrics.md`; choices: `docs/decisions.md`.
 
-_Last update: 2026-12-19 00:39 (follow-ups 2026-12-19: fall as review, BDD100K router test, clean-up; runs queued)_
+_Last update: 2026-12-19 00:42 (follow-ups 2026-12-19: fall as review, BDD100K router test, clean-up; runs going)_
 
 ## Long jobs: how they run, how to restart them (read this first)
 
@@ -78,12 +78,12 @@ Pre-registered first (`configs/eval/batch_2026_12.yaml`: `bdd100k_router_test`, 
 
 | # | Item | Status |
 |---|---|---|
-| 1 | BDD100K info + labels: the router's night side, rule (c) >= 97 % on BDD100K val | arrived in ~/Downloads, hard-linked into incoming; the watcher unpacks them (fixed first: both zips hold `100k/val/<video>.json`, so the second now gets its own folder) |
+| 1 | BDD100K info + labels: the router's night side, rule (c) >= 97 % on BDD100K val | `training/router_bdd100k.py` queued in queue_data (waits for both zips); arrived in ~/Downloads, hard-linked into incoming; the watcher unpacks them (fixed first: both zips hold `100k/val/<video>.json`, so the second now gets its own folder) |
 | 2 | Fall: REVIEW on every camera, instant only on cameras marked `view: eye_level` (zones.yaml) | code done (rules.yaml, eval rules, doctor line, tests); runs queued in `queue_actions`: Street Scene, UCF-Crime, MEVA after + before |
-| 3 | CamNuvem robbery rule: skipped | decisions.md (to write) |
+| 3 | CamNuvem robbery rule: skipped | done: decisions.md 2026-12-19 (49 robbery videos the only new evidence, its normals are UCF's, the fight model already lists struggles, a rule fitted to one set needs its own split) |
 | 4 | UCF-Crime archives deleted | done 2026-12-19 00:36: the 7 zips (95 GB) removed after file counts and bytes matched the extracted folders exactly; the split lists, annotations and `.sha256` records stay (the code reads them). Free on / : 343 GiB -> 438 GiB (BDD100K info still unpacking) |
-| 5 | Climbing caveat in evidence_map / limitations / final_report | to write |
-| 6 | Fight / robbery trade in metrics.md | to write |
+| 5 | Climbing caveat in evidence_map / limitations / final_report | done: 14/30 is HMDB-51 sport climbing, not intrusion; 16 misses all moving-camera (ignored by design); 3/3 fixed-camera found; no intrusion footage tested; review-only |
+| 6 | Fight / robbery trade in metrics.md | done: false fight reviews 19.3 -> 2.2 / h cost Robbery137 (3/5 -> 2/5); not tuned back (decisions.md) |
 
 ## Batch 2026-12: long trainings over the vacation (done 2026-12-14, started 2026-12-09)
 

@@ -95,7 +95,7 @@ hour** with the batch's large video model. On Street Scene (a street seen from a
 | Fall, rule with the accuracy models' skeletons | 31/76 (test, seen), 13/50 (dev); 0/131 daily activities | GMDCSA-24, CAUCAFall | 2026-11-15 |
 | Bike taken | 4 ride-offs found with the accuracy models, 1 with the light ones (all checked by eye; total unknown) | MEVA test (seen) | 2026-11-15 |
 | Fight, video model | cross-validated F1 0.844 (GRU 0.687) on short YouTube clips; false review items on CCTV 14.2 → 0.75/h | Surveillance Camera Fight (5 folds); MEVA test (seen) | 2026-11-11 |
-| **Climbing** | rule: **0 of 100 real climbing videos** (2026-11-17). Large video model (2026-12): 28/30 test climbs scored alone, **14/30 through the whole pipeline** (all 16 misses were filmed with a moving camera, which the pipeline ignores on purpose); 0 look-alikes, 0 climbing alerts in 7 h of normal video | HMDB-51 "climb", official split 1, pre-registered | 2026-11-17 / 12-14 |
+| **Climbing** | rule: **0 of 100 real climbing videos** (2026-11-17). Large video model (2026-12): 28/30 test climbs scored alone, **14/30 through the whole pipeline** (all 16 misses were filmed with a moving camera, which the pipeline ignores on purpose; sport climbing, not wall or fence intrusion, which is untested); 0 look-alikes, 0 climbing alerts in 7 h of normal video | HMDB-51 "climb", official split 1, pre-registered | 2026-11-17 / 12-14 |
 | Vandalism, stealing, burglary | **0 of 23 real crimes** by the rules meant for them; the fight model fires during about half of them under the wrong name | UCF-Crime test, pre-registered, run once | 2026-11-17 |
 | Fights and robberies (review list) | 5/5 real fights, 3/5 robberies with a struggle (2026-11-17); with the large video model 5/5 and 2/5 (2026-12-14) | UCF-Crime test | 2026-11-17 / 12-14 |
 | Crouching at a lock | no real video exists; synthetic (19/20) and one re-timed real squat (10/10) only | recall suite | 2026-11-15 |
@@ -171,7 +171,7 @@ What the evidence supports, in one place. "Works" means measured on real video t
 | A fight in view | **found** (5/5 real fights) as a review item, 2.2 false reviews / h on busy indoor CCTV | UCF-Crime test, 2026-12-14 |
 | A parked bike ridden away in plain view | **found** (4 real ride-offs on MEVA); total recall unknown | MEVA, 2026-11-15 |
 | A camera turned or covered | **found** (6/6 real moves) | MEVA, 2026-11-16 |
-| Someone climbing, on a fixed camera | **partly**: 3/3 fixed-camera sport climbs and 11/27 moving-camera ones; never tested on a gate or wall at a home | HMDB-51, 2026-12-14 |
+| Someone climbing, on a fixed camera | **unknown for intrusion**: 14/30 HMDB-51 sport climbs (3/3 fixed-camera, 11/27 moving-camera; the 16 misses are all moving-camera clips, ignored by design). No wall or fence intrusion footage tested; review list only | HMDB-51, 2026-12-14 |
 | A fall in a room at eye level | **found** (74/76) but lying down / sitting also flags (9/81) | GMDCSA-24, 2026-11-11 |
 | Any camera that looks DOWN (shop counter, office ceiling, a street from a few floors up, fisheye) | **no: noisy**: the video fall model fires 6-38 times an hour | UCF-Crime, Street Scene, 2026-12-14 |
 | Burglary, stealing, vandalism | **no**: 0/23 by their rules; the fight model sometimes fires during them under the wrong name | UCF-Crime, 2026-12-14 |
@@ -183,7 +183,7 @@ What the evidence supports, in one place. "Works" means measured on real video t
 ## 7. Known gaps
 
 1. **Burglary, theft and vandalism are not detected on real video** (0/23 crimes by their rules), and crouching at a
-   lock has no real video at all. Climbing: 14/30 real (sport) climbs through the pipeline, none on CCTV.
+   lock has no real video at all. Climbing (review-only): 14/30 is HMDB-51 sport-climbing footage (walls, bouldering, poles, rock), not wall or fence intrusion; all 16 misses are moving-camera clips the pipeline ignores by design; 3/3 fixed-camera climbs were found. No intrusion-climbing footage has been tested.
 1b. **Noisy on indoor and overhead cameras:** ~6.7 false phone alerts an hour on UCF-Crime's normal videos and 38 an
    hour on a street seen from above, nearly all from the video fall model.
 2. **Night is only half proven.** The LLVIP night model is better at night (0.495 → 0.560 on one campus), but the
