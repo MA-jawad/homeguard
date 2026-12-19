@@ -2,7 +2,7 @@
 
 Short status for reading on a phone. Detailed numbers: `docs/metrics.md`; choices: `docs/decisions.md`.
 
-_Last update: 2026-12-19 14:55 (Roboflow climbing batch done: the photo classifier does NOT ship, fails the CCTV rule; next: Kaggle thief photos + Trespasser negatives)_
+_Last update: 2026-12-19 14:58 (Kaggle thief photos: downloaded, pre-registered (configs/eval/still_image_thief.yaml), training next)_
 
 ## Long jobs: how they run, how to restart them (read this first)
 
@@ -84,6 +84,22 @@ Pre-registered first (`configs/eval/batch_2026_12.yaml`: `bdd100k_router_test`, 
 | 4 | UCF-Crime archives deleted | done 2026-12-19 00:36: the 7 zips (95 GB) removed after file counts and bytes matched the extracted folders exactly; the split lists, annotations and `.sha256` records stay (the code reads them). Free on / : 343 GiB -> 438 GiB (BDD100K info still unpacking); after BDD100K (64 GB) unpacked: 380 GiB free (13:07) |
 | 5 | Climbing caveat in evidence_map / limitations / final_report | done: 14/30 is HMDB-51 sport climbing, not intrusion; 16 misses all moving-camera (ignored by design); 3/3 fixed-camera found; no intrusion footage tested; review-only |
 | 6 | Fight / robbery trade in metrics.md | done: false fight reviews 19.3 -> 2.2 / h cost Robbery137 (3/5 -> 2/5); not tuned back (decisions.md) |
+
+## Kaggle thief photos + Trespasser negatives 2026-12-19 (still images; in progress)
+
+Pre-registered first: `configs/eval/still_image_thief.yaml` (14:57, before any split or training). Still frames from
+YouTube doorbell / CCTV clips (plus 111 staged phone photos), not home CCTV of our own: they cannot measure recall for
+the temporal crouch rule, only a single-frame posture cue.
+
+| Step | Status |
+|---|---|
+| Download Kaggle thief-detection (CC BY-SA 4.0; share-alike + YouTube-provenance warning in licenses.md) | done 14:53: 2,364 images, 123 MB, every CRC good |
+| 1 Pre-register split + keep rule (held out: 5 whole scenes, CCTV only) | done (this commit) |
+| 2 Train lock / break-in / other crop classifier | next |
+| 3 Held-out recall + CCTV false positives per hour | - |
+| 4 Ship or not (supplementary cue only, review) | - |
+| 5 Trespasser person-free fence / wall images into the recall suite | - |
+| 6 evidence_map.md (rejections, shared limitation) | - |
 
 ## Roboflow climbing batch 2026-12-19 (still images; done 14:55: not shipped)
 

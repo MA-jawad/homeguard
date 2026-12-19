@@ -1,0 +1,95 @@
+# Still-image cues for crouching at a lock and breaking a door, from the Kaggle "thief detection dataset" (owner's
+# request 2026-12-19, Message C). PRE-REGISTERED 2026-12-19 14:57, after downloading and LOOKING at the images (DINOv2
+# clusters on contact sheets, to find the scenes) and BEFORE any split was built, any model was trained or anything
+# below was measured. A change afterwards must be a new, dated amendment at the bottom; the old text stays.
+#
+# hash_pct(key) = int(sha1(key.encode()).hexdigest(), 16) % 100      (same as accuracy_splits.yaml)
+#
+# What these data are, said first: STILL frames, 2,364 images resized (stretched) to 640 x 640 by Roboflow. 2,253 are
+# frames cut from about a dozen YouTube clips of doorbell / home CCTV cameras (Ring logos, news overlays, "Inside
+# Edition"), 111 are staged phone photos of one person at an apartment door (eye level, not CCTV). A single frame
+# cannot measure recall for the temporal crouch rule (the head comes down and the feet stay put for 5 s) or for any
+# temporal rule. What it CAN measure is a single-frame POSTURE cue. Labels are by the uploader, unchecked.
+
+data:   # ~/hg-data/datasets/kaggle_thief/ (thief-detection-dataset.zip, sha256 ec7cb14f..., unpacked in data/)
+  kaggle: {slug: janstylewis7/thief-detection-dataset, licence: CC-BY-SA-4.0,
+           roboflow_origin: "jansty-lewis-xtvyi/thief-detection-36pqh v6 (its README says CC BY 4.0)"}
+  classes_used: {human_lockunlocking: lock, human_brakingdoor: breakin, human: other, "human in hurry": other}
+  classes_ignored: [car, "face hiding", gun, weapon]   # owner: ignore gun, weapon and face hiding
+  note: "positive boxes are labelled INSTEAD of 'human' (470 of 472 overlap no human box), so 'human' boxes are other people"
+
+units:
+  scene: >-
+    one camera view (one source clip or one staged shoot). Found by eye from DINOv2-small CLS clusters
+    (average linkage, cosine distance 0.2: 55 clusters) shown 3 frames each: clusters showing the same place are one
+    scene. The cluster -> scene table is below; training/thief_data.py writes every file's scene to
+    configs/eval/still_image_thief_split.json (committed, file names only).
+  run: "within a scene, files whose frame numbers ('frame<N>_jpg.rf...') are at most 10 apart, chained: the bootstrap unit"
+
+scenes:   # name: [DINOv2 cluster ids]  (frame positives: B = breakin boxes, L = lock boxes, from the labels)
+  staged_phone_door:   [1, 2, 3, 4, 5, 6, 7, 8, 9, 10]          # 111 WhatsApp photos, eye level, one corridor door (B 39, L 53)
+  ring_wreath_night:   [11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21]  # doorbell at a red door with a wreath, night (B 5)
+  detroit_ir_news:     [22, 23]                                 # IR porch camera, TV news overlay (B 108)
+  window_ir_news:      [24, 25, 26, 27, 28, 29]                 # IR camera, window smashed, "Inside Edition" (B 27)
+  driveway_grey_car:   [30]                                     # high camera over a driveway (none)
+  red_car_gate:        [31, 32, 33]                             # one incident, gate + driveway cameras, clideo watermark (B 7, L 39)
+  doorbell_woman:      [34, 35, 36, 37, 38, 39, 40, 41]         # doorbell selfies (none)
+  doorbell_man_baby:   [42, 43, 44, 45]                         # (none)
+  porch_night:         [46]                                     # porch camera at night (L 19)
+  fisheye_doorbell:    [47]                                     # (none)
+  arched_porch:        [48, 49, 50]                             # doorbell under an arch (B 65, L 6)
+  blue_door:           [51, 52]                                 # doorbell at a blue door (B 12, L 67)
+  porch_bench:         [53, 54, 55]                             # doorbell over a porch with a bench (none)
+
+splits:
+  test: >-
+    whole scenes, never trained on: blue_door, detroit_ir_news, porch_night (positives: lock 86, breakin 120 boxes, all
+    from home CCTV / doorbell cameras) + doorbell_man_baby, porch_bench (people at a door doing nothing: in-domain
+    negatives). Chosen so both classes have positives in train AND test, and so the test is CCTV-only; the staged
+    phone photos stay in training (they are the off-domain part).
+  train_scenes: [staged_phone_door, ring_wreath_night, window_ir_news, driveway_grey_car, red_car_gate, doorbell_woman, fisheye_doorbell, arched_porch]
+  train: "files of train_scenes whose DINOv2 cluster has hash_pct(f'{scene}/{cluster}') < 80"
+  val:   "the other train_scenes clusters (threshold choice and early stopping only; near-duplicate frames of the same scene, so val is optimistic: it is never reported as a result)"
+  negatives: "'other' boxes (human, human in hurry) of the same split, box height >= 64 px, at most 3 x that split's positives, the first by sha1(f'{file}-{box index}') order"
+
+candidate_C:   # the single-frame classifier, three classes: lock, breakin, other
+  input: "the person box padded by 10 % on every side, letterboxed to a square with grey (same as still_image_climb.yaml)"
+  model: "Ultralytics yolo26s-cls (ImageNet-pretrained), imgsz 224, 30 epochs, batch 64, seed 0, default augmentation; best epoch by val top-1"
+  threshold: "per class k: t_k = the smallest p(k) at which the false-positive rate on the VAL 'other' crops is <= 2 %. Fixed before any test file or CCTV video is scored"
+  logged: "MLflow experiment still_image_thief"
+
+baseline_B:
+  lock: >-
+    the single-frame part of the shipped crouch rule (src/homeguard/vision/actions.py `crouching`): legs visible
+    (leg_measures not None) AND hip over ankle <= 1.40 shin lengths AND knee angle <= 130 degrees (CrouchLimits
+    defaults). The rest of that rule (seen upright first, box 30 % shorter with the feet in place, no seat, 5 s) needs
+    a track and cannot be scored on one frame.
+  breakin: "none: no shipped rule has a single-frame part for it (vandalism needs fast limbs over time). B = never fires"
+
+measurement:
+  persons: "yolo26x-pose.pt at 960 on the whole image / frame; B and C are scored on the SAME pose boxes"
+  heldout_recall: >-
+    per class: each ground-truth box is matched to the unmatched pose person with the highest IoU >= 0.3 (greedy).
+    Unmatched = missed by both. Recall = found / all boxes of that class in the test scenes. 95 % interval by
+    bootstrap over runs (2,000 draws, seed 0): of (C - B) for lock, of C for breakin.
+  in_domain_negatives: "share of matched test 'other' boxes flagged by each cue: reported, not decisive"
+  cctv_false_positives: >-
+    exactly as still_image_climb.yaml: UCF-Crime TEST normal 6.01 h, Street Scene train 1.04 h, MEVA 7.67 h; 2 frames
+    per second; pose persons >= 48 px; a frame fires for a cue when any person has it; episodes = firing frames
+    < 10 s apart; per hour, per set and pooled. Eye check: every C episode of each class (or a seeded random 60 if
+    more); a real crouch at a lock / break-in is removed from the count and listed.
+
+decision:   # per cue; all of a, b, c must hold, else that cue is NOT shipped
+  lock:
+    a_recall: "held-out recall C >= B + 0.10 (absolute) AND the lower end of the 95 % interval of (C - B) > 0"
+    b_cctv:   "pooled CCTV episodes/h of (B or C) <= max(1.25 x B, B + 0.25)"
+    c_pipeline: "only if a and b: the crouch rule with its leg test := (leg test or C) run through the pipeline on the three CCTV sets; clearly false crouch items must not rise (by eye)"
+  breakin:
+    a_recall: "held-out recall C >= 0.25 AND the lower end of its 95 % interval > 0.10"
+    b_cctv:   "pooled CCTV episodes/h of C <= 0.5"
+    c_pipeline: "only if a and b: C required together with the vandalism rule's fast limbs near a door zone, run through the pipeline on the three CCTV sets; clearly false items must not rise (by eye)"
+  if_shipped: >-
+    a SUPPLEMENTARY cue only, never the sole trigger, and anything it helps raise is a REVIEW item (owner: "crouch
+    stays review-only"). Note: the shipped crouching_at_door rule itself is severity high (instant) in
+    configs/rules.yaml; this batch does not change that rule's route (flagged to the owner instead).
+  never: "no threshold, crop or scene choice is changed after a test file or a CCTV video has been scored"
