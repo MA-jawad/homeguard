@@ -1,4 +1,4 @@
-# Interview pack (2026-11-08, accuracy batch added 2026-11-11)
+# Interview pack (2026-11-08, accuracy batch added 2026-11-11, headline rewritten 2026-12-20)
 
 The one-table version, rule by rule: `docs/evidence_map.md`.
 
@@ -12,7 +12,32 @@ HomeGuard is a self-hosted AI CCTV that runs on whatever hardware you have: it p
 profile (TensorRT > CUDA > OpenVINO / ONNX Runtime on CPU). It detects people and vehicles, tracks them, reads body
 pose for suspicious activity, counts line crossings, optionally recognises family by face (opt-in, encrypted), and
 alerts on Telegram. The interesting part is not the models; it is making alerts trustworthy: on footage it was never
-tuned on, on 5 hours of public footage from four days it had never seen, 0.60 alerts per hour reached the phone, and none of them was false (all three were a pan-tilt camera really moving).
+tuned on, on 5 hours of public footage from four days it had never seen, 0.60 alerts per hour reached the phone, and none of them was false (all three were a pan-tilt camera really moving). Since 2026-12-19 that holds on three kinds of real CCTV, not just the campus: clearly false phone alerts an hour 0 on a street seen from above, 0.83 on shop and office cameras, 0 on the campus. I got there by changing where fall alerts go after a retrain failed, and I can say what it cost.
+
+## 2a. The December headline (2026-12-20): quiet on the phone across camera types, and night verified
+
+This replaces the old line "quiet on MEVA-like cameras, noisy on shop, office and downward-looking cameras". Whole
+accuracy pipeline, every phone alert checked by eye (metrics.md "Follow-up 2026-12-19"):
+
+| Clearly false phone alerts an hour | 2026-12-14 (superseded) | Since 2026-12-19 |
+|---|---|---|
+| Street Scene, a street seen from a few floors up (1.04 h) | 38.5 (all falls) | **0** |
+| UCF-Crime normal, shop / office / mall / street CCTV (6.01 h) | 6.7 (5.8 of them falls) | **0.83** (camera-moved with no visible change, a person at the lens) |
+| MEVA, outdoor campus, mid-height (7.67 h, already seen) | 0 | **0** (the fall model never fired; the same 10 real alerts) |
+
+Earlier still: UCF normal 7.3 an hour and Street Scene 31.7 an hour (2026-11-17, stock detector).
+
+- **How:** a severity-policy change, not a model. Falls are review items unless the owner marks a camera
+  `view: eye_level`. The model fix came first and failed: retraining the fall model with overhead "nobody fell" clips
+  removed the false falls but also every real one (74/76 -> 0/76; it learned the cameras), so it was not shipped.
+- **The cost, said first:** 3 real people knocked down in UCF-Crime fight videos were phone alerts and are now review
+  items (the fights themselves are still listed), and the review list on cameras that look down still fills with
+  false falls (35 in 6 h on UCF normal, 40 in 1 h on Street Scene).
+- **Night, verified on public data, both halves, each against a rule written before the run:** the LLVIP night
+  model, people 0.495 -> 0.560 at night (2026-12-14); the clock router, 97.88 % of 9,182 BDD100K val images against
+  97 % (day 99.30 %, night 95.98 %; 139 of the 195 misses are twilight frames the annotators called night;
+  2026-12-19). Off by default per camera: it needs a location or schedule, and a wrongly routed camera loses day
+  accuracy (0.481 -> 0.429). Never tested on a home camera at night or on infrared.
 
 ## 2. Headline numbers (the ones to quote)
 
@@ -67,7 +92,13 @@ Two results I am asked about most, and the honest answers:
   it, code frozen in a named commit, run once): zero phone alerts and zero review items. That is "below about 0.8 an
   hour" at 95 %, not "zero", and the footage contained no incident, so it says nothing about recall. On clips I had
   used before: one false phone alert in 7.67 hours. And for three alert types (climbing, crouching at a lock,
-  vandalism) I have NO real-video recall evidence at all.
+  vandalism) I have NO real-video recall evidence at all. (2026-12 addition: climbing now has 14/30 on sport
+  footage with the video model.) On other cameras (2026-12-19): 0 an hour on a street seen from above, 0.83 on shop
+  and office CCTV, after moving falls to the review list; before that 38.5 and 6.7.
+- **"So you hid the false alarms in a list?"** Yes, deliberately, and I report both sides: the phone gets 0-0.83
+  clearly false alerts an hour, the review list still gets the false falls, and 3 real knock-downs moved from the
+  phone to that list. I tried to fix the model first; the retrain learned the cameras and missed every real fall,
+  and a pre-registered rule kept it out. A camera at eye level, the case the model was trained for, still alerts.
 
 ## 3. Methodology: why the numbers can be trusted
 
@@ -105,6 +136,10 @@ Two results I am asked about most, and the honest answers:
   would have scored best on the test set; I did not switch after seeing that.
 
 ## 5. Open weaknesses (say these before they are asked)
+
+- **The video fall model misfires on cameras that look down** (5.8 false falls an hour on UCF normal, 38.5 on
+  Street Scene). Since 2026-12-19 that reaches the review list, not the phone; the model is unchanged.
+- **Night is verified on public data only** (LLVIP, BDD100K), off by default, never on a home or infrared camera.
 
 - **No real footage of a climb, a crouch at a lock or a bike theft.** Recall for those is synthetic or
   semi-synthetic; real numbers need staged clips (docs/recording_guide.md) or NTU RGB+D (agreement needed).

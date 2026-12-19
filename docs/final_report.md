@@ -1,6 +1,6 @@
 # HomeGuard: final report
 
-_2026-11-17, updated 2026-12-14 with the vacation batch (new day, night, fight and climb models; real-video re-runs). Every number here comes from a real run on the machine named next to it. Commands, raw files and dates for
+_2026-11-17, updated 2026-12-14 with the vacation batch (new day, night, fight and climb models; real-video re-runs) and 2026-12-20 (false-alarm headline rewritten after falls became review items; night verified). Every number here comes from a real run on the machine named next to it. Commands, raw files and dates for
 each are in [`metrics.md`](metrics.md); choices and their alternatives in [`decisions.md`](decisions.md); what each
 alert rule is and is not proven to do in [`evidence_map.md`](evidence_map.md); plain-words limits in
 [`limitations.md`](limitations.md)._
@@ -19,7 +19,7 @@ profile: a large detector and video models on a good NVIDIA GPU, a mid-size dete
 a CPU. Everything stays on the owner's machine.
 
 It started as a final-year student project and grew into something meant for a stranger to install. The code is
-Python 3.12; 357 automated tests run on CPU.
+Python 3.12; 368 automated tests run on CPU (2026-12-19).
 
 ## 2. Architecture
 
@@ -80,13 +80,24 @@ What the clean final test does NOT show: recall. No fall, fight, climb, crouch a
 known to happen in those clips, and the pan-tilt camera did not move that day, so the camera-motion veto and the
 camera-health rules were not exercised. 0 events in 4.75 h is compatible with a true rate up to 0.78 per hour (95 %).
 
-**On cameras unlike MEVA it is not quiet.** UCF-Crime's 6 h of normal shop, office, mall and street CCTV (every alert
-checked by eye): **7.3 clearly false phone alerts an hour on 2026-11-17, 6.7 on 2026-12-14** (5.8 of them falls from
-the video fall model, which has never seen a counter from above), **0.83 since 2026-12-19**, when falls became review
-items except on cameras marked eye-level. False fight review items fell from 19.3 to **2.2 an
-hour** with the batch's large video model. On Street Scene (a street seen from a few floors up) the fall model gives
-38.5 false alerts an hour; as review items they no longer reach the phone (0 an hour), and on MEVA the change made
-no difference (the fall model never fired there: 10 instant alerts in 7.67 h, all real, before and after). The MEVA numbers above hold for outdoor, mid-height cameras like MEVA's.
+**Across three kinds of real CCTV, phone alerts are now quiet too** (whole accuracy pipeline, every alert checked by
+eye; metrics.md "Follow-up 2026-12-19"). Clearly false phone alerts an hour:
+
+| Cameras | 2026-12-14 (superseded) | Since 2026-12-19 |
+|---|---|---|
+| Street Scene: a street seen from a few floors up, 1.04 h | 38.5 (all 40 were falls) | **0** |
+| UCF-Crime normal: shop, office, mall and street CCTV, 6.01 h | 6.7 (35 of 40 were falls) | **0.83** (4 "camera moved" with no visible change, 1 person at the lens) |
+| MEVA: outdoor campus, mid-height cameras, 7.67 h (already seen) | 0 | **0** (the fall model never fired; the same 10 real alerts) |
+
+**What changed is a severity policy, not a model.** The first fix tried was a retrain: the fall model with "nobody
+fell" clips from such cameras (2026-12-09) stopped the false falls but then missed every real fall (74/76 -> 0/76): it
+had learned the cameras, so it was not shipped. Falls now go to the review list unless the owner marks a camera
+`view: eye_level`, where they reach the phone as before. **The cost:** 3 real people knocked down in UCF-Crime fight
+videos were phone alerts and are now review items (both videos keep their fight review item), and the review list
+on looking-down cameras still fills up with false falls (35 in 6 h on UCF normal, 40 in 1 h on Street Scene). False
+fight review items fell from 19.3 to **2.2 an hour** with the batch's large video model.
+Older figures, kept for the record: UCF normal 7.3 clearly false phone alerts an hour (2026-11-17) and 6.7
+(2026-12-14); Street Scene 31.7 an hour (2026-11-17, stock detector) and 38.5 (2026-12-14, December detector).
 
 ### Is it sensitive? (recall on real video)
 
@@ -112,6 +123,7 @@ no difference (the fall model never fired there: 10 instant alerts in 7.67 h, al
 | Detector (accuracy), YOLO26x@960 fine-tuned 30 epochs (ships) | COCO 0.566; CrowdHuman 0.645; **MOT17 0.481** (not in training) | test sets, run once after the val decision | 2026-12-14 |
 | Night detection (the same day model) | NightOwls night test 0.418 vs 0.533 on COCO by day | NightOwls half never seen before | 2026-11-15 |
 | Night detector on LLVIP (ships, clock-routed, off by default) | LLVIP night test person 0.495 (day model) → **0.560**; on day images 0.481 → 0.429 (MOT17) if a camera is wrongly routed | LLVIP test scenes, run once | 2026-12-14 |
+| Day / night clock router (picks the night model by the sun's position) | **97.88 %** right (8,987 / 9,182), pre-registered pass mark 97 %: day 99.30 %, night 95.98 %; 139 of 195 misses are twilight frames labelled night | BDD100K val, run once | 2026-12-19 |
 | Tracking | MOT17 static HOTA 37.4 (m@640) → 42.5 (x@960) → **53.4** (fine-tuned x@960); moving cameras 46.1 → 46.6 | MOT17 train | 2026-11-10 / 12-14 |
 | Line counting | daily total within 3-8 % (39 or 35 vs truth 40 or 38); 71-83 % of single crossings found | MOT17 | 2026-11-01 / 11-14 |
 | Event replay | held-out sequence: recall 82-86 %, precision 60-61 % (2026-11-14); fine-tuned detector 77 % / 63 % vs stock x@960 82 % / 60 % (within noise; 9 of 10 false events are re-entries under a new track id) | MOT17-02 (zones drawn before tuning) | 2026-11-14 / 12-14 |
@@ -143,7 +155,7 @@ no difference (the fall model never fired there: 10 instant alerts in 7.67 h, al
 | Experiment | Result | Why not shipped |
 |---|---|---|
 | Day detector fine-tune (YOLO26x@960 on COCO + CrowdHuman + MOT20, 4 epochs under a compute cap) | crowded people val +0.124 (test: CrowdHuman +0.096, MOT17 +0.063), COCO val -0.0061 | pre-registered limit was -0.005: missed by 0.0011. The owner declined to bend a written threshold for a 0.001 difference. **Superseded 2026-12-14:** the same recipe run for all 30 epochs passed a new pre-registered rule (COCO +0.015, person +0.172 on val) and ships |
-| Fall video model with "hard negatives" (overhead street and shop footage) | false falls 96.6 → 0 / h (Street Scene), 27.8 → 3.0 (UCF normal) | real falls 74/76 → **0/76**: it learned the cameras, not the motion (2026-12-09) |
+| Fall video model with "hard negatives" (overhead street and shop footage) | false falls 96.6 → 0 / h (Street Scene), 27.8 → 3.0 (UCF normal) | real falls 74/76 → **0/76**: it learned the cameras, not the motion (2026-12-09). The false falls were then taken off the phone by a severity-policy change instead (falls to the review list unless a camera is eye-level, 2026-12-19; section 4) |
 | One VideoMAE-large for fall / fight / climb: its FALL output | 31/35 test falls | rule needed 33/35; fight and climb from it ship, fall stays on the older model (2026-12-10) |
 | Night detectors, four attempts (ExDark; ExDark + COCO; head-only / early stop / brightness-routed; YOLO26x on ExDark + NightOwls: night-only, mixed, routed) | best on the clean night test: 0.418 → 0.532 | every one lost more day accuracy than the limit (night-only -0.214, mixed -0.0146 vs -0.01, routed -0.033) |
 | Body ReID fine-tuned on Market-1501 | Market mAP 43 → 77 (in-domain) | on other cameras (MEVID) strangers got a family name 0.6 → 4.4 % of the time |
@@ -163,40 +175,56 @@ two video models); the rest bought the knowledge that those models should not sh
 hours of GPU jobs (day detector at most 121.1, fall candidate 13.5, night 6.2, large video model 5.1; the rest
 evaluations); 132.3 of the 145.8 training hours went into models that ship (metrics.md, running tally).
 
-## 6b. Where this works and where it does not (2026-12-14)
+## 6b. Where this works and where it does not (2026-12-14, rewritten 2026-12-20)
 
-What the evidence supports, in one place. "Works" means measured on real video that was not used to tune it.
+What the evidence supports, in one place. "Works" means measured on real video that was not used to tune it. The
+main change since 2026-12-14: on every kind of camera tested, phone alerts are now quiet (0-0.83 clearly false an
+hour), because falls became review items unless a camera is marked eye-level (2026-12-19). That is a severity-policy
+change made after a retrain of the fall model failed; the fall model itself is unchanged and still misfires on
+cameras that look down, now on the review list.
 
 | Situation | Works? | Evidence |
 |---|---|---|
-| Outdoor camera at mid height (a driveway, a yard, a campus path), by day | **yes, quiet**: 0 phone alerts in 4.75 h of clean final test; 0.13 false / h on seen MEVA | MEVA final test, 2026-11-16 |
+| Outdoor camera at mid height (a driveway, a yard, a campus path), by day | **yes, quiet**: 0 phone alerts in 4.75 h of clean final test; 0 false in 7.67 h of seen MEVA with the December models | MEVA final test, 2026-11-16; MEVA budget, 2026-12-19 |
+| Shop, office and mall CCTV, phone alerts | **mostly quiet**: 0.83 clearly false an hour (camera-health alerts and a person at the lens) | UCF-Crime normal, 6 h, 2026-12-19 |
+| A camera that looks DOWN (a street from a few floors up, a shop counter, an office ceiling) | **quiet on the phone** (Street Scene 0 an hour), **noisy on the review list**: the video fall model fires 5.8 (UCF normal) to 38.5 (Street Scene) times an hour there, as review items | Street Scene, UCF-Crime, 2026-12-19 |
 | Counting people across a line on a fixed camera | **yes**, daily totals within 3-8 %; single crossings 34 of 40 found with the accuracy detector | MOT17, 2026-11-14 / 12-14 |
 | Following people on a fixed camera | **yes**, clearly better since December (HOTA 42.5 → 53.4) | MOT17 static, 2026-12-14 |
 | A fight in view | **found** (5/5 real fights) as a review item, 2.2 false reviews / h on busy indoor CCTV | UCF-Crime test, 2026-12-14 |
-| A parked bike ridden away in plain view | **found** (4 real ride-offs on MEVA); total recall unknown | MEVA, 2026-11-15 |
+| A person knocked down in a fight | **on the review list** since 2026-12-19 (3 real knock-downs were phone alerts before), next to the fight's own review item | UCF-Crime test, 2026-12-19 |
+| A parked bike ridden away in plain view | **found** (4 real ride-offs on MEVA); total recall unknown; experimental, review list | MEVA, 2026-11-15 |
 | A camera turned or covered | **found** (6/6 real moves) | MEVA, 2026-11-16 |
 | Someone climbing, on a fixed camera | **unknown for intrusion**: 14/30 HMDB-51 sport climbs (3/3 fixed-camera, 11/27 moving-camera; the 16 misses are all moving-camera clips, ignored by design). No wall or fence intrusion footage tested; review list only | HMDB-51, 2026-12-14 |
-| A fall in a room at eye level | **found** (74/76) but lying down / sitting also flags (9/81) | GMDCSA-24, 2026-11-11 |
-| Any camera that looks DOWN (shop counter, office ceiling, a street from a few floors up, fisheye) | **no: noisy**: the video fall model fires 6-38 times an hour | UCF-Crime, Street Scene, 2026-12-14 |
+| A fall in a room at eye level | **found** (74/76) but lying down / sitting also flags (9/81); a phone alert only from a camera marked `view: eye_level`, else the review list | GMDCSA-24, 2026-11-11; policy 2026-12-19 |
 | Burglary, stealing, vandalism | **no**: 0/23 by their rules; the fight model sometimes fires during them under the wrong name | UCF-Crime, 2026-12-14 |
-| Night | **not proven at a home**: a better night model exists (LLVIP +0.065), used only for cameras given a location or schedule; router right on 97.88 % of BDD100K val (night 95.98 %, 2026-12-19) | LLVIP, 2026-12-14 |
+| Night (GPU profile) | **verified on public data, both halves**: the night model finds people better at night (LLVIP test 0.495 → 0.560, pre-registered rule, 2026-12-14) and the clock router picks day or night right for 97.88 % of BDD100K val against a pre-registered 97 % (day 99.30 %, night 95.98 %; 139 of the 195 misses are twilight frames labelled night; 2026-12-19). **Off by default on every camera** (needs a location or schedule; a camera wrongly set to night loses day accuracy). Not tested on a home camera at night or on infrared | LLVIP, BDD100K val |
 | A camera on the move (pan-tilt, hand-held) | **by design silent** for skeleton and video rules while it moves (veto); camera-moved alerts instead | MEVA G339, HMDB "cm" clips |
 | CPU-only machine | **detection, tracking, counting and zone rules only**; no pose-based alerts | lab PC benchmarks, 2026-11 |
 | Recognising family by face | **at the door, close up** (29 % of tracks named, 0.9 % wrong); not across a yard | MEVID, 2026-11-08 |
+
+Superseded rows, kept as they were written:
+- 2026-12-14, "Any camera that looks DOWN (shop counter, office ceiling, a street from a few floors up, fisheye): **no:
+  noisy**: the video fall model fires 6-38 times an hour" (UCF-Crime, Street Scene). Replaced 2026-12-19 by the two
+  rows above after falls became review items; the misfiring itself is unchanged.
+- 2026-12-14, "Night: **not proven at a home**: a better night model exists (LLVIP +0.065), used only for cameras given
+  a location or schedule" (router night side untested until 2026-12-19). Still true that no home camera was tested.
 
 ## 7. Known gaps
 
 1. **Burglary, theft and vandalism are not detected on real video** (0/23 crimes by their rules), and crouching at a
    lock has no real video at all. Climbing (review-only): 14/30 is HMDB-51 sport-climbing footage (walls, bouldering, poles, rock), not wall or fence intrusion; all 16 misses are moving-camera clips the pipeline ignores by design; 3/3 fixed-camera climbs were found. No intrusion-climbing footage has been tested.
-1b. **Noisy on indoor and overhead cameras, now on the review list:** the video fall model raised ~5.8 false falls an
-   hour on UCF-Crime's normal videos and 38 an hour on a street seen from above. Since 2026-12-19 falls are review
-   items unless the camera is marked eye-level, so the phone gets 0.83 clearly false alerts an hour on UCF normal
-   (camera-health and a person at the lens) and 0 on Street Scene; the review list still fills up, and 3 real
-   knock-downs in fight videos now wait in it instead of ringing the phone.
-2. **Night is only half proven.** The LLVIP night model is better at night (0.495 → 0.560 on one campus) and the
-   clock router picks day or night correctly for 97.88 % of BDD100K val dash-cam images (night 95.98 %, mostly
-   twilight that annotators called night; 2026-12-19), but the model is off until a camera is configured, and no
-   night home-CCTV video was tested.
+1b. **The fall model still misfires on indoor and overhead cameras; since 2026-12-19 only the review list sees it.**
+   It raises ~5.8 false falls an hour on UCF-Crime's normal videos and 38.5 on a street seen from above. Retraining it
+   with such footage failed (0/76 real falls afterwards), so falls became review items unless the camera is marked
+   eye-level: clearly false phone alerts Street Scene 38.5 → 0 an hour, UCF normal 6.7 → 0.83, MEVA 0 → 0. The review
+   list still fills up on those cameras, and 3 real knock-downs in fight videos now wait in it instead of ringing the
+   phone. (Before 2026-12-19 this gap read "noisy on indoor and overhead cameras", 7.3 and 6.7 false phone alerts an
+   hour on UCF normal.)
+2. **Night is verified on public data, not at a home.** Both halves passed their pre-registered rules: the LLVIP night
+   model (0.495 → 0.560, 2026-12-14) and the clock router (97.88 % of BDD100K val against 97 %; night 95.98 %, mostly
+   twilight that annotators called night; 2026-12-19). It stays off until a camera is given a location or a schedule,
+   and no night home-CCTV or infrared video was tested. (Until 2026-12-19 this gap read "night is only half proven":
+   the router's night side was untested.)
 3. **Fight recall on real CCTV rests on 5-8 videos**; fights go to a review list, never to the phone.
 4. **The video fall model flags 11 % of daily activities** (lying down, sitting) on the indoor test set.
 5. **A real event during a camera move is not reported** (the veto holds alerts back for 3 s after it moves).

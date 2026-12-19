@@ -2,7 +2,7 @@
 
 Short status for reading on a phone. Detailed numbers: `docs/metrics.md`; choices: `docs/decisions.md`.
 
-_Last update: 2026-12-20 00:20 (README shows the demo: alert GIF at the top, live and digest stills, MP4 link; still 4 now taken at the digest moment)_
+_Last update: 2026-12-20 00:22 (headline false-alarm numbers rewritten after the fall demotion in README, final report, evidence map, limitations, interview pack; night recorded as verified)_
 
 ## Long jobs: how they run, how to restart them (read this first)
 
@@ -76,9 +76,9 @@ Pushed history is never rewritten (other clones would break), so the corrections
 
 | # | Step | Status |
 |---|---|---|
-| 1 | README media: alert GIF at the top, still 1 (live) and still 4 (digest + counts), MP4 linked, MEVA CC BY 4.0 credit beside them | done 00:20: files in `docs/images/demo/` (11 MB); still 4 re-taken at the digest moment (220.9 s), every total now equals the message; the GIF caption says the shipped bike rule is experimental (the demo used the evaluation rules) |
-| 2 | Headline false-alarm numbers rewritten after the fall demotion (final report 6b, evidence map, limitations, interview pack, README) | to do |
-| 3 | Night recorded as verified (model + router), off by default per camera and why | to do |
+| 1 | README media: alert GIF at the top, still 1 (live) and still 4 (digest + counts), MP4 linked, MEVA CC BY 4.0 credit beside them | done 00:18: files in `docs/images/demo/` (11 MB); still 4 re-taken at the digest moment (220.9 s), every total now equals the message; the GIF caption says the shipped bike rule is experimental (the demo used the evaluation rules) |
+| 2 | Headline false-alarm numbers rewritten after the fall demotion (final report 4 and 6b, evidence map, limitations, interview pack, README) | done 00:22: clearly false phone alerts Street Scene 38.5 -> 0 / h, UCF normal 6.7 -> 0.83 / h, MEVA 0 -> 0; cost 3 real knock-downs to review; old figures kept as superseded with dates; said plainly that it is a severity-policy change after the retrain failed (decisions.md) |
+| 3 | Night recorded as verified (model + router), off by default per camera and why | done 00:22: LLVIP 0.495 -> 0.560 + router 97.88 % vs 97 % (day 99.30 %, night 95.98 %, 139 / 195 misses twilight) in README, final report (6b, parts, gap 2), evidence map, limitations (why off by default), interview pack. No setting changed |
 
 ## README demo 2026-12-19 (done 23:20)
 

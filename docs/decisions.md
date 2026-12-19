@@ -941,3 +941,17 @@ Pre-registration: `configs/eval/batch_2026_12.yaml`, committed before training a
   `configs/eval/meva_rules.yaml`, where `bike_moved` is an instant alert; the shipped `configs/rules.yaml` marks it
   `experimental: true`, so an install would put the same event on the review list. Stated next to the GIF rather than
   re-recording with the shipped rules, because the demo's point is the alert path (snapshot, clip) end to end.
+
+### 2026-12-20: How the headline is worded after the fall demotion, and night called verified
+
+- **Headline:** "quiet on the phone on three kinds of real CCTV" (Street Scene 0, UCF-Crime normal 0.83, MEVA 0 clearly
+  false phone alerts an hour), always with the two qualifiers next to it: it came from a severity-policy change after
+  the fall retrain failed (not a better model), and it has a cost (3 real knock-downs to the review list; false falls
+  still fill the review list on cameras that look down). The 2026-11-17 and 2026-12-14 figures stay in every document,
+  marked superseded with their dates, so a reader can see the claim changed and why. Alternative: keep "noisy on
+  looking-down cameras" as the headline, since the model still misfires; rejected because the headline is about what
+  reaches the owner's phone, and the review-list noise is stated right beside it.
+- **Night is "verified on public data"**, not "proven at a home": both halves passed rules written before their runs
+  (LLVIP model 2026-12-14, BDD100K router 2026-12-19), but no home camera at night and no infrared video was tested.
+  No setting changes: every camera stays always_day by default (decisions 2026-12-14 and 2026-12-19).
+

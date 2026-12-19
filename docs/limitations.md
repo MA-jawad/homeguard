@@ -2,14 +2,20 @@
 
 Read this before you install. It is written for a home owner, not a developer. Every number comes from a measured run
 (`docs/metrics.md`, with the machine, command and date); "not tested" means nobody has tried it yet, so it is unknown,
-not broken. Last checked: 2026-12-14 (new day, night, fight and climb models in the GPU profile; real-video re-runs).
+not broken. Last checked: 2026-12-20 (false alarms after falls became review items; night verified). Before: 2026-12-14 (new day,
+night, fight and climb models in the GPU profile; real-video re-runs).
 
 ## The short version
 
 - It is good at **noticing people and vehicles** in places you mark, and it is **quiet**: on 5 hours of unseen public
   CCTV footage it sent 0.60 instant alerts per hour, none of them false.
-- It is **not yet good at recognising what people do**. Of the "suspicious activity" alerts, only falls have been tested
-  on real video, and it caught about 1 fall in 3 (28 of 76) on videos it had never seen.
+- **Since 2026-12-19 it is quiet on your phone on other kinds of camera too**: clearly false phone alerts an hour on
+  a street seen from above 0 (was 38.5), on ordinary shop and office CCTV 0.83 (was 6.7), on campus cameras 0 (was 0).
+  That is because falls now wait on the review list unless you mark a camera as eye-level, not because the fall model
+  got better: on cameras that look down it still raises false falls, which you will see on the dashboard.
+- It is **not yet good at recognising what people do**. On real video, falls are found (28 of 76 unseen with the
+  light profiles, 74 of 76 with the GPU profile) and fights reach the review list (5 of 5); climbing is half found on
+  sport footage only, and burglary, theft, vandalism and crouching at a lock are not found or never tested.
 - **It is not a certified alarm, a medical alert device, or a replacement for a monitored security service.** Do not
   rely on it for anyone's safety.
 
@@ -60,12 +66,18 @@ not broken. Last checked: 2026-12-14 (new day, night, fight and climb models in 
 - **The detector (from 2026-12-14) is a yolo26x trained here** for 30 epochs: on unseen street frames it finds people
   clearly better (MOT17 0.410 -> 0.481) and tracking on fixed cameras improved a lot, but line counting and zone
   events barely changed (the errors left are people lost behind others and picked up again under a new number).
-- **Night: a better night detector exists but is OFF until you switch it on per camera** (`configs/night.yaml`: give
-  the camera its location, or a night schedule such as 18:30-06:00). It is chosen by the clock, never by how dark the
-  picture is. The clock is right about day or night for 98 of 100 dash-cam pictures (BDD100K, 97.88 %); its misses
-  are mostly the half hour after sunset, which it still calls day. At night it finds people clearly better (0.495 -> 0.560 on one public campus at night), but a camera
-  set up wrongly loses day accuracy with it (0.481 -> 0.429 on street frames), and it was never tested on a real
-  home camera at night or on black-and-white infrared images.
+- **Night: verified on public data, and OFF until you switch it on per camera.** Both parts passed tests whose pass
+  marks were written down beforehand: the night detector finds people clearly better at night (0.495 -> 0.560 on
+  LLVIP, a public campus at night, 2026-12-14), and the clock that decides when a camera is "at night" was right for
+  97.88 % of 9,182 dash-cam pictures (BDD100K; needed 97 %; day 99.30 %, night 95.98 %; 2026-12-19). Its misses are
+  mostly the half hour after sunset, which it still calls day (139 of its 195 misses were twilight pictures labelled
+  night). **Why it is off by default:** it is chosen by the clock, never by how dark the picture is, so it needs to
+  know where the camera is (`configs/night.yaml`: give the camera its location, or a night schedule such as
+  18:30-06:00), and HomeGuard cannot guess that. A camera set up wrongly would see daytime through the night model and
+  lose day accuracy (0.481 -> 0.429 on street frames); a lit indoor camera should stay on the day model all the time
+  (choosing by brightness was tried and rejected in November because dim indoor cameras were switched to "night"
+  for a third of the day or more). It was never tested on a real home camera at night or on black-and-white infrared
+  images.
 - **Fight (video model, from 2026-12-10 the large one):** 2.2 false review items per hour on 6 hours of busy shop and
   office CCTV (19.3 with the previous model) while all 5 real test fights were still listed. Review-only, never on
   your phone.
@@ -80,16 +92,18 @@ not broken. Last checked: 2026-12-14 (new day, night, fight and climb models in 
 - **Each camera needs its zones drawn by you.** After `homeguard init` the example zones are placeholders from a test
   video; until you redraw them, driveway/porch/gate alerts fire in the wrong places.
 
-## Real video, measured on 2026-11-17 (the most important limits)
+## Real video, measured on 2026-11-17 and re-measured since (the most important limits)
 
-- **On busy indoor cameras the GPU profile raises many false alarms.** On 6 hours of ordinary shop, office, mall and
-  street CCTV (UCF-Crime's normal videos) it sent about 7 false alerts an hour to the phone, mostly "falls" of people
-  seen from above at a counter (re-measured 2026-12-14: 6.7 an hour; 0.83 since falls became review items on
-  2026-12-19), and listed 19 false "fights" an hour (2.2 since
-  the December fight model). On the campus footage it was tuned and tested on
-  it was near zero. Expect the campus numbers only from cameras like those: outdoor, mid-height, not looking down.
+- **False phone alerts on cameras unlike the campus: now low, by a change of route.** Clearly false alerts an hour
+  on your phone with the GPU profile, measured 2026-12-19 (every alert checked by eye): a street seen from a few floors
+  up (Street Scene) **0**; 6 hours of ordinary shop, office, mall and street CCTV (UCF-Crime's normal videos)
+  **0.83** (a camera-moved alert with no visible change, a person close to the lens); the campus footage (MEVA)
+  **0**. Superseded: on 2026-11-17 the shop and office CCTV gave about 7 false phone alerts an hour (6.7 on
+  2026-12-14), mostly "falls" of people seen from above at a counter, and the street from above 38.5 an hour on
+  2026-12-14. The dashboard's review list still gets false "fights" (19 an hour on 2026-11-17, 2.2 since the December
+  fight model) and, on cameras that look down, the false falls (next point).
 - **A camera that looks down makes the GPU profile's fall model cry wolf, so falls go to the review list by default
-  (2026-12-19).** The video fall model was trained on eye-level falls (people filmed from about head height) and
+  (2026-12-19). This is a change of severity policy, made after the attempt to fix the model failed.** The video fall model was trained on eye-level falls (people filmed from about head height) and
   misfires on cameras that look steeply down: from a few floors up over a street it raised a false fall alert every
   two minutes (Street Scene: 33 in 1.04 h; 40 with the December detector), and on overhead shop / office cameras
   5.8 an hour (UCF-Crime). The obvious fix, retraining it with "nobody fell" clips from such cameras, was tried in
@@ -120,7 +134,7 @@ not broken. Last checked: 2026-12-14 (new day, night, fight and climb models in 
 |---|---|
 | **Person / vehicle in a zone, line crossing** | Works on real footage. It cannot tell a delivery driver from a burglar: every person counts. At night, detection was measured on still photos (ExDark: clearly weaker than by day), never on night CCTV video. |
 | **Loitering** | Counts time in a zone. Cannot judge intent: a neighbour chatting at your gate for a minute is "loitering". Sent in the daily digest, not instantly. |
-| **Fall** | Caught 28 of 76 real falls on unseen videos (0 false alarms on 81 daily-life clips). Misses falls **toward or away from the camera**, slow collapses, and falls where the person is soon hidden. Not tested outdoors or at night. A slow lie-down on a sofa can trigger it if a learned fall model is present (17 of 40 synthetic lie-downs); draw an `exclude_zones` zone around beds and sofas. The learned fall model is **not included** in the download: a new install uses the simpler rule only. |
+| **Fall** | Goes to the review list unless you mark the camera `view: eye_level` (since 2026-12-19). Caught 28 of 76 real falls on unseen videos (0 false alarms on 81 daily-life clips). Misses falls **toward or away from the camera**, slow collapses, and falls where the person is soon hidden. Not tested outdoors or at night. A slow lie-down on a sofa can trigger it if a learned fall model is present (17 of 40 synthetic lie-downs); draw an `exclude_zones` zone around beds and sofas. The learned fall model is **not included** in the download: a new install uses the simpler rule only. |
 | **Crouching at a door** | **Never tested on a real crouch at a lock** (no public video exists). Proven only to fire on synthetic figures and one re-timed real squat, and to stay quiet on people sitting. |
 | **Climbing a wall or gate** | Skeleton rule (all profiles): **caught 0 of 100 real climbing videos** (HMDB-51, 2026-11-17); treat it as not working. GPU profile's video model: 14 of 30 unseen HMDB-51 sport-climbing clips through the whole system (all 16 misses filmed with a moving camera, ignored by design; 3/3 fixed-camera clips found). **No wall or fence intrusion footage tested. Experimental: review list only.** |
 | **Bike or motorbike taken** | Real ride-offs caught on footage (1 with the light models, 4 with the accuracy models, nobody knows how many there were in total); it cannot tell the owner from a thief. A real theft where the bike is carried off was never filmed. Motorbikes and night not tested. **Experimental: review list only** (0 of 18 real burglaries / thefts on UCF-Crime). |

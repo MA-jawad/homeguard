@@ -30,7 +30,7 @@ Measured on public footage only (no home has been tested). Details per rule: **[
 
 | | Evidence on real video | Numbers |
 |---|---|---|
-| **False alarms** | yes, and they depend on the camera | Clean final test, never seen before, whole pipeline run once: **0 phone alerts in 4.75 hours** of campus footage (MEVA, outdoor, mid-height cameras). But on 6 hours of ordinary shop, office and mall CCTV (UCF-Crime normal videos) the GPU profile sent **about 7 false alerts an hour**, mostly falls of people seen from above; since falls became review items (unless you mark a camera `view: eye_level`), **0.83 an hour** |
+| **False alarms** | yes, on three kinds of camera | Clean final test, never seen before, whole pipeline run once: **0 phone alerts in 4.75 hours** of campus footage (MEVA, outdoor, mid-height cameras). Clearly false phone alerts an hour with the GPU profile since 2026-12-19: **street seen from a few floors up (Street Scene) 0**, **ordinary shop, office and mall CCTV (UCF-Crime normal, 6 h) 0.83**, **campus (MEVA, 7.67 h) 0**. Superseded (2026-12-14): 38.5, 6.7 and 0 an hour, nearly all falls of people seen from above. The fix is a change of route, not a better model: retraining the fall model failed (it then missed every real fall), so falls now go to the review list unless you mark a camera `view: eye_level`. The cost: 3 real people knocked down in fight videos wait on the review list instead of ringing your phone |
 | People, vehicles, zones, lines, loitering | yes | detector COCO mAP50-95 0.527-0.533; line counts within 3-8 % per day on MOT17 |
 | Falls | yes | 28 of 76 real falls (light profiles, 0 false on 81 daily-life clips); 74 of 76 with the GPU video model, which also flags 9 of those 81 clips. **Review list by default**; phone alert only from cameras you mark `view: eye_level` (the video model misfires on cameras looking down) |
 | A bike taken | yes, a few | 4 real ride-offs found on public footage; a real theft was never filmed. **Experimental: review list only** |
@@ -39,7 +39,7 @@ Measured on public footage only (no home has been tested). Details per rule: **[
 | Burglary, theft (other than a bike), vandalism | **no** | 0 of 23 real crimes caught by the rules meant for them (UCF-Crime). Vandalism rule: **experimental, review list only** |
 | **Climbing** | GPU profile: half, on sport footage | skeleton rule 0 of 100 real climbing videos (HMDB-51); the GPU profile's video model 14 of 30 unseen clips through the whole system, none on a home camera tested. **Experimental: review list only** |
 | Crouching at a lock | no | no public real video exists; stick figures only |
-| **Night** | not proven at home | GPU profile: a night detector (people 0.495 -> 0.560 at night on LLVIP) used per camera by the clock, **off until you configure it** (`configs/night.yaml`); other profiles: the day model; no night home-CCTV video tested |
+| **Night** | yes, both parts, on public data; not at a home | GPU profile: a night detector (people 0.495 -> 0.560 at night on LLVIP) and the clock that switches to it, right on **97.88 %** of 9,182 BDD100K images (day 99.30 %, night 95.98 %; pass mark set beforehand: 97 %). **Off until you set up each camera** (`configs/night.yaml`): it needs the camera's location or a schedule, and a camera wrongly switched to night loses day accuracy. Other profiles: the day model. No night home-CCTV or infrared video tested |
 | Covered / offline camera | no | unit tests only |
 
 ## Demo
