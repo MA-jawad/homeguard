@@ -47,6 +47,18 @@ def threshold_at_fpr(neg: np.ndarray, max_fpr: float) -> float:
     return float(np.nextafter(ranked[allowed], 1.0)) if allowed < len(ranked) else 0.0
 
 
+def log_results(mlflow, results: Path) -> None:
+    """Ultralytics' per-epoch results.csv into the open MLflow run, one step per epoch."""
+    if not results.exists():
+        return
+    import csv
+    for row in csv.DictReader(results.open()):
+        row = {k.strip(): v for k, v in row.items()}
+        step = int(float(row["epoch"]))
+        mlflow.log_metrics({k.replace("/", "_").replace("(", "").replace(")", ""): float(v)
+                            for k, v in row.items() if k != "epoch" and v not in ("", None)}, step=step)
+
+
 def main() -> None:
     os.environ.setdefault("MLFLOW_ALLOW_FILE_STORE", "true")
     import mlflow
@@ -64,14 +76,7 @@ def main() -> None:
         model.train(data=str(DATA), imgsz=PARAMS["imgsz"], epochs=PARAMS["epochs"], batch=PARAMS["batch"],
                     seed=PARAMS["seed"], deterministic=True, project=str(RUN), name="train", exist_ok=True,
                     workers=8, plots=False)
-        results = RUN / "train" / "results.csv"
-        if results.exists():
-            import csv
-            for row in csv.DictReader(results.open()):
-                row = {k.strip(): v for k, v in row.items()}
-                step = int(float(row["epoch"]))
-                mlflow.log_metrics({k.replace("/", "_").replace("(", "").replace(")", ""): float(v)
-                                    for k, v in row.items() if k != "epoch" and v not in ("", None)}, step=step)
+        log_results(mlflow, RUN / "train" / "results.csv")
         best = RUN / "train" / "weights" / "best.pt"
         clf = YOLO(str(best))
         pos = climb_scores(clf, DATA / "val" / "climbing")

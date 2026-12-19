@@ -2,7 +2,7 @@
 
 Short status for reading on a phone. Detailed numbers: `docs/metrics.md`; choices: `docs/decisions.md`.
 
-_Last update: 2026-12-19 14:58 (Kaggle thief photos: downloaded, pre-registered (configs/eval/still_image_thief.yaml), training next)_
+_Last update: 2026-12-19 15:01 (Kaggle thief photos: classifier trained, held-out scoring next)_
 
 ## Long jobs: how they run, how to restart them (read this first)
 
@@ -95,7 +95,7 @@ the temporal crouch rule, only a single-frame posture cue.
 |---|---|
 | Download Kaggle thief-detection (CC BY-SA 4.0; share-alike + YouTube-provenance warning in licenses.md) | done 14:53: 2,364 images, 123 MB, every CRC good |
 | 1 Pre-register split + keep rule (held out: 5 whole scenes, CCTV only) | done (this commit) |
-| 2 Train lock / break-in / other crop classifier | next |
+| 2 Train lock / break-in / other crop classifier | done 14:59: split as registered (train 112 lock / 79 break-in crops, val 9 / 65, test 86 / 121 boxes in 5 unseen scenes); yolo26s-cls 0.5 min; thresholds at 2 % val FPR: lock p >= 0.003 (val 8/9), break-in p >= 0.117 (val 0.46) |
 | 3 Held-out recall + CCTV false positives per hour | - |
 | 4 Ship or not (supplementary cue only, review) | - |
 | 5 Trespasser person-free fence / wall images into the recall suite | - |
