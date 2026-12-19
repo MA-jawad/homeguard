@@ -1,0 +1,12 @@
+# Look-alike negatives from the held-out Climbing Fence photos, judged by eye on 2026-12-19 13:24 from the sheets of
+# training/eval_still_climb.py lookalikes (pose people that overlap no labelled climber), BEFORE B or C was scored.
+# Kept: a person standing, walking, crouching or leaning near a fence / gate / barrier, whole enough to judge, and
+# not climbing. Left out (not listed): hands or faces only, slivers, blur, dark shapes, crushes where one cannot tell,
+# and people who look like unlabelled climbers (e.g. 1, 36-38, 56-61). Numbers = indexes in
+# ~/hg-data/runs/still_climb/lookalike_candidates.json (118 candidates; the same person appears once per copy).
+standing_near_fence: [0, 7, 9, 10, 17, 18, 21, 22, 26, 27, 28, 30, 32, 34, 35, 39, 40, 41, 42, 44, 45, 46,
+                      64, 65, 66, 67, 68, 69, 70, 72, 73, 74, 75, 76, 77, 79, 80, 81, 82, 83, 84, 85, 86, 87, 88,
+                      92, 93, 94, 95, 96, 97, 98, 99, 100, 101, 102, 103, 104, 106, 107, 109, 111, 112, 113, 114,
+                      116, 117]
+# CCTV episodes of C that turn out to be real climbs (filled after the eye check of the CCTV frames; none expected)
+cctv_real_climbs: []
