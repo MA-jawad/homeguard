@@ -39,6 +39,16 @@ cameras:
     url: rtsp://127.0.0.1:8554/mot09
     expected_fps: 30
 
+  # README demo (scripts/demo_capture.py): two public MEVA clips (Kitware, CC BY 4.0) replayed as cameras.
+  - id: meva_front
+    name: MEVA G638 (school front door, public CC BY 4.0)
+    url: rtsp://127.0.0.1:8554/meva_front
+    expected_fps: 30
+  - id: meva_path
+    name: MEVA G436 (footpath and road, public CC BY 4.0)
+    url: rtsp://127.0.0.1:8554/meva_path
+    expected_fps: 30
+
   # Example of a real camera later (values come from .env):
   # - id: door
   #   name: Front door

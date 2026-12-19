@@ -1,0 +1,15 @@
+# Zones and counting lines for the README demo (scripts/demo_capture.py) on two PUBLIC MEVA cameras
+# (Kitware, CC BY 4.0). The zones are the evaluation's (configs/eval/meva_zones.yaml, drawn 2026-11-03 before
+# any pipeline result); the counting lines were added 2026-12-19 for the demo only, from one frame each.
+# Nothing here is used for a measured number. Normalised (0..1); in_side "left" = left of a->b on screen.
+cameras:
+  meva_front:   # G638: school front, paved area before the doors (home analogue: front door and porch)
+    zones:
+      porch: [[0.20, 0.45], [0.75, 0.45], [0.80, 0.75], [0.25, 0.75]]
+    lines:
+      door: {a: [0.20, 0.62], b: [0.78, 0.62], in_side: left, count: [person, bicycle]}   # IN = towards the doors
+  meva_path:    # G436: footpath through a lawn and a curved road (home analogue: driveway)
+    zones:
+      driveway: [[0.30, 0.35], [0.65, 0.35], [0.80, 1.00], [0.35, 1.00]]
+    lines:
+      road: {a: [0.12, 0.62], b: [0.60, 0.62], in_side: left, count: [person, car]}       # IN = up the picture

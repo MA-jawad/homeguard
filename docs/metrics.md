@@ -2456,6 +2456,27 @@ What this does NOT show: BDD100K is dash-cam video from cars in US cities (and s
 arithmetic and the time/GPS handling over thousands of places and dates, not a home camera's configuration. On a
 home camera the risk is a wrong setting (time zone, location), which `homeguard doctor` prints per camera.
 
+## README demo run on replayed MEVA cameras (2026-12-19: not a measurement)
+
+`TMPDIR=~/hg-data/demo/tmp uv run --no-sync --with playwright python scripts/demo_capture.py`, lab PC (RTX 2000 Ada
+16 GB, GPU idle before: 288 MiB, 0 %), code 967b205 + this commit's demo changes, 2026-12-19 23:12:20-23:16:29. Two MEVA
+clips (CC BY 4.0) replayed through MediaMTX at 30 fps: `meva_front` = G638 2018-03-15 14:55, `meva_path` = G436
+2018-03-15 15:45; profile accuracy_cuda, rules = `configs/eval/meva_rules.yaml` with the night window moved off the run
+time (the footage is daytime; decisions.md), zones `configs/demo/meva_demo_zones.yaml`. Raw: `~/hg-data/demo/run_20261219_231215/`
+(stats.json, pipeline.log, bot log, events, frames). These are already-used evaluation clips and one short run:
+**nothing here is evidence of accuracy**; it shows the parts working together.
+
+- What fired: 1 instant alert (bike_moved, meva_front, 198.7 s after the cameras started; the MEVA evaluation had it at
+  197.5 s in the same clip), its clip 5 s later, 7 low events held for the digest (loitering_at_porch 2,
+  person_in_driveway_day 5), and the daily summary at 220.8 s as scheduled. A first run (23:07, run_20261219_230712, the
+  same code before a layout change) gave the same alert at 198.8 s, 8 low events and the same counts.
+- Counts in the digest: door person IN 7 / OUT 7, bicycle OUT 1; road car IN 2 / OUT 3, person OUT 1 (not checked by
+  eye: the demo lines are not a counting test; MOT17 is the counting result).
+- Speed while the browser recorded (GPU not shared with other users; the capture itself used the CPU): 7.98 and 7.99
+  processed fps per camera of 29.9 delivered, latency p50 117 / 123 ms, p95 237 / 243 ms, 0 reconnects, process CPU 242 %.
+- Output (outside the repo): `~/hg-data/demo/homeguard_demo.mp4` (1600x720, 58.8 s, 7.9 MB; quiet parts 8x, the alert
+  and the digest at real speed), `homeguard_alert.gif` (960 px, 18 s, 2.0 MB), `stills/1-4_*.png`.
+
 ## Still-image climbing posture cue from Roboflow photos (2026-12-19: does NOT ship, fails the CCTV rule)
 
 **What these data are:** STILL web photographs from four CC BY 4.0 Roboflow Universe sets (licenses.md), most of

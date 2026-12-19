@@ -901,3 +901,27 @@ Pre-registration: `configs/eval/batch_2026_12.yaml`, committed before training a
 - **Trespasser Detection:** not trained on (owner); 82 upright person-free fence / wall photos became recall-suite
   look-alikes (0/82). Why the rest was rejected: evidence_map.md.
 
+
+### 2026-12-19: README demo on MEVA, recorded from the real pipeline; live view draws the pipeline's tracks
+
+- **Choice:** a scripted demo (`scripts/demo_capture.py`) that runs the full pipeline (`homeguard run`, accuracy_cuda,
+  bot in `--bot-dry-run`) on two public MEVA clips replayed as RTSP cameras and records the dashboard with a headless
+  Chrome (Playwright driving the system browser). Camera G638 (school front: porch zone, counting line at the doors) holds
+  a real bicycle being ridden away at 197.5 s (one of the 4 bike_moved alerts judged real in the MEVA budget); G436
+  (footpath and road) gives the driveway events for the digest. Output outside the repo (`~/hg-data/demo/`).
+- **Footage chosen by licence, not by look:** MEVA is CC BY 4.0 with consenting actors, so its frames may be shown with
+  credit (the credit is burnt into every frame). Excluded: MOT17 (CC BY-NC-SA), Market-1501 (research terms), UCF-Crime and
+  CamNuvem (no licence to redistribute), HMDB-51 (CC BY 4.0, but films and YouTube clips of people who never agreed to a
+  security demo), Kaggle thief frames (YouTube provenance). Synthetic recall-suite clips were the fallback, not needed.
+- **The live view now draws the pipeline's tracks** (`api/live.py`, `/stream/<cam>?overlay=true`, on in the Live tab):
+  boxes and ids drawn on the frame the tracks were computed on, not on the camera's newest frame, so a box never trails
+  its person (the cost: the picture is at most one processed frame behind). The camera loop only stores a reference;
+  drawing happens in the dashboard thread. The dry-run transport also writes `logs/bot_dry_run.jsonl` (no chat id) so
+  a dry run can be checked or shown afterwards.
+- **One change to the rules for the demo:** the clips were filmed in daylight but the rules read the wall clock; recorded
+  at 23:12 the stock night window (22:00-06:00) would have made every person on the driveway a night intruder. The
+  demo uses a copy of `configs/eval/meva_rules.yaml` with only the night window moved off the run time (written into
+  the copy and kept in the run folder). Nothing else is staged: what fires is what the pipeline did live.
+- **Alternatives:** screen-record a desktop session (needs a display on a shared PC); draw a mock-up (not the real
+  system); stage incidents (not possible, owner).
+- **Revisit if:** owner footage of a real home (with consent) or a staged incident becomes available.
