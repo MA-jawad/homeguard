@@ -77,3 +77,12 @@ decision:   # all three must hold, else C is NOT shipped (the report says which 
     (checked by eye). HMDB-51 climb test reported, not decisive.
   if_shipped: "a SUPPLEMENTARY cue only: it can replace the hands-up part of the climb rule, never fire alone; climbing stays review-only"
   never: "no threshold or crop setting is changed after a test file or a CCTV video has been scored"
+
+amendments:
+  - date: "2026-12-19 13:19, before any split was built or any training"
+    what: >-
+      Groups: a borderline pair is joined when it shows the same photo OR the same shoot / event (the same person or
+      people at the same fence, seconds apart, e.g. the girl on the blue fence, the boy in the yellow coat, the two
+      video sources). Why: such frames are as good as copies for a classifier; joining can only remove leakage
+      (it never puts anything new in training). Judged by eye on the pair sheets: 88 of 104 pairs joined
+      (configs/eval/still_image_climb_merges.yaml).
