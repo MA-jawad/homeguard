@@ -2,7 +2,7 @@
 
 Short status for reading on a phone. Detailed numbers: `docs/metrics.md`; choices: `docs/decisions.md`.
 
-_Last update: 2026-12-19 05:16 (follow-ups 2026-12-19: router PASSES; fall: Street Scene 38.5 -> 0 / h, UCF 6.7 -> 0.83 / h clearly false phone alerts; MEVA running)_
+_Last update: 2026-12-19 13:07 (follow-ups 2026-12-19: router PASSES 97.88 %; fall as review, clearly false phone alerts: Street Scene 38.5 -> 0 / h, UCF 6.7 -> 0.83 / h, MEVA 0 -> 0; next: Roboflow climbing batch)_
 
 ## Long jobs: how they run, how to restart them (read this first)
 
@@ -72,16 +72,16 @@ Pushed history is never rewritten (other clones would break), so the corrections
 | `20e040b` (2026-11-08) | "Power cut (simulated): database survives, clips mostly do not" | **Its clip numbers were wrong** ("31-49 % of events keep a clip"). The simulator dropped every file call that strace splits over two lines (common with several threads), so it under-counted losses; with the parser fixed, the same code keeps 0 % in the worst case (67-81 of ~160 events in the typical ext4 case). | `5ef49c3`: parser fixed and tested, before/after re-run with the same simulator (0/157 -> 146/146), correction noted in `docs/metrics.md`. |
 | `6a7cd8d` (2026-11-08) | "Fall recall on the held-out set ... 27/76 -> shipped 28/76" | Correct, but the shipped fall model is NOT in the repository or the download (weights stay out of git), so a fresh install uses the rule alone (27/76). | `docs/limitations.md`, start-up log line (`182106f`). |
 
-## Follow-ups 2026-12-19: the owner's decisions on the four open items (in progress)
+## Follow-ups 2026-12-19: the owner's decisions on the four open items (done 13:02)
 
 Pre-registered first (`configs/eval/batch_2026_12.yaml`: `bdd100k_router_test`, `fall_review_default`; commit 4bb1a7c).
 
 | # | Item | Status |
 |---|---|---|
 | 1 | BDD100K info + labels: the router's night side, rule (c) >= 97 % on BDD100K val | **done 01:03: PASSES, 97.88 %** (8,987 / 9,182; daytime 99.30 %, night 95.98 %; 818 left out as pre-registered). Most misses are twilight labelled night; the 4 most extreme misses are wrong labels (checked by eye). No setting changed (decisions.md) |
-| 2 | Fall: REVIEW on every camera, instant only on cameras marked `view: eye_level` (zones.yaml) | code done; clearly false phone alerts: **Street Scene 38.5 -> 0 / h, UCF-Crime normal 6.7 -> 0.83 / h** (same alerts, falls now review; metrics.md). Cost: 3 real knock-downs in fight videos now review. MEVA after + before running (queue_actions) |
+| 2 | Fall: REVIEW on every camera, instant only on cameras marked `view: eye_level` (zones.yaml) | code done; clearly false phone alerts: **Street Scene 38.5 -> 0 / h, UCF-Crime normal 6.7 -> 0.83 / h** (same alerts, falls now review; metrics.md). MEVA 7.67 h: **0 -> 0** (the fall model never fired; the same 10 real instant alerts in both runs; done 13:02). Cost: 3 real knock-downs in fight videos now review. |
 | 3 | CamNuvem robbery rule: skipped | done: decisions.md 2026-12-19 (49 robbery videos the only new evidence, its normals are UCF's, the fight model already lists struggles, a rule fitted to one set needs its own split) |
-| 4 | UCF-Crime archives deleted | done 2026-12-19 00:36: the 7 zips (95 GB) removed after file counts and bytes matched the extracted folders exactly; the split lists, annotations and `.sha256` records stay (the code reads them). Free on / : 343 GiB -> 438 GiB (BDD100K info still unpacking) |
+| 4 | UCF-Crime archives deleted | done 2026-12-19 00:36: the 7 zips (95 GB) removed after file counts and bytes matched the extracted folders exactly; the split lists, annotations and `.sha256` records stay (the code reads them). Free on / : 343 GiB -> 438 GiB (BDD100K info still unpacking); after BDD100K (64 GB) unpacked: 380 GiB free (13:07) |
 | 5 | Climbing caveat in evidence_map / limitations / final_report | done: 14/30 is HMDB-51 sport climbing, not intrusion; 16 misses all moving-camera (ignored by design); 3/3 fixed-camera found; no intrusion footage tested; review-only |
 | 6 | Fight / robbery trade in metrics.md | done: false fight reviews 19.3 -> 2.2 / h cost Robbery137 (3/5 -> 2/5); not tuned back (decisions.md) |
 

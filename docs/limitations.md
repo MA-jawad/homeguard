@@ -84,7 +84,8 @@ not broken. Last checked: 2026-12-14 (new day, night, fight and climb models in 
 
 - **On busy indoor cameras the GPU profile raises many false alarms.** On 6 hours of ordinary shop, office, mall and
   street CCTV (UCF-Crime's normal videos) it sent about 7 false alerts an hour to the phone, mostly "falls" of people
-  seen from above at a counter (re-measured 2026-12-14: 6.7 an hour), and listed 19 false "fights" an hour (2.2 since
+  seen from above at a counter (re-measured 2026-12-14: 6.7 an hour; 0.83 since falls became review items on
+  2026-12-19), and listed 19 false "fights" an hour (2.2 since
   the December fight model). On the campus footage it was tuned and tested on
   it was near zero. Expect the campus numbers only from cameras like those: outdoor, mid-height, not looking down.
 - **A camera that looks down makes the GPU profile's fall model cry wolf, so falls go to the review list by default
@@ -95,7 +96,9 @@ not broken. Last checked: 2026-12-14 (new day, night, fight and climb models in 
   December and failed: the new model learned the cameras and then missed every real fall (0 of 76). So a fall now
   reaches your phone only from a camera you marked `view: eye_level` in zones.yaml; from every other camera it waits
   on the dashboard's review list. Mark only cameras that really are at head height and look across the room
-  (`homeguard doctor` lists where fall alerts go). The light profiles' fall rule raised no such alerts.
+  (`homeguard doctor` lists where fall alerts go). Measured on 2026-12-19, clearly false phone alerts before -> after:
+  Street Scene 38.5 -> 0 an hour, UCF-Crime normal 6.7 -> 0.83, MEVA 0 -> 0; the price is that 3 real knock-downs in
+  UCF fight videos now wait on the review list. The light profiles' fall rule raised no such alerts.
 - **Climbing: half, and only on sport footage.** The skeleton rule caught 0 of 100 real climbing clips (HMDB-51). The
   GPU profile's video model (from 2026-12-10) caught 14 of 30 unseen climbing clips through the whole system, and
   raised no climbing alert on look-alikes or in 7 hours of normal CCTV. **What the 14/30 means:** those clips are

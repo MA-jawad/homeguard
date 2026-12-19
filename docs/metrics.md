@@ -2398,7 +2398,7 @@ as between any two runs). So no instant alert is new and none needed a new eye c
 | Street Scene dev, 1.04 h (camera looking down at a street) | **40 (38.5 / h) -> 0 (0 / h)**: all 40 were falls | 0 -> 40 falls |
 | UCF-Crime TEST normal, 6.01 h (shop, office, street CCTV) | **40 (6.7 / h) -> 5 (0.83 / h)**: 35 falls left; 4 camera_moved with no visible change + 1 person at the lens stay | 13 fight -> 13 fight + 35 falls |
 | UCF-Crime normal, other phone alerts (not counted as clearly false) | 2 real cuts (camera_moved) + 6 ambiguous bike_moved, unchanged | |
-| MEVA budget, 7.67 h | (running) | |
+| MEVA budget, 7.67 h (test_unseen + test_seen_cameras + fresh; outdoor campus, mid-height) | **0 -> 0**: the fall model never fired in either run; the 10 instant alerts are identical (6 camera_moved on the pan-tilt G339, 4 bike_moved), all real by the earlier eye checks | 0 -> 0 |
 
 What it costs, on the same runs (UCF-Crime TEST incident videos, checked by eye today on frames at the alert):
 - 3 real "person down" moments in fights (Fighting018 at 18.3 s; Fighting033 at 24.4 s and 33.3 s: people knocked to
@@ -2408,6 +2408,22 @@ What it costs, on the same runs (UCF-Crime TEST incident videos, checked by eye 
   it happened to point at a break-in under the wrong name; it is now a review item.
 - On a camera marked eye_level nothing changes: falls there are phone alerts as before (unit-tested; no eye-level
   CCTV set was run, since none of the evaluation cameras was set up by an owner).
+
+MEVA budget (queue_actions, lab PC, GPU not shared; speeds not claimed): after = `--name fall_review_after_20261219`
+(shipped rules, 05:14-09:08, code 43417a3), before = `--name fall_review_before_20261219 --rules
+configs/eval/meva_rules_fall_instant_29f62f5.yaml` (the fall rule frozen as it was at 29f62f5, 09:08-13:02, code
+398eaf1, docs-only after 43417a3). Same 92 clips, 7.67 h, accuracy_cuda (accuracy_day.pt@960, yolo26x-pose, video
+models climb / fall / fight, camera-motion veto on). Raw: `~/hg-data/logs/eval_long_footage_fall_review_*_20261219.json`.
+- Both runs: 10 instant, 214 digest (190 person_in_driveway_day + 24 loitering_at_porch), 0 review. The instant
+  alerts are the same clip and second in both (one camera_moved at 20.5 vs 20.0 s), and they are the 10 moments
+  judged real in the MEVA budget above (6 G339 camera moves, 4 bikes taken). So no new eye check was needed.
+- The fall model fired 0 times in 7.67 h in either run, so on MEVA-like cameras the change costs nothing and gains
+  nothing.
+- Against the 2026-11-16 budget above (11 instant, 1 false; 1 false fight review item): the false vandalism alert (a
+  driver behind a windscreen, G340) and the false fight review (G329 stairwell) do not come back. The first is what
+  the "inside a vehicle" fix was for, the second follows the December fight model. **These are already-used clips,
+  so this is a consistency check, not a held-out result.** Clearly false instant alerts on this footage: 0 in 7.67 h
+  (95 % upper bound about 0.39 / h).
 
 ## Batch 2026-12, task 4 follow-up: the clock router's night side on BDD100K val (2026-12-19: PASSES)
 

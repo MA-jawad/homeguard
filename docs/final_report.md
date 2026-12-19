@@ -82,9 +82,11 @@ camera-health rules were not exercised. 0 events in 4.75 h is compatible with a 
 
 **On cameras unlike MEVA it is not quiet.** UCF-Crime's 6 h of normal shop, office, mall and street CCTV (every alert
 checked by eye): **7.3 clearly false phone alerts an hour on 2026-11-17, 6.7 on 2026-12-14** (5.8 of them falls from
-the video fall model, which has never seen a counter from above). False fight review items fell from 19.3 to **2.2 an
+the video fall model, which has never seen a counter from above), **0.83 since 2026-12-19**, when falls became review
+items except on cameras marked eye-level. False fight review items fell from 19.3 to **2.2 an
 hour** with the batch's large video model. On Street Scene (a street seen from a few floors up) the fall model gives
-38.5 false alerts an hour. The MEVA numbers above hold for outdoor, mid-height cameras like MEVA's.
+38.5 false alerts an hour; as review items they no longer reach the phone (0 an hour), and on MEVA the change made
+no difference (the fall model never fired there: 10 instant alerts in 7.67 h, all real, before and after). The MEVA numbers above hold for outdoor, mid-height cameras like MEVA's.
 
 ### Is it sensitive? (recall on real video)
 
@@ -184,8 +186,11 @@ What the evidence supports, in one place. "Works" means measured on real video t
 
 1. **Burglary, theft and vandalism are not detected on real video** (0/23 crimes by their rules), and crouching at a
    lock has no real video at all. Climbing (review-only): 14/30 is HMDB-51 sport-climbing footage (walls, bouldering, poles, rock), not wall or fence intrusion; all 16 misses are moving-camera clips the pipeline ignores by design; 3/3 fixed-camera climbs were found. No intrusion-climbing footage has been tested.
-1b. **Noisy on indoor and overhead cameras:** ~6.7 false phone alerts an hour on UCF-Crime's normal videos and 38 an
-   hour on a street seen from above, nearly all from the video fall model.
+1b. **Noisy on indoor and overhead cameras, now on the review list:** the video fall model raised ~5.8 false falls an
+   hour on UCF-Crime's normal videos and 38 an hour on a street seen from above. Since 2026-12-19 falls are review
+   items unless the camera is marked eye-level, so the phone gets 0.83 clearly false alerts an hour on UCF normal
+   (camera-health and a person at the lens) and 0 on Street Scene; the review list still fills up, and 3 real
+   knock-downs in fight videos now wait in it instead of ringing the phone.
 2. **Night is only half proven.** The LLVIP night model is better at night (0.495 → 0.560 on one campus) and the
    clock router picks day or night correctly for 97.88 % of BDD100K val dash-cam images (night 95.98 %, mostly
    twilight that annotators called night; 2026-12-19), but the model is off until a camera is configured, and no

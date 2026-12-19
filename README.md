@@ -21,9 +21,9 @@ Measured on public footage only (no home has been tested). Details per rule: **[
 
 | | Evidence on real video | Numbers |
 |---|---|---|
-| **False alarms** | yes, and they depend on the camera | Clean final test, never seen before, whole pipeline run once: **0 phone alerts in 4.75 hours** of campus footage (MEVA, outdoor, mid-height cameras). But on 6 hours of ordinary shop, office and mall CCTV (UCF-Crime normal videos) the GPU profile sent **about 7 false alerts an hour**, mostly falls of people seen from above |
+| **False alarms** | yes, and they depend on the camera | Clean final test, never seen before, whole pipeline run once: **0 phone alerts in 4.75 hours** of campus footage (MEVA, outdoor, mid-height cameras). But on 6 hours of ordinary shop, office and mall CCTV (UCF-Crime normal videos) the GPU profile sent **about 7 false alerts an hour**, mostly falls of people seen from above; since falls became review items (unless you mark a camera `view: eye_level`), **0.83 an hour** |
 | People, vehicles, zones, lines, loitering | yes | detector COCO mAP50-95 0.527-0.533; line counts within 3-8 % per day on MOT17 |
-| Falls | yes | 28 of 76 real falls (light profiles, 0 false on 81 daily-life clips); 74 of 76 with the GPU video model, which also flags 9 of those 81 clips |
+| Falls | yes | 28 of 76 real falls (light profiles, 0 false on 81 daily-life clips); 74 of 76 with the GPU video model, which also flags 9 of those 81 clips. **Review list by default**; phone alert only from cameras you mark `view: eye_level` (the video model misfires on cameras looking down) |
 | A bike taken | yes, a few | 4 real ride-offs found on public footage; a real theft was never filmed. **Experimental: review list only** |
 | Camera moved | yes | 6 of 6 real moves of a pan-tilt camera |
 | Fighting | partly | 5 of 5 real fights reach the review list (UCF-Crime); with the GPU profile's December model ~2 normal scenes an hour on busy indoor cameras do too (light profiles: many more); **never sent to your phone** |
@@ -150,7 +150,7 @@ development are for non-commercial research only, which is why the models traine
 
 | Severity | Examples | Telegram |
 |---|---|---|
-| HIGH | someone at the gate at night, crouching at a door, a fall, camera covered | Instant alert |
+| HIGH | someone at the gate at night, crouching at a door, a fall on a camera marked `view: eye_level`, camera covered | Instant alert |
 | LOW | a person in the driveway by day, loitering | Daily digest only (one line per rule) |
 | REVIEW | possible fight (the model is weak); the **experimental** rules: climbing, a parked bike taken, vandalism (no real-video evidence that they catch the real thing) | Dashboard only; the digest says how many wait |
 
