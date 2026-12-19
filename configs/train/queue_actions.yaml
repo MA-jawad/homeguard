@@ -127,3 +127,13 @@ jobs:
   - name: fall_review_meva_before
     after: fall_review_meva_after
     cmd: uv run --no-sync python scripts/eval_long_footage.py --profile accuracy_cuda --name fall_review_before_20261219 --rules configs/eval/meva_rules_fall_instant_29f62f5.yaml --split test_unseen test_seen_cameras fresh
+  # 2026-12-19, Roboflow climbing batch: false positives of the still-image posture cue (C) and the rule's hands-up
+  # cue (B) on the three normal CCTV sets (configs/eval/still_image_climb.yaml, cctv_false_positives). Resumable.
+  - name: still_climb_cctv_street_scene
+    cmd: uv run --no-sync python training/eval_still_climb.py cctv --set street_scene
+  - name: still_climb_cctv_ucf_normal
+    after: still_climb_cctv_street_scene
+    cmd: uv run --no-sync python training/eval_still_climb.py cctv --set ucf_normal
+  - name: still_climb_cctv_meva
+    after: still_climb_cctv_ucf_normal
+    cmd: uv run --no-sync python training/eval_still_climb.py cctv --set meva
