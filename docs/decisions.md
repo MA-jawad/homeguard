@@ -881,3 +881,23 @@ Pre-registration: `configs/eval/batch_2026_12.yaml`, committed before training a
   and a new pre-registration.
 - **Kept regardless:** the 67 standing-near-fence people are look-alikes in the recall suite (climbing 0/67).
   Climbing stays review-only; the shipped rule and video model are unchanged.
+
+### 2026-12-19: Kaggle thief photos: lock / break-in posture cues NOT shipped; Trespasser used only for empty fences
+
+- **Built:** one 3-class crop classifier (lock, break-in, other), the same recipe as the climbing classifier, so the
+  two batches are comparable. Compared with the crouch rule's single-frame leg test for lock; break-in has no
+  single-frame part in any shipped rule, so its rule is absolute (recall >= 0.25, CCTV <= 0.5 episodes/h).
+- **Held out by whole scene** (owner: whole scenes or sources): the frames come from about a dozen clips, and any
+  frame-level split would put near-identical frames on both sides. Scenes were found by eye from DINOv2 clusters
+  before the split; test = 5 scenes chosen so both cues have positives in train and test and the test is CCTV only.
+- **Result:** held-out recall 0/86 (lock) and 0/121 (break-in); on 14.7 h of normal CCTV about 27 firing episodes/h
+  for each; 0 real events in 120 firings checked by eye. Both fail rules (a) and (b); (c) not run. A dozen clips are
+  too few: the classifier learned the clips.
+- **Licence:** CC BY-SA 4.0 (Kaggle) over CC BY 4.0 (the Roboflow README), the stricter one followed; frames are cut
+  from YouTube videos the uploader does not own (licences.md). Nothing trained on it is distributed.
+- **Crouch routing, flagged not changed:** the owner wrote "crouch stays review-only", but `crouching_at_door` is
+  severity high (instant) in configs/rules.yaml. Not changed in this batch (it was not the task, and no cue shipped);
+  left for the owner.
+- **Trespasser Detection:** not trained on (owner); 82 upright person-free fence / wall photos became recall-suite
+  look-alikes (0/82). Why the rest was rejected: evidence_map.md.
+

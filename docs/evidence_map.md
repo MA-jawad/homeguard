@@ -101,3 +101,24 @@ No real intrusion-climbing video was tested, none of the photos is at night, and
 or gate (the 2 CCTV-angle videos show a road railing and a low wall). The 0/67 look-alike result is on photos frozen into clips, so it shows the rule does not fire on a person
 standing still at a fence, not that it holds up when that person moves.
 
+### Kaggle thief photos: crouching at a lock and breaking a door (2026-12-19)
+
+Domain: still frames from about a dozen YouTube doorbell / home CCTV clips plus 111 staged phone photos (Kaggle "thief
+detection dataset", CC BY-SA 4.0). Pre-registered: `configs/eval/still_image_thief.yaml`; 5 whole scenes held out.
+
+| What | Evidence | Result |
+|---|---|---|
+| lock / break-in posture classifier (crop, yolo26s-cls) as a supplementary cue (lock: to the crouch rule's leg test; break-in: to fast limbs near a door) | held-out scenes: **lock 0/86, break-in 0/121** (leg test 0/86) · real CCTV with no incidents (14.7 h): **lock 27.2 firing episodes/h (leg test 8.0/h), break-in 27.2/h** · 60 + 60 firings checked by eye: 0 real | **NOT shipped**: fails both the recall and the CCTV rule for both cues. Crouching at a lock still has no real-video evidence |
+
+### Trespasser Detection: why only its empty fences were used
+
+Trespasser Detection v7 has 653 images from 248 source photos. Only its person-free fence / wall photos are used (82,
+as recall-suite look-alikes, 0/82). The rest was rejected: the 211 photos with a person (223 boxes) are watermarked
+stock photos (iStock and similar) of people posed at fences, not intrusion footage; the person-free part is empty
+fences, walls and foliage, and all 442 of those files are Roboflow `aug_` copies (rotated, flipped, recoloured) of
+124 source photos, so only one upright copy per photo was kept and sideways or upside-down copies were left out.
+
+**Shared limitation of every still-image source above (Roboflow climbing sets, Kaggle thief photos, Trespasser):
+single web photographs and isolated video frames cannot measure recall for any temporal rule (climb, crouch, fall,
+fight, vandalism all need movement over time), and nothing in them is home CCTV at night.**
+

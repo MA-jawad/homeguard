@@ -155,6 +155,7 @@ no difference (the fall model never fired there: 10 instant alerts in 7.67 h, al
 | Night model routed by image brightness (2026-11-17, after the owner overrode the per-photo day rule for routing) | night +0.062 | a new pre-registered rule failed on 3 of 4 points: dim indoor cameras are routed to "night" 33-100 % of the day |
 | Climbing skeleton GRU trained on HMDB-51 | real climbs 0/30 -> 18/30 on test | alarms in 23 of 34 normal MEVA clips |
 | Climbing-posture photo classifier, Roboflow web photos (2026-12-19) | held-out photos: recall 0.085 -> 0.444 vs the hands-up cue | on 14.7 h of normal CCTV, hands-up OR classifier 3.67 -> 10.53 firings/h (limit 4.59); 19/67 people standing at a fence flagged |
+| Lock / break-in posture photo classifier, Kaggle thief frames (2026-12-19) | val recall 8/9 lock, 0.46 break-in (same clips) | held-out scenes 0/86 lock, 0/121 break-in; ~27 firings/h each on normal CCTV |
 
 Training compute: 65.9 GPU-hours of training up to 2026-11-17, of which 13.0 (20 %) produced a model that ships (the
 two video models); the rest bought the knowledge that those models should not ship. All jobs, evaluations included:

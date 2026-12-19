@@ -1,0 +1,10 @@
+# Eye check of the CCTV firings of the still-image lock / break-in classifier (configs/eval/still_image_thief.yaml,
+# measurement.cctv_false_positives.eye_check), 2026-12-19 16:28, after the three CCTV runs finished.
+# Each cue had 400 episode pictures (frames_<cue>/ under ~/hg-data/runs/still_thief/cctv/<set>/), so a seeded random
+# 60 per cue (random.Random(0).shuffle of the sorted paths, first 60) were looked at.
+# lock: 0 of 60 are someone working at a lock: people at desks, counters and shelves, walking, standing in a lift lobby.
+# breakin: 0 of 60 are a break-in: mostly people cut off by the frame edge (one mall camera's corner again and again),
+#   people sitting on a shop floor, at counters, walking.
+# Episodes that turn out to be real (keys "<video key>_<t:07.1f>"): none.
+cctv_real_lock: []
+cctv_real_breakin: []

@@ -2497,6 +2497,53 @@ photos against COCO people, it learned a look, not the act. Recall suite (step 5
 standing-near-fence people as 3 s frozen clips through the whole pipeline: climbing 0/67, fall 0/67
 (`uv run --no-sync python scripts/recall_suite.py stills`, 2026-12-19 13:29).
 
+## Still-image lock / break-in cues from Kaggle thief photos (2026-12-19: neither ships)
+
+**What these data are:** STILL frames (2,364, stretched to 640 x 640 by Roboflow) from the Kaggle "thief detection
+dataset" (CC BY-SA 4.0, licences.md): ~2,250 frames cut from about a dozen YouTube doorbell / home CCTV clips and 111
+staged phone photos of one person at a corridor door. **A single frame cannot measure recall for the crouch rule (5 s
+at a lock, feet still) or any temporal rule**; it tests a single-frame posture cue. Pre-registered before any split or
+training: `configs/eval/still_image_thief.yaml` (14:57). Held out: 5 whole scenes (blue door, Detroit IR porch, porch
+at night, plus 2 scenes of people at a door doing nothing), CCTV / doorbell only. Lab PC (RTX 2000 Ada 16 GB), code
+1aea65b for every scored number.
+
+- C = yolo26s-cls crop classifier, 3 classes (lock = human_lockunlocking, breakin = human_brakingdoor, other = human /
+  human in hurry; gun, weapon, face hiding ignored). Train 112 lock / 79 break-in / 573 other crops, val 9 / 65 / 222.
+  `uv run --no-sync python training/train_still_thief.py`, 14:59, 0.5 min. Thresholds on val 'other' crops only (2 %
+  FPR): lock p >= 0.003 (val 8/9), break-in p >= 0.117 (val 0.46).
+- B (lock only) = the crouch rule's single-frame leg test (hip over ankle <= 1.40 shin lengths, knee <= 130 degrees,
+  legs visible). No shipped rule has a single-frame part for break-in.
+
+| Held-out scenes (`eval_still_thief.py heldout`, 15:01) | Boxes (runs) | Pose found | Recall B | Recall C | Rule (a) |
+|---|---|---|---|---|---|
+| lock (blue door, porch at night) | 86 (5) | 56 % | 0 | **0** | fails (needs C >= B + 0.10) |
+| break-in (blue door, Detroit IR porch) | 121 (15) | 32 % | - | **0** | fails (needs C >= 0.25) |
+| other people in the test scenes | 181 matched | | 0 flagged | lock 3, break-in 0 | |
+
+Of the people pose did find, the classifier's highest p(lock) was 0.0015 and p(break-in) 0.0058: it scores the
+held-out scenes as "other" outright, so the misses are not a threshold matter.
+
+| CCTV normal video, no incidents (`eval_still_thief.py cctv --set ...`, queue_actions, 15:01-16:26) | Hours | leg test (B lock) /h | C lock /h | B or C lock /h | C break-in /h |
+|---|---|---|---|---|---|
+| Street Scene train | 1.04 | 0 | 3.85 | 3.85 | 0 |
+| UCF-Crime normal (test) | 6.01 | 12.65 | 49.93 | 48.93 | 53.92 |
+| MEVA (test unseen + seen cameras + fresh) | 7.67 | 5.48 | 12.52 | 12.52 | 9.91 |
+| **pooled** | **14.72** | **8.02** | **27.18** | **26.77** | **27.18** |
+
+Rule (b): lock B or C <= max(1.25 x 8.02, 8.02 + 0.25) = 10.03 / h: **26.77, fails**; break-in C <= 0.5 / h: **27.18,
+fails**. (B or C can be below C alone: merging the two firing lists joins neighbouring episodes.) Rule (c) not run;
+**neither cue ships**. Eye check of a seeded random 60 of each cue's 400 episodes: **0 real** (lock: people at desks,
+counters, walking; break-in: mostly people cut off by the frame edge, people sitting on a shop floor).
+Report: `uv run --no-sync python training/eval_still_thief.py report` -> `~/hg-data/runs/still_thief/report.json`.
+
+What it shows: about 1,500 labelled frames from a dozen clips teach a classifier the clips, not the act. On scenes it
+never saw it found nothing, and on ordinary CCTV it fired about 27 times an hour for each cue.
+
+Trespasser Detection (same day, owner: never train on it): its 442 person-free files (124 source photos, all `aug_`
+copies) were screened (yolo26x-pose@960 found a person in 1) and 82 upright fence / gate / wall photos joined the
+recall suite as look-alikes: climbing 0/82, fall 0/82 (`uv run --no-sync python scripts/recall_suite.py stills`,
+2026-12-19 15:05).
+
 ## Batch 2026-12, task 2 follow-up: the whole accuracy pipeline on the 2026-11-17 real-video sets (2026-12-14)
 
 Same sets, same command and the same scoring as the 2026-11-17 rows, so the two runs can be compared directly. The

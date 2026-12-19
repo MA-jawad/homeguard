@@ -2,7 +2,7 @@
 
 Short status for reading on a phone. Detailed numbers: `docs/metrics.md`; choices: `docs/decisions.md`.
 
-_Last update: 2026-12-19 15:06 (Trespasser fences / walls in the recall suite: 0/82; thief CCTV FP runs going)_
+_Last update: 2026-12-19 16:30 (Message C done: thief lock / break-in cues NOT shipped; Trespasser fences 0/82 in the recall suite; evidence map updated)_
 
 ## Long jobs: how they run, how to restart them (read this first)
 
@@ -85,7 +85,7 @@ Pre-registered first (`configs/eval/batch_2026_12.yaml`: `bdd100k_router_test`, 
 | 5 | Climbing caveat in evidence_map / limitations / final_report | done: 14/30 is HMDB-51 sport climbing, not intrusion; 16 misses all moving-camera (ignored by design); 3/3 fixed-camera found; no intrusion footage tested; review-only |
 | 6 | Fight / robbery trade in metrics.md | done: false fight reviews 19.3 -> 2.2 / h cost Robbery137 (3/5 -> 2/5); not tuned back (decisions.md) |
 
-## Kaggle thief photos + Trespasser negatives 2026-12-19 (still images; in progress)
+## Kaggle thief photos + Trespasser negatives 2026-12-19 (still images; done 16:30: not shipped)
 
 Pre-registered first: `configs/eval/still_image_thief.yaml` (14:57, before any split or training). Still frames from
 YouTube doorbell / CCTV clips (plus 111 staged phone photos), not home CCTV of our own: they cannot measure recall for
@@ -96,10 +96,10 @@ the temporal crouch rule, only a single-frame posture cue.
 | Download Kaggle thief-detection (CC BY-SA 4.0; share-alike + YouTube-provenance warning in licenses.md) | done 14:53: 2,364 images, 123 MB, every CRC good |
 | 1 Pre-register split + keep rule (held out: 5 whole scenes, CCTV only) | done (this commit) |
 | 2 Train lock / break-in / other crop classifier | done 14:59: split as registered (train 112 lock / 79 break-in crops, val 9 / 65, test 86 / 121 boxes in 5 unseen scenes); yolo26s-cls 0.5 min; thresholds at 2 % val FPR: lock p >= 0.003 (val 8/9), break-in p >= 0.117 (val 0.46) |
-| 3 Held-out recall + CCTV false positives per hour | held-out done 15:01: **0/86 lock, 0/121 break-in** (C and B both 0; pose found 56 % / 32 % of them): rule (a) fails for both. CCTV runs queued (queue_actions, started 15:01) because the owner asked for FP/h either way |
-| 4 Ship or not (supplementary cue only, review) | not shipped (rule a fails); recorded once CCTV numbers are in |
+| 3 Held-out recall + CCTV false positives per hour | done 16:26: held-out **0/86 lock, 0/121 break-in**; CCTV (14.7 h) lock 27.2 episodes/h (leg test 8.0, limit 10.0), break-in 27.2/h (limit 0.5); 0 real in 60 + 60 firings by eye |
+| 4 Ship or not (supplementary cue only, review) | **neither ships** (rules a and b fail for both; c not run). Flag: `crouching_at_door` is still severity high (instant), although the owner wrote "crouch stays review-only": not changed, owner's call |
 | 5 Trespasser person-free fence / wall images into the recall suite | done 15:05: 82 upright fence / gate / wall photos (one per source photo, none with a person), climbing 0/82, fall 0/82 |
-| 6 evidence_map.md (rejections, shared limitation) | - |
+| 6 evidence_map.md (rejections, shared limitation) | done: thief section, why the rest of Trespasser was rejected, the shared still-image limitation |
 
 ## Roboflow climbing batch 2026-12-19 (still images; done 14:55: not shipped)
 
