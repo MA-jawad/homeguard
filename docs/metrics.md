@@ -2476,6 +2476,11 @@ time (the footage is daytime; decisions.md), zones `configs/demo/meva_demo_zones
   processed fps per camera of 29.9 delivered, latency p50 117 / 123 ms, p95 237 / 243 ms, 0 reconnects, process CPU 242 %.
 - Output (outside the repo): `~/hg-data/demo/homeguard_demo.mp4` (1600x720, 58.8 s, 7.9 MB; quiet parts 8x, the alert
   and the digest at real speed), `homeguard_alert.gif` (960 px, 18 s, 2.0 MB), `stills/1-4_*.png`.
+- Re-composed 2026-12-20 00:15 from the same captured frames (`--compose`; MP4 58.7 s, 7.9 MB; GIF unchanged in
+  size): still 4 was taken 3 s after the digest, when a bicycle had already crossed again, so its table showed bicycle
+  OUT 2 against the message's OUT 1. It is now the first Counts-tab frame after the digest (220.9 s, 0.2 s after), where
+  every total in the table equals the message (checked by eye). The GIF, the MP4 and stills 1 and 4 are in the repo
+  since 2026-12-20 (`docs/images/demo/`, for the README).
 
 ## Still-image climbing posture cue from Roboflow photos (2026-12-19: does NOT ship, fails the CCTV rule)
 

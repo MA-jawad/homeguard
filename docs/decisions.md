@@ -925,3 +925,19 @@ Pre-registration: `configs/eval/batch_2026_12.yaml`, committed before training a
 - **Alternatives:** screen-record a desktop session (needs a display on a shared PC); draw a mock-up (not the real
   system); stage incidents (not possible, owner).
 - **Revisit if:** owner footage of a real home (with consent) or a staged incident becomes available.
+
+### 2026-12-20: README demo media go into the repo; still 4 at the digest moment
+
+- **The owner chose the media** (the GIF at the top, stills 1 and 4, a link to the MP4). They are copied into
+  `docs/images/demo/` (11 MB together; the MP4 7.9 MB) so the README shows them from a clone and on GitHub. `*.mp4` stays
+  git-ignored (it guards against committing camera footage); one `!docs/images/demo/homeguard_demo.mp4` line lets
+  exactly this file in. Alternatives: a GitHub release asset or an upload through GitHub's web editor (keeps binaries
+  out of the history, but needs a manual step and is not in a clone); Git LFS (another tool for contributors, for one
+  file). Cost accepted: 11 MB in the history for good.
+- **Still 4 is the first Counts-tab frame after the digest**, not a fixed 3 s after it. At +3 s a bicycle had already
+  crossed again, so the table said OUT 2 next to a message saying OUT 1, which reads as a counting bug. Re-composed
+  from the same captured frames; no new run. Alternative: crop the table out (loses the point of the still).
+- **The GIF caption says the bike rule is experimental in the shipped rules.** The demo uses
+  `configs/eval/meva_rules.yaml`, where `bike_moved` is an instant alert; the shipped `configs/rules.yaml` marks it
+  `experimental: true`, so an install would put the same event on the review list. Stated next to the GIF rather than
+  re-recording with the shipped rules, because the demo's point is the alert path (snapshot, clip) end to end.

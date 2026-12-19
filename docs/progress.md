@@ -2,7 +2,7 @@
 
 Short status for reading on a phone. Detailed numbers: `docs/metrics.md`; choices: `docs/decisions.md`.
 
-_Last update: 2026-12-19 23:20 (README demo recorded on public MEVA footage: live boxes and counting, a real bike alert with snapshot and clip, the digest; files in ~/hg-data/demo/)_
+_Last update: 2026-12-20 00:20 (README shows the demo: alert GIF at the top, live and digest stills, MP4 link; still 4 now taken at the digest moment)_
 
 ## Long jobs: how they run, how to restart them (read this first)
 
@@ -72,6 +72,14 @@ Pushed history is never rewritten (other clones would break), so the corrections
 | `20e040b` (2026-11-08) | "Power cut (simulated): database survives, clips mostly do not" | **Its clip numbers were wrong** ("31-49 % of events keep a clip"). The simulator dropped every file call that strace splits over two lines (common with several threads), so it under-counted losses; with the parser fixed, the same code keeps 0 % in the worst case (67-81 of ~160 events in the typical ext4 case). | `5ef49c3`: parser fixed and tested, before/after re-run with the same simulator (0/157 -> 146/146), correction noted in `docs/metrics.md`. |
 | `6a7cd8d` (2026-11-08) | "Fall recall on the held-out set ... 27/76 -> shipped 28/76" | Correct, but the shipped fall model is NOT in the repository or the download (weights stay out of git), so a fresh install uses the rule alone (27/76). | `docs/limitations.md`, start-up log line (`182106f`). |
 
+## README update and headline numbers 2026-12-20
+
+| # | Step | Status |
+|---|---|---|
+| 1 | README media: alert GIF at the top, still 1 (live) and still 4 (digest + counts), MP4 linked, MEVA CC BY 4.0 credit beside them | done 00:20: files in `docs/images/demo/` (11 MB); still 4 re-taken at the digest moment (220.9 s), every total now equals the message; the GIF caption says the shipped bike rule is experimental (the demo used the evaluation rules) |
+| 2 | Headline false-alarm numbers rewritten after the fall demotion (final report 6b, evidence map, limitations, interview pack, README) | to do |
+| 3 | Night recorded as verified (model + router), off by default per camera and why | to do |
+
 ## README demo 2026-12-19 (done 23:20)
 
 The owner cannot stage incidents, so the demo is the real pipeline on public footage, recorded from the dashboard.
@@ -83,7 +91,7 @@ The owner cannot stage incidents, so the demo is the real pipeline on public foo
 | Live view with the pipeline's boxes, ids, zones, lines and IN / OUT (`api/live.py`, Live tab) | done, tested (`tests/test_live_view.py`) |
 | Dry-run bot log (`logs/bot_dry_run.jsonl`, no chat id) | done, tested |
 | `scripts/demo_capture.py`: replay 2 cameras, run the pipeline, record, compose | done: run 23:12-23:16, bike_moved alert at 198.7 s + snapshot + clip, digest at 220.8 s; MP4 7.9 MB / 58.8 s, GIF 2.0 MB, 4 stills in `~/hg-data/demo/` (metrics.md) |
-| Add to the README | owner's choice (not added) |
+| Add to the README | owner's choice: GIF + stills 1 and 4 + MP4 link, added 2026-12-20 (section above) |
 
 ## Follow-ups 2026-12-19: the owner's decisions on the four open items (done 13:02)
 

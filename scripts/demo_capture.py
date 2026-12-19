@@ -352,11 +352,16 @@ def write_stills(run: Path, index: list[dict], highs: list[float], summaries: li
     if highs:
         wanted["2_live_before_the_alert"] = highs[0] - 3
         wanted["3_alert_events_and_phone"] = highs[0] + 6
-    if summaries:
-        wanted["4_daily_digest_and_counts"] = summaries[0] + 3
     written = []
-    for name, t in wanted.items():
-        f = min(index, key=lambda x: abs(x["t"] - t))
+    picks = {name: min(index, key=lambda x: abs(x["t"] - t)) for name, t in wanted.items()}
+    if summaries:
+        # The first Counts-tab frame after the digest: its table then shows the same totals as the message. A few
+        # seconds later the live counts may already be higher (in the 2026-12-19 run a bicycle crossed 3 s after
+        # the digest), and a still where the table and the message disagree reads as a counting bug.
+        after = [x for x in index if x["t"] >= summaries[0] and x["tab"] == "counts"]
+        if after:
+            picks["4_daily_digest_and_counts"] = after[0]
+    for name, f in picks.items():
         target = out / f"{name}.png"
         Image.open(run / "frames" / f["file"]).save(target, optimize=True)
         written.append(f"{target} (t = {f['t']:.1f} s, {f['tab']} tab)")

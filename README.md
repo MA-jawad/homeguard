@@ -1,5 +1,14 @@
 # HomeGuard
 
+![HomeGuard sending a bike alert: a parked bicycle is ridden away, the alert reaches the phone with a snapshot, then the clip](docs/images/demo/homeguard_alert.gif)
+
+_The real pipeline on two replayed public cameras, at real speed: a parked bicycle is ridden away, the dashboard
+lists a HIGH `bike_moved` event, and the phone gets the snapshot at once and the clip 5 s later. The bot ran in
+dry-run; the phone panel on the right is drawn by the demo script from the messages it would have sent. The demo
+uses the evaluation rules (`configs/eval/meva_rules.yaml`), where a bike taken is an instant alert; in the shipped
+`configs/rules.yaml` that rule is **experimental** and goes to the review list unless you set `experimental: false`.
+Footage: [MEVA dataset](https://mevadata.org), Kitware Inc., [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/); resized, with HomeGuard's boxes, zones and lines drawn on it._
+
 Open-source, self-hosted AI for home CCTV cameras. It watches your RTSP cameras on your own machine and tells you on
 Telegram when something worth knowing happens:
 
@@ -34,6 +43,33 @@ Measured on public footage only (no home has been tested). Details per rule: **[
 | Covered / offline camera | no | unit tests only |
 
 ## Demo
+
+Recorded on 2026-12-19 from the real pipeline (`accuracy_cuda` profile, Telegram bot in dry-run) watching two public
+campus clips replayed as RTSP cameras; `scripts/demo_capture.py` makes all of it again from the same clips. It is a
+demo, not a measurement: these clips were already used in the evaluations (`docs/metrics.md`, "README demo run").
+The rules are the evaluation rules with one change: the recording was made at 23:12 and the clips are daytime, so
+their night hours were moved away from the recording time (otherwise every passer-by would be a night intruder).
+
+**Full run, 59 s ([MP4, 7.9 MB](docs/images/demo/homeguard_demo.mp4))**: about four minutes of the two cameras,
+the quiet stretches 8x faster and the alert and the digest at real speed (a badge in the corner says which).
+
+![The dashboard's Live tab: both cameras with boxes and track numbers, the drawn zones, and the counting lines with their IN / OUT totals](docs/images/demo/live_tracks_and_counting.png)
+
+_Live tab: every person, bicycle and car the pipeline is tracking, with its track number; the porch and driveway
+zones; and the two counting lines with today's IN / OUT, which go up as people cross. About 8 frames a second per
+camera were processed._
+
+![The Counts tab next to the daily digest message: the per-line totals in the table and in the message are the same](docs/images/demo/daily_digest_and_counts.png)
+
+_The daily digest (here set to fire during the demo; 21:00 by default) next to the Counts tab, captured the moment
+it was sent: per-line IN / OUT totals, then the low-priority events of the day, one line per rule. The table keeps
+counting after the message (in this run a bicycle crossed the door line 3 s later)._
+
+_Footage in the GIF, the video and both stills: [MEVA dataset](https://mevadata.org), Kitware Inc.,
+[CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) (actors filmed with consent); resized, with HomeGuard's
+boxes, zones, lines and the drawn phone panel added. The credit is also burnt into every frame._
+
+How a zone and a line work, on a drawn yard:
 
 ![Example zones and a gate line on a drawn front yard](docs/images/synthetic_zones.png)
 

@@ -30,6 +30,8 @@ mlruns/
 datasets/
 recordings/
 *.mp4
+# The one exception: the README demo (MEVA, CC BY 4.0, credit burnt in; docs/decisions.md 2026-12-20)
+!docs/images/demo/homeguard_demo.mp4
 bus.jpg
 
 # Secrets
