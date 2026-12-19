@@ -2456,6 +2456,47 @@ What this does NOT show: BDD100K is dash-cam video from cars in US cities (and s
 arithmetic and the time/GPS handling over thousands of places and dates, not a home camera's configuration. On a
 home camera the risk is a wrong setting (time zone, location), which `homeguard doctor` prints per camera.
 
+## Still-image climbing posture cue from Roboflow photos (2026-12-19: does NOT ship, fails the CCTV rule)
+
+**What these data are:** STILL web photographs from four CC BY 4.0 Roboflow Universe sets (licenses.md), most of
+them watermarked stock photos taken at eye level. **They are not home CCTV, and a still photo cannot measure recall
+for the temporal climb rule (hips and feet rising over a second) or for the video climb model.** What they can test
+is a single-frame posture cue. Pre-registered before any split or training: `configs/eval/still_image_climb.yaml`
+(13:14, amendment 13:19). Held out: the whole Climbing Fence set (another uploader) plus the only CCTV-angle frames
+(2 videos). Lab PC (RTX 2000 Ada 16 GB), code 22d5c87 for every scored number.
+
+- C = yolo26s-cls crop classifier, trained on climbing-detection + 攀登识别 (train 385 files / 170 source photos /
+  97 groups; 448 positive crops, 1,344 COCO person crops), `uv run --no-sync python training/train_still_climb.py`,
+  13:21-13:22, 0.9 min. Threshold set on val COCO negatives only: p >= 0.448 (val FPR 1.94 %, val recall 0.922).
+- B = `hands_above_head`, the single-frame part of the shipped climb rule. Both scored on the same yolo26x-pose@960
+  person boxes.
+
+| Held-out test (`eval_still_climb.py heldout`, 13:24) | Positive boxes | Pose found | Recall B | Recall C | C - B (95 % CI, bootstrap over source photos) |
+|---|---|---|---|---|---|
+| Climbing Fence (whole dataset) | 354 (107 photos) | 83 % | 0.085 | **0.444** | 0.359 [0.270, 0.454]: **rule (a) passes** |
+| CCTV-angle frames (2 videos) | 25 (11 frames) | 100 % | 0 | 0.44 | 0.44 [0.19, 0.70]: reported only, too few |
+| Look-alikes: people standing near the fence, labelled by eye BEFORE scoring | 67 | | 0 flagged | **19 flagged** | |
+
+| CCTV normal video, no climbs (`eval_still_climb.py cctv --set ...`, queue_actions, 13:25-14:50) | Hours | B episodes/h | C episodes/h | B or C episodes/h |
+|---|---|---|---|---|
+| Street Scene train | 1.04 | 0 | 5.77 | 5.77 |
+| UCF-Crime normal (test) | 6.01 | 7.66 | 6.32 | 12.98 |
+| MEVA (test unseen + seen cameras + fresh) | 7.67 | 1.04 | 8.48 | 9.26 |
+| **pooled** | **14.72** | **3.67** | **7.41** | **10.53** |
+
+Rule (b): B or C <= 1.25 x B = 4.59 / h. **10.53 / h: fails** (C alone, 7.41 / h, would fail too). Rule (c) (a
+pipeline run) was therefore not run, and **C does not ship**. Episode = firing frames < 10 s apart in one video,
+frames at 2 fps, persons >= 48 px. Eye check of a seeded random 60 of the 109 C episodes: **0 real climbs**: people
+walking, standing at counters, bending over a desk, bodies cut off by the frame edge. B's rate is the hands-up
+posture alone, not climb alerts: the shipped rule also needs the hips to rise. Report:
+`uv run --no-sync python training/eval_still_climb.py report` -> `~/hg-data/runs/still_climb/report.json`.
+
+What it shows: on web photos the classifier finds 5 times as many climbers as hands-up, but on real CCTV it fires on
+ordinary people about 7 times an hour, and on 19 of 67 people merely standing at a fence. Trained on eye-level web
+photos against COCO people, it learned a look, not the act. Recall suite (step 5, whatever the outcome): the 67
+standing-near-fence people as 3 s frozen clips through the whole pipeline: climbing 0/67, fall 0/67
+(`uv run --no-sync python scripts/recall_suite.py stills`, 2026-12-19 13:29).
+
 ## Batch 2026-12, task 2 follow-up: the whole accuracy pipeline on the 2026-11-17 real-video sets (2026-12-14)
 
 Same sets, same command and the same scoring as the 2026-11-17 rows, so the two runs can be compared directly. The

@@ -865,3 +865,19 @@ Pre-registration: `configs/eval/batch_2026_12.yaml`, committed before training a
   runs in a throwaway environment (`uv run --isolated --no-project --with roboflow`). The API key is loaded by the
   script from `.env` and removed from everything it prints.
 - **PIDS_intrusion:** not found; asked for in data_requests.md, batch runs without it.
+
+### 2026-12-19: the still-image climbing classifier does NOT ship (fails the CCTV rule)
+
+- **Result against the pre-registered rule:** (a) recall on the held-out Climbing Fence set 0.444 vs 0.085 for
+  hands-up, CI of the difference [0.27, 0.45]: passes. (b) on 14.7 h of normal CCTV, hands-up OR classifier fires
+  10.53 episodes/h against 3.67/h for hands-up alone, limit 1.25 x = 4.59/h: **fails** (the classifier alone, 7.41/h,
+  fails too). (c) was therefore not run. Numbers: metrics.md, "Still-image climbing posture cue".
+- **Why it fails, by eye:** 60 of its 109 CCTV firings were looked at: none is a climb (people walking, standing at
+  counters, bodies cut off by the frame edge), and it flags 19 of 67 people merely standing at a fence. Trained on
+  eye-level stock photos against COCO people, it learned what a climbing photo looks like, not the act.
+- **Not tried, on purpose:** adding CCTV negatives and training again. The rule says no setting changes after the
+  CCTV sets were scored, and those three sets are the only CCTV false-alarm measure the project has; training on
+  them would leave nothing honest to measure with. A second attempt would need new CCTV negatives (other cameras)
+  and a new pre-registration.
+- **Kept regardless:** the 67 standing-near-fence people are look-alikes in the recall suite (climbing 0/67).
+  Climbing stays review-only; the shipped rule and video model are unchanged.

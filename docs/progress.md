@@ -2,7 +2,7 @@
 
 Short status for reading on a phone. Detailed numbers: `docs/metrics.md`; choices: `docs/decisions.md`.
 
-_Last update: 2026-12-19 13:16 (follow-ups 2026-12-19 done; Roboflow climbing batch: pre-registered (configs/eval/still_image_climb.yaml), training next)_
+_Last update: 2026-12-19 14:55 (Roboflow climbing batch done: the photo classifier does NOT ship, fails the CCTV rule; next: Kaggle thief photos + Trespasser negatives)_
 
 ## Long jobs: how they run, how to restart them (read this first)
 
@@ -85,7 +85,7 @@ Pre-registered first (`configs/eval/batch_2026_12.yaml`: `bdd100k_router_test`, 
 | 5 | Climbing caveat in evidence_map / limitations / final_report | done: 14/30 is HMDB-51 sport climbing, not intrusion; 16 misses all moving-camera (ignored by design); 3/3 fixed-camera found; no intrusion footage tested; review-only |
 | 6 | Fight / robbery trade in metrics.md | done: false fight reviews 19.3 -> 2.2 / h cost Robbery137 (3/5 -> 2/5); not tuned back (decisions.md) |
 
-## Roboflow climbing batch 2026-12-19 (still images; in progress)
+## Roboflow climbing batch 2026-12-19 (still images; done 14:55: not shipped)
 
 Pre-registered first: `configs/eval/still_image_climb.yaml` (13:14, before any split or training). These are STILL web
 photos (mostly watermarked stock photos at eye level), not home CCTV: they cannot measure recall for the temporal climb
@@ -95,11 +95,11 @@ rule or the video model, only a single-frame posture cue.
 |---|---|
 | Download (4 of 5 sets; PIDS_intrusion not found) | done 13:12: climbing-detection 512, Climbing Fence 247, 攀登识别 86, Trespasser 657 files, all CC BY 4.0 (licenses.md). `roboflow` runs in an isolated env (it would replace the project's OpenCV) |
 | 1 Pre-register rule + splits (held out: all of Climbing Fence + CCTV-angle frames) | done (this commit) |
-| 2 Train the crop classifier | next |
-| 3 Held-out recall + CCTV false positives per hour | - |
-| 4 Ship or not (supplementary cue only) | - |
-| 5 Standing-near-fence look-alikes into the recall suite | - |
-| 6 evidence_map.md | - |
+| 2 Train the crop classifier | done 13:22: yolo26s-cls, val recall 0.922 at 1.9 % val FPR, 0.9 min |
+| 3 Held-out recall + CCTV false positives per hour | done 14:50: held-out recall C 0.444 vs hands-up 0.085 (passes); CCTV hands-up OR C 10.53/h vs 3.67/h, limit 4.59/h (fails); 0 climbs in 60 C firings checked by eye |
+| 4 Ship or not (supplementary cue only) | **not shipped** (fails rule b; c not run). Climbing unchanged, review-only |
+| 5 Standing-near-fence look-alikes into the recall suite | done 13:30: 67 people, climbing 0/67, fall 0/67 |
+| 6 evidence_map.md | done: "Still web photos" section, domain stated (web photos, not home CCTV) |
 
 ## Batch 2026-12: long trainings over the vacation (done 2026-12-14, started 2026-12-09)
 

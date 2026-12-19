@@ -47,7 +47,7 @@ pre-registered and run once with the frozen system (0.60 instant alerts/h overal
 |---|---|---|---|
 | **fall** (instant) | syn: sideways 20/20, toward camera 0/20 · semi: 30/30 · real **dev** CAUCAFall 32/50 (rule + GRU, GRU by 5-fold CV) · real **test** GMDCSA-24 **28/76** (frozen rule alone 27/76) | real: 0/50 dev + **0/81 test** daily-activity clips · fresh: 0 in 5 h (rule; GRU not yet on fresh) · MEVA test caches: 0 GRU alarms in 2.67 h | falls along the camera axis; outdoor falls; night; the GRU fires on 17/40 synthetic slow lie-downs (two draws); bed/sofa exclusion: drawn zones work (unit test), auto-detected beds hid 11/28 real test falls so `furniture: auto` is off |
 | **crouching_at_door** (instant) | syn: 19/20 (6-15 s squats) · semi: one real dev squat re-timed, 10/10 · real: CAUCAFall kneeling seen 7/10 but never 5 s long, alert 0/10 | first held-out split: 12 -> 0 alerts after the fix · fresh: 0 · syn look-alikes (tie shoe, bend, sit) 0 · MEVA dev sitting read as crouch 91 -> 0 frames (seat map) | **no real crouch at a lock exists in any public set**: needs staged clips |
-| **climbing** (review: experimental since 2026-12-09; was instant) | syn: 15/20 · semi: 27/30 · **rule, real: 0/70 (dev) and 0/30 (test) HMDB-51 climbing videos** (same with the veto off) · **accuracy profile's VideoMAE-large (2026-12-14), whole pipeline: 14/30 test** (3/3 fixed-camera clips, 11/27 moving-camera) | fresh: 0 · syn look-alikes 0 · HMDB-51 look-alikes 1/350 (dev), 0/150 (test) · large model: 0 climbing alerts in UCF normal (6 h) + Street Scene (1 h) | the rule does not detect real climbing. **Evidence caveat (video model):** 14/30 is HMDB-51 sport-climbing footage (walls, bouldering, poles, rock), not wall or fence intrusion; all 16 misses are moving-camera clips the pipeline ignores by design; 3/3 fixed-camera climbs were found. No intrusion-climbing footage has been tested. Review-only |
+| **climbing** (review: experimental since 2026-12-09; was instant) | syn: 15/20 · semi: 27/30 · **rule, real: 0/70 (dev) and 0/30 (test) HMDB-51 climbing videos** (same with the veto off) · **accuracy profile's VideoMAE-large (2026-12-14), whole pipeline: 14/30 test** (3/3 fixed-camera clips, 11/27 moving-camera) | fresh: 0 · syn look-alikes 0 · HMDB-51 look-alikes 1/350 (dev), 0/150 (test) · large model: 0 climbing alerts in UCF normal (6 h) + Street Scene (1 h) · **67 people standing near a fence (web photos, frozen 3 s clips, 2026-12-19): 0/67** | the rule does not detect real climbing. **Evidence caveat (video model):** 14/30 is HMDB-51 sport-climbing footage (walls, bouldering, poles, rock), not wall or fence intrusion; all 16 misses are moving-camera clips the pipeline ignores by design; 3/3 fixed-camera climbs were found. No intrusion-climbing footage has been tested. Review-only |
 | **bike_moved** (review: experimental since 2026-12-09; was instant) | syn 40/40 · semi 12/12 · real: ride-offs on MEVA (1 light, 4 accuracy) · **UCF-Crime stealing 0/5** (incl. a motorbike lifted over a gate) | fresh 0 · UCF-Crime normal 4 ambiguous (people moving two-wheelers) | theft when the bike is hidden or carried behind something |
 | **fight** (review list only) | real: GRU F1 0.69 (5-fold CV, Surveillance Camera Fight) · accuracy profile on **UCF-Crime: 5/5 real fights, 3/5 robberies** (2026-12-14 with VideoMAE-large: 5/5, 2/5) | first held-out split 14.2/h · fresh 0.4/h (2/2 false) · accuracy profile on UCF-Crime normal shop / mall CCTV: **19.3 false items/h, 2.2/h with VideoMAE-large (2026-12-14)** | recall rests on 5-8 real CCTV fights; never sent to the phone |
 | **camera_moved** (instant) | real: 3/3 on fresh and 3/3 on the first held-out split were real pan-tilt moves (by eye) | fresh: 0 false | a fixed camera nudged slightly; thresholds on home cameras |
@@ -81,3 +81,23 @@ with the video model that also flags 9/81 daily activities) and for bikes being 
 climb and vandalism are proven not inert (`homeguard selftest --recall`) and quiet on look-alikes, but NOT proven on
 real footage. Night is not proven at all. The fixes for that are staged clips (docs/recording_guide.md), NTU RGB+D
 (agreement needed, docs/data_requests.md), and the clean final MEVA set for one honest last number.
+
+## Still web photos: what they add and what they cannot show (2026-12-19)
+
+**Domain, said plainly: these are web photos, not home CCTV.** Four CC BY 4.0 Roboflow Universe sets
+(climbing-detection, Climbing Fence, 攀登识别, Trespasser Detection; licences and authors in `docs/licenses.md`;
+PIDS_intrusion was not found), mostly watermarked stock photos taken at eye level in daylight. **A still photograph
+cannot measure recall for the climb rule or the video climb model**: both need movement over time (the rule needs
+the hips and feet to rise over a second). What the photos can test is a single-frame posture cue, and they give
+look-alike negatives. Rule and splits pre-registered before training: `configs/eval/still_image_climb.yaml`.
+
+| What | Evidence | Result |
+|---|---|---|
+| Climbing posture classifier (crop, yolo26s-cls) as a supplementary cue to the rule's hands-up check | held out whole dataset (Climbing Fence, 354 climbers): recall **0.444 vs hands-up 0.085** (difference 0.36, 95 % CI 0.27-0.45) · 2 CCTV-angle videos: 11/25 vs 0/25 · look-alikes (standing near a fence): **19/67 flagged vs 0/67** · **real CCTV, no climbs (14.7 h: MEVA, Street Scene, UCF normal): 7.41 firing episodes/h alone, hands-up OR classifier 10.53/h vs 3.67/h for hands-up (limit 4.59/h)** · 60 of the 109 CCTV firings checked by eye: 0 climbs | **NOT shipped**: passes the recall rule, fails the CCTV rule. CCTV decided, as pre-registered |
+| Recall suite look-alikes: 67 people standing or walking at a fence (Climbing Fence, held out, labelled by eye before scoring), frozen into 3 s clips and run through the whole pipeline | `scripts/recall_suite.py stills` | climbing alerts **0/67**, fall alerts 0/67 |
+
+What these numbers do NOT say: whether the shipped rule or video model catches someone climbing a wall at a home.
+No real intrusion-climbing video was tested, none of the photos is at night, and none comes from a home camera over a door
+or gate (the 2 CCTV-angle videos show a road railing and a low wall). The 0/67 look-alike result is on photos frozen into clips, so it shows the rule does not fire on a person
+standing still at a fence, not that it holds up when that person moves.
+

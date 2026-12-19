@@ -9,4 +9,7 @@ standing_near_fence: [0, 7, 9, 10, 17, 18, 21, 22, 26, 27, 28, 30, 32, 34, 35, 3
                       92, 93, 94, 95, 96, 97, 98, 99, 100, 101, 102, 103, 104, 106, 107, 109, 111, 112, 113, 114,
                       116, 117]
 # CCTV episodes of C that turn out to be real climbs (filled after the eye check of the CCTV frames; none expected)
+# Eye check 2026-12-19 14:52: 109 C episodes (Street Scene 6, UCF normal 38, MEVA 65), so a seeded random 60
+# (random.Random(0).shuffle of the sorted frame paths, first 60) were looked at. None is a climb: people walking,
+# standing at counters and tables, bending over a desk, and bodies cut off by the frame edge.
 cctv_real_climbs: []

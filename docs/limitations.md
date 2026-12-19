@@ -105,7 +105,8 @@ not broken. Last checked: 2026-12-14 (new day, night, fight and climb models in 
   HMDB-51 sport climbing (walls, bouldering, poles, rock), not someone climbing a wall or fence to get in. All 16 it
   missed were filmed with a moving camera, which the system ignores on purpose; it found 3 of 3 filmed with a fixed
   camera, too few to call a rate. **No intrusion-climbing footage has been tested.** It stays **experimental**:
-  review list only, never your phone.
+  review list only, never your phone. A climbing-photo classifier trained on web photos (2026-12-19) found more
+  climbers in held-out photos but fired about 7 times an hour on ordinary people in real CCTV, so it was not added.
 - **Burglary, theft and vandalism are not recognised.** 0 of 23 such real crimes were reported by the rules meant
   for them. The bike-taken and vandalism rules are marked **experimental** (review list only) since 2026-12-09. A fight alert sometimes appears during them, under the wrong name.
 - **Real fights do reach the review list** (5 of 5), and so do robberies with a struggle (3 of 5; 2 of 5 with the
