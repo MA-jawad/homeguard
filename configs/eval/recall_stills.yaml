@@ -73,3 +73,93 @@ climbing_fence_standing:
   - {file: "osborne-rowland-r4w5m__climbing-fence/v1/train/images/man5_PNG.rf.23c59dc210c847f1d4671aaa47e8e635.jpg", box: [122, 221, 217, 595]}   # candidate 114
   - {file: "osborne-rowland-r4w5m__climbing-fence/v1/train/images/man5_PNG.rf.f69e0df1110897d977fae85209f3c737.jpg", box: [190, 264, 288, 546]}   # candidate 116
   - {file: "osborne-rowland-r4w5m__climbing-fence/v1/train/images/man5_PNG.rf.f69e0df1110897d977fae85209f3c737.jpg", box: [438, 194, 518, 552]}   # candidate 117
+
+# trespasser_empty: fences and walls with nobody there, from Trespasser Detection v7 (owner, 2026-12-19: never trained
+#   on; only its person-free images, as background look-alikes). Chosen 2026-12-19 15:03: of the 442 files with an
+#   empty label file (124 source photos once Roboflow's aug_<n>_ copies are merged by name), the first file per source
+#   photo by path; none has a person found by yolo26x-pose@960 at confidence 0.25 except candidate 78 (left out). Kept
+#   by eye: 82 upright photos of a fence, gate or wall. Left out: copies rotated sideways or upside down, smeared or
+#   unclear textures, and candidate 78. Numbers = candidate index in that order.
+trespasser_empty:
+  - {file: "trespasser-detection__trespasser-detection/v7/train/images/aug_0_aged-1846818_1280_webp.rf.11f722762e18b297d1aaf4ebe529ff1f.jpg"}   # candidate 0
+  - {file: "trespasser-detection__trespasser-detection/v7/train/images/aug_125_architecture-1851054_1280_webp.rf.465fe2815dba6bd7d40c4abb9bbbc1d2.jpg"}   # candidate 1
+  - {file: "trespasser-detection__trespasser-detection/v7/train/images/aug_126_bamboo-fence-3124348_1280_webp.rf.0f8150bc1610875c43100c1607f934a2.jpg"}   # candidate 2
+  - {file: "trespasser-detection__trespasser-detection/v7/test/images/aug_3_banner-1711744_960_720_webp.rf.310ef2264e9334e171dcb9fdba6a7fb8.jpg"}   # candidate 3
+  - {file: "trespasser-detection__trespasser-detection/v7/train/images/aug_5_barrier-2157215_960_720_webp.rf.886dc2861ffb9b0d312654b49d2b3733.jpg"}   # candidate 5
+  - {file: "trespasser-detection__trespasser-detection/v7/train/images/aug_130_blue-925198_1280_webp.rf.982138b1ba6991ee08dfdb2fd95bad04.jpg"}   # candidate 6
+  - {file: "trespasser-detection__trespasser-detection/v7/test/images/aug_7_boards-205192_1280_webp.rf.345263951cba3e4491b0bba6134485f3.jpg"}   # candidate 7
+  - {file: "trespasser-detection__trespasser-detection/v7/test/images/aug_132_brick-1568272_1280_webp.rf.56d9257fb58550674a41b5aa734d61a2.jpg"}   # candidate 8
+  - {file: "trespasser-detection__trespasser-detection/v7/train/images/aug_133_brick-2906556_960_720_webp.rf.211e6b6dc3f0bf19dfa8b860eabe117a.jpg"}   # candidate 9
+  - {file: "trespasser-detection__trespasser-detection/v7/train/images/aug_10_brick-wall-1916752_1280_webp.rf.969eb4aceea680935427120045352697.jpg"}   # candidate 10
+  - {file: "trespasser-detection__trespasser-detection/v7/train/images/aug_135_brick-wall-268741_960_720_webp.rf.0741365520c4da0108b24fd8f54f45f7.jpg"}   # candidate 11
+  - {file: "trespasser-detection__trespasser-detection/v7/train/images/aug_136_brick-wall-3112420_960_720_webp.rf.e265154ff8e2ad7f59e3efd83857c8d1.jpg"}   # candidate 12
+  - {file: "trespasser-detection__trespasser-detection/v7/test/images/aug_137_brick-wall-3353764_1280_webp.rf.0ecc8fe680e5c0c2f974ed4916c00f1a.jpg"}   # candidate 13
+  - {file: "trespasser-detection__trespasser-detection/v7/train/images/aug_138_brick-wall-3364411_1280_webp.rf.2d21d9791b456947d361f6ce62c0c69d.jpg"}   # candidate 14
+  - {file: "trespasser-detection__trespasser-detection/v7/train/images/aug_16_bricks-1846939_960_720_webp.rf.4e54c6fa492050f55a409baec2c03405.jpg"}   # candidate 16
+  - {file: "trespasser-detection__trespasser-detection/v7/test/images/aug_141_bricks-459299_1280_webp.rf.18c2fb6de5f2fede17d758104257518e.jpg"}   # candidate 17
+  - {file: "trespasser-detection__trespasser-detection/v7/train/images/aug_143_cat-5345840_1280_webp.rf.00c878c5f6d6371dcf3999353059a435.jpg"}   # candidate 19
+  - {file: "trespasser-detection__trespasser-detection/v7/train/images/aug_144_chain-link-72864_960_720_webp.rf.4394918c8e2474738fe5e9cc50d09dbf.jpg"}   # candidate 20
+  - {file: "trespasser-detection__trespasser-detection/v7/train/images/aug_146_door-7990935_1280_webp.rf.1a333d5438cd3fe049c237f65a610dbf.jpg"}   # candidate 22
+  - {file: "trespasser-detection__trespasser-detection/v7/train/images/aug_147_facade-2702113_1280_webp.rf.51553a2fd88e7bf2ab22bf70cf59a675.jpg"}   # candidate 23
+  - {file: "trespasser-detection__trespasser-detection/v7/test/images/aug_28_fence-1161128_1280_webp.rf.00cc1a925c02f292cdb2e2406e77a6f4.jpg"}   # candidate 28
+  - {file: "trespasser-detection__trespasser-detection/v7/train/images/aug_153_fence-1436397_1280_webp.rf.69a83231c17b6a3e4bd198b0fb20d2de.jpg"}   # candidate 29
+  - {file: "trespasser-detection__trespasser-detection/v7/train/images/aug_154_fence-1838771_1280_webp.rf.4a833d1e2cafe423fc043c9cae71a811.jpg"}   # candidate 30
+  - {file: "trespasser-detection__trespasser-detection/v7/train/images/aug_32_fence-2118240_1280_webp.rf.8a2d320b2bba47b163fe3a5074ccb141.jpg"}   # candidate 32
+  - {file: "trespasser-detection__trespasser-detection/v7/test/images/aug_34_fence-238475_1280_webp.rf.c9e4bb47b1805df8fc445a8a6f4d566f.jpg"}   # candidate 34
+  - {file: "trespasser-detection__trespasser-detection/v7/train/images/aug_159_fence-2450922_960_720_webp.rf.0b3fb4af22b45e4102fb8607619f3356.jpg"}   # candidate 35
+  - {file: "trespasser-detection__trespasser-detection/v7/train/images/aug_162_fence-3625218_1280_webp.rf.7e6a309e9370f6625d940da8768c0eff.jpg"}   # candidate 38
+  - {file: "trespasser-detection__trespasser-detection/v7/train/images/aug_163_fence-3924553_960_720_webp.rf.0abb14d84d359591899576aff402c646.jpg"}   # candidate 39
+  - {file: "trespasser-detection__trespasser-detection/v7/test/images/aug_167_fence-5000018_960_720_webp.rf.453c0ca9ac0e7782669c4f7e5682fd34.jpg"}   # candidate 43
+  - {file: "trespasser-detection__trespasser-detection/v7/train/images/aug_170_fence-652502_1280_webp.rf.1edb76a51da90b0aebd07ed74d96a68f.jpg"}   # candidate 46
+  - {file: "trespasser-detection__trespasser-detection/v7/train/images/aug_173_fence-8500152_1280_webp.rf.4f9633cec9f8fc3e164e1f1ec42d7b49.jpg"}   # candidate 49
+  - {file: "trespasser-detection__trespasser-detection/v7/train/images/aug_176_grasses-140539_1280_webp.rf.8fe8a574fa1cab8d4e3504edfdd1d906.jpg"}   # candidate 52
+  - {file: "trespasser-detection__trespasser-detection/v7/train/images/aug_177_grid-7892225_1280_webp.rf.2ad52ad80d4de40090b7ca712806588c.jpg"}   # candidate 53
+  - {file: "trespasser-detection__trespasser-detection/v7/train/images/aug_178_grunge-wall-2287689_1280_webp.rf.70d7c006a479a6ba4c6e91807af6b71e.jpg"}   # candidate 54
+  - {file: "trespasser-detection__trespasser-detection/v7/train/images/aug_182_istockphoto-1222874675-2048x2048_webp.rf.234b3c298bb4a9e7d3fc5fad7c6b0530.jpg"}   # candidate 58
+  - {file: "trespasser-detection__trespasser-detection/v7/train/images/aug_183_istockphoto-1257012670-2048x2048_webp.rf.0b8f9fcdde7cb3684cd4d4cdd2c62605.jpg"}   # candidate 59
+  - {file: "trespasser-detection__trespasser-detection/v7/train/images/aug_184_istockphoto-1655904396-2048x2048_webp.rf.4853f07b213fdfc09e016cd81216c0fb.jpg"}   # candidate 60
+  - {file: "trespasser-detection__trespasser-detection/v7/train/images/aug_186_istockphoto-174619238-2048x2048_webp.rf.0fe8a67650265ae71a7e3bbd013d2f5f.jpg"}   # candidate 62
+  - {file: "trespasser-detection__trespasser-detection/v7/train/images/aug_65_istockphoto-483135005-2048x2048_webp.rf.4bf2666cf78aca967032aca9dc4d385e.jpg"}   # candidate 65
+  - {file: "trespasser-detection__trespasser-detection/v7/train/images/aug_66_istockphoto-522485146-2048x2048_webp.rf.986db113f0b1943706906ad106222e92.jpg"}   # candidate 66
+  - {file: "trespasser-detection__trespasser-detection/v7/test/images/aug_191_istockphoto-616891634-2048x2048_webp.rf.7b8a6904b37dc91d8a66968b73adaac1.jpg"}   # candidate 67
+  - {file: "trespasser-detection__trespasser-detection/v7/train/images/aug_193_lake-dusia-1342660_1280_webp.rf.6f9894befd232097d90eb3dd3f637bd9.jpg"}   # candidate 69
+  - {file: "trespasser-detection__trespasser-detection/v7/test/images/aug_194_lake-dusia-3517972_1280_webp.rf.009b8028dbbb3d42bde72b40019f1489.jpg"}   # candidate 70
+  - {file: "trespasser-detection__trespasser-detection/v7/train/images/aug_198_post-1117739_1280_webp.rf.4f214adfb44a9c1b600c54c9640b481c.jpg"}   # candidate 74
+  - {file: "trespasser-detection__trespasser-detection/v7/train/images/aug_199_red-3614976_1280_webp.rf.20849aa0ed92c92d398c5762a9be8311.jpg"}   # candidate 75
+  - {file: "trespasser-detection__trespasser-detection/v7/train/images/aug_200_red-brick-wall-3541092_1280_webp.rf.2518a0f71c6c1298882b1a32a0864d06.jpg"}   # candidate 76
+  - {file: "trespasser-detection__trespasser-detection/v7/train/images/aug_203_sheep-4461377_1280_webp.rf.178d103c7ab37458e86104988e4ba970.jpg"}   # candidate 79
+  - {file: "trespasser-detection__trespasser-detection/v7/train/images/aug_204_sparrow-7182408_1280_webp.rf.d0648a04c5b0d00d8b8173de3e56d3da.jpg"}   # candidate 80
+  - {file: "trespasser-detection__trespasser-detection/v7/train/images/aug_205_spring-5034441_960_720_webp.rf.7f069ed2d3a5d52f47e4d59b59d46e00.jpg"}   # candidate 81
+  - {file: "trespasser-detection__trespasser-detection/v7/train/images/aug_206_stone-811674_960_720_webp.rf.20c9ea53533c368b85aca75e6561ccdc.jpg"}   # candidate 82
+  - {file: "trespasser-detection__trespasser-detection/v7/train/images/aug_207_stone-938732_1280_webp.rf.32813bb662451f1cb84b74f6a52cd9d4.jpg"}   # candidate 83
+  - {file: "trespasser-detection__trespasser-detection/v7/test/images/aug_84_stone-997857_1280_webp.rf.ace7747732ad06835ac19933d567ab27.jpg"}   # candidate 84
+  - {file: "trespasser-detection__trespasser-detection/v7/train/images/aug_209_stone-wall-1472078_1280_webp.rf.b3f1bfe0a2911fca25aace9d8855657a.jpg"}   # candidate 85
+  - {file: "trespasser-detection__trespasser-detection/v7/train/images/aug_210_stone-wall-1472079_960_720_webp.rf.0a44517d9a2cf9684f52038aeee68093.jpg"}   # candidate 86
+  - {file: "trespasser-detection__trespasser-detection/v7/train/images/aug_211_stones-5888124_1280_webp.rf.1e7344fdee010cf7eb00eeb3b3ff7df1.jpg"}   # candidate 87
+  - {file: "trespasser-detection__trespasser-detection/v7/train/images/aug_212_stones-770264_1280_webp.rf.30c279333ab46b68a5b4a49664020bb1.jpg"}   # candidate 88
+  - {file: "trespasser-detection__trespasser-detection/v7/test/images/aug_89_sunset-2707805_960_720_webp.rf.f436b56d77b64da560490035170595b8.jpg"}   # candidate 89
+  - {file: "trespasser-detection__trespasser-detection/v7/train/images/aug_214_texture-2547191_1280_webp.rf.70fdc59987f4f305b7010037c09a3fe3.jpg"}   # candidate 90
+  - {file: "trespasser-detection__trespasser-detection/v7/train/images/aug_215_texture-5078848_1280_webp.rf.700dc6e75beac97107b066f6accc8b77.jpg"}   # candidate 91
+  - {file: "trespasser-detection__trespasser-detection/v7/train/images/aug_220_vines-3733368_1280_webp.rf.62d1095e647572f740324f77468c10c8.jpg"}   # candidate 95
+  - {file: "trespasser-detection__trespasser-detection/v7/train/images/aug_219_vines-3733368_1280-1-_webp.rf.dbc0c5f86ba29e4dfcd2bb9c9b018054.jpg"}   # candidate 96
+  - {file: "trespasser-detection__trespasser-detection/v7/train/images/aug_221_vintage-1557993_1280_webp.rf.535531bab82770ac2a83a0aedca931fc.jpg"}   # candidate 97
+  - {file: "trespasser-detection__trespasser-detection/v7/test/images/aug_98_wall-1114472_1280_webp.rf.21c34108598994cca6c7dc9e461c6ce9.jpg"}   # candidate 98
+  - {file: "trespasser-detection__trespasser-detection/v7/test/images/aug_100_wall-1733667_960_720_webp.rf.f339415c2490eba9846a40e2878fcb5e.jpg"}   # candidate 100
+  - {file: "trespasser-detection__trespasser-detection/v7/train/images/aug_101_wall-1733680_1280_webp.rf.474c584006a467a1f11019e0e17858fa.jpg"}   # candidate 101
+  - {file: "trespasser-detection__trespasser-detection/v7/train/images/aug_102_wall-1733681_960_720_webp.rf.7a14b6316a2332048e3379d2b93d2a15.jpg"}   # candidate 102
+  - {file: "trespasser-detection__trespasser-detection/v7/test/images/aug_227_wall-1811772_1280_webp.rf.0276c80e7d1ddbf3c318d237f7c06b81.jpg"}   # candidate 103
+  - {file: "trespasser-detection__trespasser-detection/v7/train/images/aug_106_wall-21534_1280_webp.rf.3688775b83aa3f6936e5a7445a7f3425.jpg"}   # candidate 106
+  - {file: "trespasser-detection__trespasser-detection/v7/train/images/aug_107_wall-2423815_1280_webp.rf.09b2a79ed4f1f63e0d657e57dde4d69b.jpg"}   # candidate 107
+  - {file: "trespasser-detection__trespasser-detection/v7/test/images/aug_233_wall-2933017_1280_webp.rf.93b7d56024a8a3d8ba8a8504b2f9c823.jpg"}   # candidate 109
+  - {file: "trespasser-detection__trespasser-detection/v7/train/images/aug_110_wall-3059491_1280_webp.rf.235bb2f6b567f21894138481bf8e6a8f.jpg"}   # candidate 110
+  - {file: "trespasser-detection__trespasser-detection/v7/train/images/aug_111_wall-3222868_1280_webp.rf.174876d2ecb8e546cff498d3a2995c9a.jpg"}   # candidate 111
+  - {file: "trespasser-detection__trespasser-detection/v7/train/images/aug_112_wall-3231116_960_720_webp.rf.f2884876c2c26c713fdaf0cd45a68ca1.jpg"}   # candidate 112
+  - {file: "trespasser-detection__trespasser-detection/v7/train/images/aug_113_wall-3316062_1280_webp.rf.785e60b538d7d10390fa443a448cbcaa.jpg"}   # candidate 113
+  - {file: "trespasser-detection__trespasser-detection/v7/train/images/aug_114_wall-454956_1280_webp.rf.7c8621194aa2aae77819bd40852a2451.jpg"}   # candidate 114
+  - {file: "trespasser-detection__trespasser-detection/v7/train/images/aug_115_winter-3915884_960_720_webp.rf.6a21ff1e7e257106354de4f06f164223.jpg"}   # candidate 115
+  - {file: "trespasser-detection__trespasser-detection/v7/train/images/aug_116_wood-1234667_1280_webp.rf.06d8aaff6e2703c8bc5a8777a8c202ff.jpg"}   # candidate 116
+  - {file: "trespasser-detection__trespasser-detection/v7/train/images/aug_117_wood-1846972_960_720_webp.rf.307298d49bb1b497dc3a5e2f32b94e16.jpg"}   # candidate 117
+  - {file: "trespasser-detection__trespasser-detection/v7/train/images/aug_118_wood-3112411_1280_webp.rf.43343df4e629551cbd10b7b71dec2096.jpg"}   # candidate 118
+  - {file: "trespasser-detection__trespasser-detection/v7/train/images/aug_119_wood-3250913_1280_webp.rf.4b4793efbe8dd1dbe31ee85921bbc24f.jpg"}   # candidate 119
+  - {file: "trespasser-detection__trespasser-detection/v7/train/images/aug_120_wood-3311735_1280_webp.rf.1d656354979ba77f4c2d71eab286b166.jpg"}   # candidate 120
+  - {file: "trespasser-detection__trespasser-detection/v7/train/images/aug_122_wood-fence-61115_1280_webp.rf.69914c28092e5e076df5f544ea147cf3.jpg"}   # candidate 122

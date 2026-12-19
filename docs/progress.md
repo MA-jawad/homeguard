@@ -2,7 +2,7 @@
 
 Short status for reading on a phone. Detailed numbers: `docs/metrics.md`; choices: `docs/decisions.md`.
 
-_Last update: 2026-12-19 15:03 (Kaggle thief photos: held-out 0/86 lock, 0/121 break-in, not shipped; CCTV FP runs queued)_
+_Last update: 2026-12-19 15:06 (Trespasser fences / walls in the recall suite: 0/82; thief CCTV FP runs going)_
 
 ## Long jobs: how they run, how to restart them (read this first)
 
@@ -98,7 +98,7 @@ the temporal crouch rule, only a single-frame posture cue.
 | 2 Train lock / break-in / other crop classifier | done 14:59: split as registered (train 112 lock / 79 break-in crops, val 9 / 65, test 86 / 121 boxes in 5 unseen scenes); yolo26s-cls 0.5 min; thresholds at 2 % val FPR: lock p >= 0.003 (val 8/9), break-in p >= 0.117 (val 0.46) |
 | 3 Held-out recall + CCTV false positives per hour | held-out done 15:01: **0/86 lock, 0/121 break-in** (C and B both 0; pose found 56 % / 32 % of them): rule (a) fails for both. CCTV runs queued (queue_actions, started 15:01) because the owner asked for FP/h either way |
 | 4 Ship or not (supplementary cue only, review) | not shipped (rule a fails); recorded once CCTV numbers are in |
-| 5 Trespasser person-free fence / wall images into the recall suite | - |
+| 5 Trespasser person-free fence / wall images into the recall suite | done 15:05: 82 upright fence / gate / wall photos (one per source photo, none with a person), climbing 0/82, fall 0/82 |
 | 6 evidence_map.md (rejections, shared limitation) | - |
 
 ## Roboflow climbing batch 2026-12-19 (still images; done 14:55: not shipped)
