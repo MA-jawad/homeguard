@@ -1,0 +1,75 @@
+# Still photos for the recall suite's look-alike part (scripts/recall_suite.py stills; src/homeguard/recall_stills.py).
+# Each becomes a 3 s frozen clip through the full pipeline; no rule may fire. Paths are under
+# ~/hg-data/datasets/roboflow_climb/ (CC BY 4.0, docs/licenses.md). box = the person, in pixels of that file.
+#
+# climbing_fence_standing: people standing / walking / crouching / leaning near a fence in the held-out Climbing Fence
+#   photos, labelled by eye 2026-12-19 (configs/eval/still_image_climb_lookalikes.yaml). The same person can appear
+#   in up to 3 Roboflow copies of one photo.
+climbing_fence_standing:
+  - {file: "osborne-rowland-r4w5m__climbing-fence/v1/test/images/101_PNG.rf.719e7a4d975474b0d3dd0049545e62a0.jpg", box: [463, 334, 556, 466]}   # candidate 0
+  - {file: "osborne-rowland-r4w5m__climbing-fence/v1/test/images/103_PNG.rf.8ccf7ca02b95ac55f8e6feab1063e53e.jpg", box: [404, 488, 472, 640]}   # candidate 7
+  - {file: "osborne-rowland-r4w5m__climbing-fence/v1/test/images/103_PNG.rf.8ccf7ca02b95ac55f8e6feab1063e53e.jpg", box: [501, 289, 545, 397]}   # candidate 9
+  - {file: "osborne-rowland-r4w5m__climbing-fence/v1/test/images/103_PNG.rf.8ccf7ca02b95ac55f8e6feab1063e53e.jpg", box: [351, 452, 406, 557]}   # candidate 10
+  - {file: "osborne-rowland-r4w5m__climbing-fence/v1/test/images/92_PNG.rf.82c9ac45882ea680570493e31649964b.jpg", box: [170, 516, 256, 633]}   # candidate 17
+  - {file: "osborne-rowland-r4w5m__climbing-fence/v1/test/images/92_PNG.rf.82c9ac45882ea680570493e31649964b.jpg", box: [39, 403, 97, 573]}   # candidate 18
+  - {file: "osborne-rowland-r4w5m__climbing-fence/v1/test/images/93_PNG.rf.0db9ff6d889f6ff55cad2f5892259763.jpg", box: [276, 215, 402, 626]}   # candidate 21
+  - {file: "osborne-rowland-r4w5m__climbing-fence/v1/test/images/93_PNG.rf.0db9ff6d889f6ff55cad2f5892259763.jpg", box: [483, 277, 576, 631]}   # candidate 22
+  - {file: "osborne-rowland-r4w5m__climbing-fence/v1/train/images/52_PNG.rf.2854b3d2fa208abc42aa70037c046c09.jpg", box: [100, 223, 229, 493]}   # candidate 26
+  - {file: "osborne-rowland-r4w5m__climbing-fence/v1/train/images/52_PNG.rf.f74411e9cb7af32861efff0c9c15a355.jpg", box: [411, 251, 503, 527]}   # candidate 27
+  - {file: "osborne-rowland-r4w5m__climbing-fence/v1/train/images/53_PNG.rf.33d9da0b259aa09fc60c2b990b00d881.jpg", box: [434, 449, 552, 639]}   # candidate 28
+  - {file: "osborne-rowland-r4w5m__climbing-fence/v1/train/images/53_PNG.rf.33d9da0b259aa09fc60c2b990b00d881.jpg", box: [549, 403, 632, 586]}   # candidate 30
+  - {file: "osborne-rowland-r4w5m__climbing-fence/v1/train/images/53_PNG.rf.a95405d9c108b422761a5ba46b58d58c.jpg", box: [111, 469, 227, 640]}   # candidate 32
+  - {file: "osborne-rowland-r4w5m__climbing-fence/v1/train/images/53_PNG.rf.bd1aa64b7b84b7255162d4d4830ee4ea.jpg", box: [47, 436, 113, 624]}   # candidate 34
+  - {file: "osborne-rowland-r4w5m__climbing-fence/v1/train/images/53_PNG.rf.bd1aa64b7b84b7255162d4d4830ee4ea.jpg", box: [129, 469, 250, 640]}   # candidate 35
+  - {file: "osborne-rowland-r4w5m__climbing-fence/v1/train/images/63_PNG.rf.43810380f68dba13abc115264fefc1e4.jpg", box: [485, 375, 560, 639]}   # candidate 39
+  - {file: "osborne-rowland-r4w5m__climbing-fence/v1/train/images/63_PNG.rf.43810380f68dba13abc115264fefc1e4.jpg", box: [543, 413, 620, 639]}   # candidate 40
+  - {file: "osborne-rowland-r4w5m__climbing-fence/v1/train/images/63_PNG.rf.5dc910ac2becb40aacfbb494ec59d228.jpg", box: [64, 360, 145, 639]}   # candidate 41
+  - {file: "osborne-rowland-r4w5m__climbing-fence/v1/train/images/63_PNG.rf.5dc910ac2becb40aacfbb494ec59d228.jpg", box: [7, 395, 76, 640]}   # candidate 42
+  - {file: "osborne-rowland-r4w5m__climbing-fence/v1/train/images/63_PNG.rf.5dc910ac2becb40aacfbb494ec59d228.jpg", box: [30, 309, 81, 439]}   # candidate 44
+  - {file: "osborne-rowland-r4w5m__climbing-fence/v1/train/images/63_PNG.rf.dc9646542ba602454b6062b98eaf382b.jpg", box: [28, 329, 126, 608]}   # candidate 45
+  - {file: "osborne-rowland-r4w5m__climbing-fence/v1/train/images/63_PNG.rf.dc9646542ba602454b6062b98eaf382b.jpg", box: [0, 355, 57, 599]}   # candidate 46
+  - {file: "osborne-rowland-r4w5m__climbing-fence/v1/train/images/84_PNG.rf.2ad455d6a3f59b2f4cdd9709a88ed9b6.jpg", box: [50, 495, 99, 640]}   # candidate 64
+  - {file: "osborne-rowland-r4w5m__climbing-fence/v1/train/images/84_PNG.rf.55cdcae4de63a56f96cb854990005478.jpg", box: [484, 538, 540, 640]}   # candidate 65
+  - {file: "osborne-rowland-r4w5m__climbing-fence/v1/train/images/84_PNG.rf.874367c4f63cc78c90ba061b9acf2c63.jpg", box: [474, 546, 532, 640]}   # candidate 66
+  - {file: "osborne-rowland-r4w5m__climbing-fence/v1/train/images/85_PNG.rf.1c3201781d3e9a4f51825c461a6b0d96.jpg", box: [316, 508, 424, 640]}   # candidate 67
+  - {file: "osborne-rowland-r4w5m__climbing-fence/v1/train/images/85_PNG.rf.3d472e67fa18f7a6b28645ee1be4ed7c.jpg", box: [169, 500, 280, 638]}   # candidate 68
+  - {file: "osborne-rowland-r4w5m__climbing-fence/v1/train/images/85_PNG.rf.a0da044a3405c33fac2d46bdf419fc3c.jpg", box: [318, 507, 435, 640]}   # candidate 69
+  - {file: "osborne-rowland-r4w5m__climbing-fence/v1/train/images/87_PNG.rf.0258978b99ad6451a516749e5de84ad1.jpg", box: [3, 364, 248, 624]}   # candidate 70
+  - {file: "osborne-rowland-r4w5m__climbing-fence/v1/train/images/87_PNG.rf.0258978b99ad6451a516749e5de84ad1.jpg", box: [50, 286, 95, 432]}   # candidate 72
+  - {file: "osborne-rowland-r4w5m__climbing-fence/v1/train/images/87_PNG.rf.0258978b99ad6451a516749e5de84ad1.jpg", box: [92, 299, 133, 416]}   # candidate 73
+  - {file: "osborne-rowland-r4w5m__climbing-fence/v1/train/images/87_PNG.rf.0258978b99ad6451a516749e5de84ad1.jpg", box: [142, 261, 182, 359]}   # candidate 74
+  - {file: "osborne-rowland-r4w5m__climbing-fence/v1/train/images/87_PNG.rf.33ba7b7064d2e66d87058c0546c548c0.jpg", box: [87, 426, 379, 640]}   # candidate 75
+  - {file: "osborne-rowland-r4w5m__climbing-fence/v1/train/images/87_PNG.rf.33ba7b7064d2e66d87058c0546c548c0.jpg", box: [91, 387, 156, 541]}   # candidate 76
+  - {file: "osborne-rowland-r4w5m__climbing-fence/v1/train/images/87_PNG.rf.33ba7b7064d2e66d87058c0546c548c0.jpg", box: [160, 333, 195, 441]}   # candidate 77
+  - {file: "osborne-rowland-r4w5m__climbing-fence/v1/train/images/87_PNG.rf.33ba7b7064d2e66d87058c0546c548c0.jpg", box: [256, 344, 299, 456]}   # candidate 79
+  - {file: "osborne-rowland-r4w5m__climbing-fence/v1/train/images/87_PNG.rf.33ba7b7064d2e66d87058c0546c548c0.jpg", box: [130, 389, 176, 511]}   # candidate 80
+  - {file: "osborne-rowland-r4w5m__climbing-fence/v1/train/images/87_PNG.rf.7b06422bd46acfe8ca2cd6ea2e7ff969.jpg", box: [35, 400, 312, 640]}   # candidate 81
+  - {file: "osborne-rowland-r4w5m__climbing-fence/v1/train/images/87_PNG.rf.7b06422bd46acfe8ca2cd6ea2e7ff969.jpg", box: [70, 344, 115, 489]}   # candidate 82
+  - {file: "osborne-rowland-r4w5m__climbing-fence/v1/train/images/87_PNG.rf.7b06422bd46acfe8ca2cd6ea2e7ff969.jpg", box: [0, 345, 31, 460]}   # candidate 83
+  - {file: "osborne-rowland-r4w5m__climbing-fence/v1/train/images/87_PNG.rf.7b06422bd46acfe8ca2cd6ea2e7ff969.jpg", box: [112, 346, 150, 465]}   # candidate 84
+  - {file: "osborne-rowland-r4w5m__climbing-fence/v1/train/images/87_PNG.rf.7b06422bd46acfe8ca2cd6ea2e7ff969.jpg", box: [242, 328, 272, 453]}   # candidate 85
+  - {file: "osborne-rowland-r4w5m__climbing-fence/v1/train/images/89_PNG.rf.35c185a5112bfa039af42175fee7ef63.jpg", box: [176, 360, 283, 639]}   # candidate 86
+  - {file: "osborne-rowland-r4w5m__climbing-fence/v1/train/images/89_PNG.rf.462e42a74a089dd1b267fc7dd6111c35.jpg", box: [166, 346, 259, 639]}   # candidate 87
+  - {file: "osborne-rowland-r4w5m__climbing-fence/v1/train/images/89_PNG.rf.7be7bd2282cf3dd5bd0f100fa1ec2706.jpg", box: [391, 337, 487, 629]}   # candidate 88
+  - {file: "osborne-rowland-r4w5m__climbing-fence/v1/train/images/96_PNG.rf.599f4509b244cea59cb9589c1fe12777.jpg", box: [18, 193, 302, 630]}   # candidate 92
+  - {file: "osborne-rowland-r4w5m__climbing-fence/v1/train/images/96_PNG.rf.599f4509b244cea59cb9589c1fe12777.jpg", box: [224, 378, 358, 639]}   # candidate 93
+  - {file: "osborne-rowland-r4w5m__climbing-fence/v1/train/images/96_PNG.rf.b1aad65502f059b8ca6af10c5a84e869.jpg", box: [282, 347, 397, 639]}   # candidate 94
+  - {file: "osborne-rowland-r4w5m__climbing-fence/v1/train/images/96_PNG.rf.b1aad65502f059b8ca6af10c5a84e869.jpg", box: [5, 292, 83, 638]}   # candidate 95
+  - {file: "osborne-rowland-r4w5m__climbing-fence/v1/train/images/96_PNG.rf.b1aad65502f059b8ca6af10c5a84e869.jpg", box: [74, 212, 313, 639]}   # candidate 96
+  - {file: "osborne-rowland-r4w5m__climbing-fence/v1/train/images/96_PNG.rf.b1aad65502f059b8ca6af10c5a84e869.jpg", box: [79, 352, 127, 507]}   # candidate 97
+  - {file: "osborne-rowland-r4w5m__climbing-fence/v1/train/images/96_PNG.rf.ca01947257f8799da4f279a954610b76.jpg", box: [286, 345, 403, 639]}   # candidate 98
+  - {file: "osborne-rowland-r4w5m__climbing-fence/v1/train/images/96_PNG.rf.ca01947257f8799da4f279a954610b76.jpg", box: [112, 193, 304, 634]}   # candidate 99
+  - {file: "osborne-rowland-r4w5m__climbing-fence/v1/train/images/96_PNG.rf.ca01947257f8799da4f279a954610b76.jpg", box: [0, 299, 95, 639]}   # candidate 100
+  - {file: "osborne-rowland-r4w5m__climbing-fence/v1/train/images/97_PNG.rf.046ad29a06c93aa2ce44f43e822bdd17.jpg", box: [347, 539, 376, 640]}   # candidate 101
+  - {file: "osborne-rowland-r4w5m__climbing-fence/v1/train/images/97_PNG.rf.046ad29a06c93aa2ce44f43e822bdd17.jpg", box: [247, 524, 281, 640]}   # candidate 102
+  - {file: "osborne-rowland-r4w5m__climbing-fence/v1/train/images/97_PNG.rf.046ad29a06c93aa2ce44f43e822bdd17.jpg", box: [516, 547, 562, 640]}   # candidate 103
+  - {file: "osborne-rowland-r4w5m__climbing-fence/v1/train/images/97_PNG.rf.046ad29a06c93aa2ce44f43e822bdd17.jpg", box: [389, 536, 415, 640]}   # candidate 104
+  - {file: "osborne-rowland-r4w5m__climbing-fence/v1/train/images/97_PNG.rf.046ad29a06c93aa2ce44f43e822bdd17.jpg", box: [125, 507, 153, 640]}   # candidate 106
+  - {file: "osborne-rowland-r4w5m__climbing-fence/v1/train/images/97_PNG.rf.046ad29a06c93aa2ce44f43e822bdd17.jpg", box: [196, 518, 234, 640]}   # candidate 107
+  - {file: "osborne-rowland-r4w5m__climbing-fence/v1/train/images/97_PNG.rf.b9a3e2d3f8601ff6ea568195227e5854.jpg", box: [264, 540, 292, 640]}   # candidate 109
+  - {file: "osborne-rowland-r4w5m__climbing-fence/v1/train/images/man5_PNG.rf.171402a8cd269da378517909e7247b2b.jpg", box: [442, 194, 522, 553]}   # candidate 111
+  - {file: "osborne-rowland-r4w5m__climbing-fence/v1/train/images/man5_PNG.rf.171402a8cd269da378517909e7247b2b.jpg", box: [191, 262, 283, 543]}   # candidate 112
+  - {file: "osborne-rowland-r4w5m__climbing-fence/v1/train/images/man5_PNG.rf.23c59dc210c847f1d4671aaa47e8e635.jpg", box: [365, 240, 451, 623]}   # candidate 113
+  - {file: "osborne-rowland-r4w5m__climbing-fence/v1/train/images/man5_PNG.rf.23c59dc210c847f1d4671aaa47e8e635.jpg", box: [122, 221, 217, 595]}   # candidate 114
+  - {file: "osborne-rowland-r4w5m__climbing-fence/v1/train/images/man5_PNG.rf.f69e0df1110897d977fae85209f3c737.jpg", box: [190, 264, 288, 546]}   # candidate 116
+  - {file: "osborne-rowland-r4w5m__climbing-fence/v1/train/images/man5_PNG.rf.f69e0df1110897d977fae85209f3c737.jpg", box: [438, 194, 518, 552]}   # candidate 117

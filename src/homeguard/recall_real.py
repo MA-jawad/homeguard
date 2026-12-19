@@ -135,7 +135,8 @@ def score_clip(clip: RealClip, cache_path: Path, seats_path: Path, monitor_args:
     fired = [f for f in replay(cache, "replay", RuleEngine.from_config(rules_path or RULES, ZONES), monitor, DAY_START,
                                json.loads(seats_path.read_text()), furniture) if f.rule_id == clip.rule]
     lo, hi = (clip.window[0] - 1.0, clip.window[1] + 3.0) if clip.window else (0.0, cache.seconds + 1)
-    return {"dataset": clip.dataset, "clip": str(clip.path.relative_to(data_dir() / "datasets")), "rule": clip.rule,
+    return {"dataset": clip.dataset, "clip": str(clip.path.relative_to(data_dir() / "datasets"))
+            if clip.path.is_relative_to(data_dir() / "datasets") else str(clip.path),  # stills live in the cache "rule": clip.rule,
             "positive": clip.positive, "activity": clip.activity, "seconds": round(cache.seconds, 1),
             "state": any(lo <= t <= hi for t in states), "alert": any(lo <= f.t <= hi for f in fired),
             "any_alert": bool(fired)}

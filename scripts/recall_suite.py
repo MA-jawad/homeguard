@@ -3,6 +3,7 @@
     uv run python scripts/recall_suite.py synthetic                 # stick figures, seconds
     uv run python scripts/recall_suite.py semi                      # real MEVA dev skeletons, edited (needs the cache)
     uv run python scripts/recall_suite.py real                      # public fall videos through the full pipeline
+    uv run python scripts/recall_suite.py stills                    # still photos (people at fences) as look-alikes
     uv run python scripts/recall_suite.py all --metrics             # everything, written into docs/metrics.md
 
 Three kinds of evidence, never mixed in one number:
@@ -54,7 +55,7 @@ def synthetic(variants: int) -> list[dict]:
 
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    parser.add_argument("part", choices=["synthetic", "semi", "real", "all"])
+    parser.add_argument("part", choices=["synthetic", "semi", "real", "stills", "all"])
     parser.add_argument("--variants", type=int, default=20, help="random draws per synthetic scenario")
     parser.add_argument("--metrics", action="store_true", help="write the tables into docs/metrics.md")
     args = parser.parse_args()
@@ -70,8 +71,11 @@ def main() -> int:
     if args.part in ("real", "all"):
         from homeguard.recall_real import real_videos
         result["real"] = real_videos()
+    if args.part in ("stills", "all"):
+        from homeguard.recall_stills import still_lookalikes
+        result["stills"] = still_lookalikes()
     cols = ["rule", "scenario", "kind", "evidence", "rate", "reads_as", "note"]
-    for part in ("synthetic", "semi", "real"):
+    for part in ("synthetic", "semi", "real", "stills"):
         if part in result:
             print(f"== {part}")
             print(markdown_table(result[part], cols))
@@ -87,7 +91,8 @@ def write_recall_metrics(result: dict, out, cols) -> None:
     body = [f"`{result['command']}`, {result['date']}, {result['machine']}. Raw: `{out}`.", ""]
     titles = {"synthetic": "Synthetic (stick figures: rule logic and timing only)",
               "semi": "Semi-synthetic (real MEVA dev skeletons and boxes, edited into the event)",
-              "real": "Real (public videos, full pipeline)"}
+              "real": "Real (public videos, full pipeline)",
+              "stills": "Real still photos as look-alikes (frozen 3 s clips, full pipeline; no recall from stills)"}
     for part, title in titles.items():
         if part in result:
             body += [f"**{title}**", "", markdown_table(result[part], cols), ""]
