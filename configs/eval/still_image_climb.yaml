@@ -1,0 +1,79 @@
+# Still-image climbing-posture cue (owner's request 2026-12-19, "Roboflow climbing batch").
+# PRE-REGISTERED 2026-12-19 13:14, after downloading and LOOKING at the images (contact sheets of every image, to find
+# augmented copies, overlaps and CCTV-angle frames) and BEFORE any split was built, any model was trained or anything
+# below was measured. A change afterwards must be a new, dated amendment at the bottom; the old text stays.
+#
+# hash_pct(key) = int(sha1(key.encode()).hexdigest(), 16) % 100      (same as accuracy_splits.yaml)
+#
+# What these data are, said first: STILL web photographs (stock photos, most with alamy / getty / shutterstock
+# watermarks, nearly all at eye level), not home CCTV. A single photo cannot measure recall for the temporal climb rule
+# (hips and feet rising over one second) or for the video climb model. What it CAN measure is a single-frame POSTURE
+# cue: "does this person, in this one frame, look like they are climbing?". That is what is compared here.
+
+data:   # ~/hg-data/datasets/roboflow_climb/<workspace>__<project>/v<version>/ (training/downloads/roboflow_climb.yaml)
+  climbing_detection: {slug: min-tang-ugcdi/climbing-detection, version: 1, classes_used: {climbing: positive},
+                       note: "512 files = 172 source photos (2-3 rotated / sheared copies each, despite its README)"}
+  climbing_fence:     {slug: osborne-rowland-r4w5m/climbing-fence, version: 1,
+                       classes_used: {people-jump-fence: positive, person-climbing-fence: positive, fence: ignored},
+                       note: "247 files = 107 source photos. The project page lists person-standing, but version 1 (the only export) has no such class"}
+  pandeng:            {slug: project-gheje/-jprtu, version: 2, name: "攀登识别 (climbing recognition)", classes_used: {"攀登": positive},
+                       note: "86 files; many are the SAME photos as climbing_detection (seen on the contact sheets)"}
+  trespasser:         {slug: trespasser-detection/trespasser-detection, version: 7,
+                       use: "NOT trained on (owner, 2026-12-19). Person-free images only, as background look-alikes (Kaggle batch, Message C)"}
+  not_found:          "PIDS_intrusion (110 images): no public Roboflow project of that name was found (API checks of aigutech/pids-buofk: 48 images, public domain, class 'intruded'; kaido-tuhkur/pids-0xfsx-rlvcc and new-workspace-r204k/pids-pmogu: unrelated, diodes / piping symbols). Not used."
+  negatives:          "COCO train2017 person boxes from ~/hg-data/datasets/coco_train2017_subset (3,500 images; instances_train2017.json), iscrowd 0, box height >= 64 px. Web photos like the positives. NO CCTV negatives in training: the December fall model trained with CCTV negatives learned the cameras instead of the action (real falls 74/76 -> 0/76); with web-photo positives and CCTV negatives this classifier could learn 'web photo vs CCTV' and look perfect on CCTV for the wrong reason."
+
+units:
+  source_photo: "file-name stem before '_jpg.rf.' / '_png.rf.' / '_PNG.rf.' (case kept) within one dataset: Roboflow's augmented copies share it"
+  group: >-
+    source photos that are the same picture, also across datasets: DINOv2-small (facebook/dinov2-small, Apache-2.0)
+    CLS embedding of every file; two source photos are joined when any of their files have cosine >= 0.92
+    (union-find). Pairs with 0.80-0.92 are put on a contact sheet and looked at; any that are the same photo are
+    joined too (joining can only remove leakage, never add it). group_id = alphabetically first member file.
+
+splits:
+  test_heldout_dataset: "ALL of climbing_fence (every file, every copy): the held-out whole dataset. Positive boxes: people-jump-fence + person-climbing-fence"
+  test_cctv_angle: >-
+    every file from the two video sources whose frames look like a camera mounted above head height looking down:
+    climbing_detection and pandeng files whose stem starts with '2_mp4-' or '3_mp4-' (a man climbing over a road
+    railing; a person getting over a low wall). About 9 distinct frames from 2 videos: REPORTED, too few to decide anything.
+  removed_from_training: "any group that contains a test file (so a photo that is also in climbing_fence, or a copy of a CCTV-angle frame, is never trained on)"
+  train: "remaining groups of climbing_detection + pandeng with hash_pct(group_id) < 80"
+  val:   "remaining groups with hash_pct(group_id) >= 80 (threshold choice and early stopping only)"
+  negatives_split: "COCO person boxes: hash_pct(str(image_id)) < 80 -> train, else val; at most 3 x the positives of that split, the first by sha1(f'{image_id}-{ann_id}') order"
+
+candidate_C:   # the single-frame classifier
+  input: "the person box padded by 10 % on every side, letterboxed to a square with grey (no centre crop: tall people must not lose head or feet)"
+  model: "Ultralytics yolo26s-cls (ImageNet-pretrained), imgsz 224, 30 epochs, batch 64, seed 0, default augmentation; best epoch by val top-1 (Ultralytics default)"
+  threshold: "t = the smallest p(climbing) at which the false-positive rate on the VAL COCO negatives is <= 2 %. Fixed before any test file or CCTV video is scored"
+  logged: "MLflow experiment still_image_climb"
+
+baseline_B:    # the pre-registered rule it must beat: the single-frame part of the shipped climb rule
+  what: "hands_above_head(person) (src/homeguard/vision/actions.py): both wrists visible (>= 0.3) and above the top of the head"
+
+measurement:
+  persons: "yolo26x-pose.pt at 960 (the accuracy profile's pose model) on the whole image / frame; B and C are scored on the SAME pose boxes, so detection misses cost both equally"
+  heldout_recall: >-
+    each ground-truth positive box is matched to the unmatched pose person with the highest IoU >= 0.3 (greedy, highest
+    IoU first). Unmatched = missed by both. Recall = found / all positive boxes, over every file of the held-out
+    dataset; 95 % interval of (C - B) by bootstrap over source photos (2,000 draws, seed 0).
+  lookalikes: >-
+    pose persons in the held-out files that overlap no positive box (IoU < 0.1) and are judged by eye, on a contact
+    sheet made BEFORE B or C is scored, to be standing / walking near the fence (not climbing): look-alike negatives.
+    Reported for B and C (share flagged). These crops also join the recall suite (owner's step 5), whatever the outcome.
+  cctv_false_positives:
+    sets: "the batch's normal_sets (configs/eval/batch_2026_12.yaml): UCF-Crime TEST normal 6.01 h, Street Scene train 1.04 h, MEVA 7.67 h; none contains a climb that was ever found"
+    sampling: "2 frames per second; pose persons with box height >= 48 px"
+    firing: "a frame fires for a cue when any person in it has that cue true"
+    episode: "per video, firing frames less than 10 s apart are one episode. Rate = episodes per hour, per set and pooled"
+    eye_check: "every C episode (or a seeded random 60 if more) is looked at; a real climb is removed from the count and listed"
+
+decision:   # all three must hold, else C is NOT shipped (the report says which failed)
+  a_recall: "held-out recall C >= B + 0.10 (absolute) AND the lower end of the 95 % interval of (C - B) > 0"
+  b_cctv:   "pooled CCTV episodes per hour of (B or C) <= 1.25 x those of B alone: adding the cue raises the posture noise on real CCTV by at most a quarter"
+  c_pipeline: >-
+    only if a and b hold: the skeleton climb rule with hands-up := (B or C) is run through the pipeline on the same three
+    CCTV sets with the profile that uses the skeleton rule; clearly false climbing alerts / review items must not rise
+    (checked by eye). HMDB-51 climb test reported, not decisive.
+  if_shipped: "a SUPPLEMENTARY cue only: it can replace the hands-up part of the climb rule, never fire alone; climbing stays review-only"
+  never: "no threshold or crop setting is changed after a test file or a CCTV video has been scored"

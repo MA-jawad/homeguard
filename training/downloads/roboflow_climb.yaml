@@ -1,0 +1,11 @@
+# Roboflow Universe still-image sets for the climbing batch (owner's request 2026-12-19). All CC BY 4.0 (API record,
+# 2026-12-19). Downloaded into ~/hg-data/datasets/roboflow_climb/<workspace>__<project>/v<version>/ by
+# training/download_roboflow.py (isolated env; see its docstring). Versions: the only one, or the newest export.
+# "PIDS_intrusion" (110 images) is NOT here: no public project of that name was found (data_requests.md).
+folder: roboflow_climb
+format: yolov8
+datasets:
+  - {workspace: min-tang-ugcdi, project: climbing-detection, version: 1}          # 512 images: climbing / noClimbing
+  - {workspace: osborne-rowland-r4w5m, project: climbing-fence, version: 1}       # 107 source images, 247 with copies
+  - {workspace: project-gheje, project: -jprtu, version: 2}                       # "攀登识别" (climbing recognition), 86
+  - {workspace: trespasser-detection, project: trespasser-detection, version: 7}  # 372 source; background negatives only

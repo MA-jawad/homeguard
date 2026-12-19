@@ -2,7 +2,7 @@
 
 Short status for reading on a phone. Detailed numbers: `docs/metrics.md`; choices: `docs/decisions.md`.
 
-_Last update: 2026-12-19 13:07 (follow-ups 2026-12-19: router PASSES 97.88 %; fall as review, clearly false phone alerts: Street Scene 38.5 -> 0 / h, UCF 6.7 -> 0.83 / h, MEVA 0 -> 0; next: Roboflow climbing batch)_
+_Last update: 2026-12-19 13:16 (follow-ups 2026-12-19 done; Roboflow climbing batch: pre-registered (configs/eval/still_image_climb.yaml), training next)_
 
 ## Long jobs: how they run, how to restart them (read this first)
 
@@ -84,6 +84,22 @@ Pre-registered first (`configs/eval/batch_2026_12.yaml`: `bdd100k_router_test`, 
 | 4 | UCF-Crime archives deleted | done 2026-12-19 00:36: the 7 zips (95 GB) removed after file counts and bytes matched the extracted folders exactly; the split lists, annotations and `.sha256` records stay (the code reads them). Free on / : 343 GiB -> 438 GiB (BDD100K info still unpacking); after BDD100K (64 GB) unpacked: 380 GiB free (13:07) |
 | 5 | Climbing caveat in evidence_map / limitations / final_report | done: 14/30 is HMDB-51 sport climbing, not intrusion; 16 misses all moving-camera (ignored by design); 3/3 fixed-camera found; no intrusion footage tested; review-only |
 | 6 | Fight / robbery trade in metrics.md | done: false fight reviews 19.3 -> 2.2 / h cost Robbery137 (3/5 -> 2/5); not tuned back (decisions.md) |
+
+## Roboflow climbing batch 2026-12-19 (still images; in progress)
+
+Pre-registered first: `configs/eval/still_image_climb.yaml` (13:14, before any split or training). These are STILL web
+photos (mostly watermarked stock photos at eye level), not home CCTV: they cannot measure recall for the temporal climb
+rule or the video model, only a single-frame posture cue.
+
+| Step | Status |
+|---|---|
+| Download (4 of 5 sets; PIDS_intrusion not found) | done 13:12: climbing-detection 512, Climbing Fence 247, 攀登识别 86, Trespasser 657 files, all CC BY 4.0 (licenses.md). `roboflow` runs in an isolated env (it would replace the project's OpenCV) |
+| 1 Pre-register rule + splits (held out: all of Climbing Fence + CCTV-angle frames) | done (this commit) |
+| 2 Train the crop classifier | next |
+| 3 Held-out recall + CCTV false positives per hour | - |
+| 4 Ship or not (supplementary cue only) | - |
+| 5 Standing-near-fence look-alikes into the recall suite | - |
+| 6 evidence_map.md | - |
 
 ## Batch 2026-12: long trainings over the vacation (done 2026-12-14, started 2026-12-09)
 

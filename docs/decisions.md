@@ -844,3 +844,24 @@ Pre-registration: `configs/eval/batch_2026_12.yaml`, committed before training a
   decision and changes no setting: every camera stays always_day by default.
 - Not done because of it: the -6 degree line is not moved and brightness confirmation is not switched on, although
   most misses are twilight. Either would be tuned on this test set; a change there needs its own split.
+
+### 2026-12-19: Roboflow climbing photos: a crop classifier, compared with the rule's hands-up cue; roboflow outside the venv
+
+- **What is built:** a single-frame classifier on person crops (yolo26s-cls), not a detector. The pipeline already
+  finds people (pose model); what it lacks is a verdict per person, and a crop classifier is the smallest thing that
+  gives one and can be scored on exactly the same boxes as the rule it competes with.
+- **What it is compared with:** `hands_above_head`, the only single-frame part of the shipped climb rule. A still
+  photo cannot test the rule's real test (hips and feet rising over a second), so the comparison is posture against
+  posture, and a winner may only replace the hands-up part: never fire alone; climbing stays review-only.
+- **Held out:** the whole Climbing Fence set (another uploader, press photos, people crossing fences: the nearest
+  thing to intrusion here) plus the only CCTV-angle frames (2 videos). Alternatives: holding out 攀登识别 (rejected:
+  mostly the same photos as climbing-detection, so not out-of-domain) or climbing-detection (rejected: it is the
+  bulk of the positives).
+- **Negatives:** COCO person crops (web photos like the positives). Not CCTV crops: with web-photo positives and
+  CCTV negatives the model could learn "photo vs CCTV", the way December's fall model learned the cameras.
+- **CCTV false positives decide** (owner): measured on the batch's three normal sets, at 2 frames per second.
+- **roboflow is not a project dependency:** `uv add` pulled opencv-python-headless 5.1 over the project's
+  opencv-python 5.0 (the `imshow` scripts lose their window) and downgraded typer; it was undone and the downloader
+  runs in a throwaway environment (`uv run --isolated --no-project --with roboflow`). The API key is loaded by the
+  script from `.env` and removed from everything it prints.
+- **PIDS_intrusion:** not found; asked for in data_requests.md, batch runs without it.
