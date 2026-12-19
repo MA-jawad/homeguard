@@ -137,3 +137,12 @@ jobs:
   - name: still_climb_cctv_meva
     after: still_climb_cctv_ucf_normal
     cmd: uv run --no-sync python training/eval_still_climb.py cctv --set meva
+  # Thief photos (configs/eval/still_image_thief.yaml): CCTV false positives of the lock / break-in cues, 2026-12-19
+  - name: still_thief_cctv_street_scene
+    cmd: uv run --no-sync python training/eval_still_thief.py cctv --set street_scene
+  - name: still_thief_cctv_ucf_normal
+    after: still_thief_cctv_street_scene
+    cmd: uv run --no-sync python training/eval_still_thief.py cctv --set ucf_normal
+  - name: still_thief_cctv_meva
+    after: still_thief_cctv_ucf_normal
+    cmd: uv run --no-sync python training/eval_still_thief.py cctv --set meva
