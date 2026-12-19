@@ -27,6 +27,7 @@ import psutil
 
 from dotenv import load_dotenv
 
+from homeguard.api.live import LiveViews
 from homeguard.bot.alerts import AlertBot
 from homeguard.bot.outbox import Outbox
 from homeguard.bot.transport import FakeTransport, TelegramTransport
@@ -82,7 +83,7 @@ def summary(stats: dict[str, Stats], elapsed: float, cpu_percent: float, readers
     return out
 
 
-def start_dashboard(args, pipeline: Pipeline, readers: dict, hub):
+def start_dashboard(args, pipeline: Pipeline, readers: dict, hub, live=None):
     """The local dashboard in a background thread (127.0.0.1 only: never reachable from the network)."""
     import uvicorn
 
@@ -101,12 +102,23 @@ def start_dashboard(args, pipeline: Pipeline, readers: dict, hub):
     state = DashboardState(readers=readers, db=hub.db if hub else None, writer=hub.writer if hub else None,
                            outbox=getattr(hub.bot, "outbox", None) if hub and hub.bot else None,
                            media_dir=hub.storage.media_dir if hub else None, zones_path=zones_path,
-                           on_zones_changed=reload_zones)
+                           on_zones_changed=reload_zones, live=live, count_totals=lambda cam: line_totals(pipeline, cam))
     server = uvicorn.Server(uvicorn.Config(create_app(state), host="127.0.0.1", port=args.dashboard_port,
                                            log_level="warning"))
     threading.Thread(target=server.run, daemon=True, name="dashboard").start()
     log.info("dashboard on http://127.0.0.1:%d", args.dashboard_port)
     return server
+
+
+def line_totals(pipeline: Pipeline, camera: str) -> dict[str, dict[str, int]]:
+    """Today's IN / OUT per counting line of one camera, all classes together (live view labels)."""
+    out: dict[str, dict[str, int]] = {}
+    for (cam, line, _cls), v in pipeline.counter.day_totals(datetime.now().date()).items():
+        if cam == camera:
+            t = out.setdefault(line, {"in": 0, "out": 0})
+            t["in"] += v["in"]
+            t["out"] += v["out"]
+    return out
 
 
 def build_hub(pipeline: Pipeline, bot_dry_run: bool):
@@ -136,7 +148,8 @@ def build_hub(pipeline: Pipeline, bot_dry_run: bool):
     token, chat = os.environ.get("TELEGRAM_BOT_TOKEN"), os.environ.get("TELEGRAM_CHAT_ID")
     transport = None
     if bot_dry_run:
-        transport = FakeTransport(echo=True)
+        # Every message also goes to a JSON-lines file, so a dry run can be checked (or shown) afterwards.
+        transport = FakeTransport(echo=True, log_path=data_dir() / "logs" / "bot_dry_run.jsonl")
         chat = chat or "0"
     elif token and chat:
         # The transport needs the bot's handlers and the bot needs the transport: late binding.
@@ -249,7 +262,8 @@ def main(argv: list[str] | None = None) -> int:
                 pipeline.detector.warmup(item[0])
                 break
 
-        server = start_dashboard(args, pipeline, readers, hub) if args.dashboard_port else None
+        live = LiveViews()  # newest processed frame + tracks per camera, for the dashboard's boxes
+        server = start_dashboard(args, pipeline, readers, hub, live) if args.dashboard_port else None
         process = psutil.Process()
         process.cpu_percent(None)  # start the CPU measurement window
         last_id = {c: -1 for c in cfg.cameras}
@@ -280,8 +294,10 @@ def main(argv: list[str] | None = None) -> int:
             #    crops of all cameras (Pipeline.process_batch).
             inputs = [FrameInput(c, frame, now, grab_ts, readers[c].frame_age(), det, per_frame_ms)
                       for (c, frame, grab_ts, now), det in zip(batch, dets)]
-            def finish(c, frame, grab_ts, now, records, timing) -> None:
-                """Hand one camera's results on (events, clips, counts) and record its stats."""
+            def finish(c, frame, grab_ts, now, records, timing, tracked) -> None:
+                """Hand one camera's results on (events, clips, counts, live view) and record its stats."""
+                if server is not None:
+                    live.update(c, frame, tracked)
                 if hub is not None:
                     hub.on_frame(c, frame, grab_ts, now)
                     hub.on_records(c, records, now, grab_ts)
@@ -297,14 +313,14 @@ def main(argv: list[str] | None = None) -> int:
 
             if inputs and (pipeline.reid is not None or pipeline.pose is not None):
                 # ReID / pose of all cameras in one call: every camera's results are ready together.
-                for (c, frame, grab_ts, now), (records, timing, _) in zip(batch, pipeline.process_batch(inputs)):
-                    finish(c, frame, grab_ts, now, records, timing)
+                for (c, frame, grab_ts, now), (records, timing, tracked) in zip(batch, pipeline.process_batch(inputs)):
+                    finish(c, frame, grab_ts, now, records, timing, tracked)
             else:
                 # Nothing to batch (no ReID, no pose, e.g. the CPU profiles): each camera's results go out
                 # as soon as they are ready, not after the last camera (measured: +10 ms p50 otherwise).
                 for (c, frame, grab_ts, now), one in zip(batch, inputs):
-                    records, timing, _ = pipeline.process_batch([one])[0]
-                    finish(c, frame, grab_ts, now, records, timing)
+                    records, timing, tracked = pipeline.process_batch([one])[0]
+                    finish(c, frame, grab_ts, now, records, timing, tracked)
             did_work = did_work or bool(inputs)
             if not did_work:
                 time.sleep(0.002)  # nothing new from any camera: do not spin the CPU

@@ -122,3 +122,18 @@ def test_cancel_and_validation(setup):
 def test_expiry_choices():
     assert expiry_time("today", NOW) == datetime(2026, 11, 2, 0, 0)
     assert expiry_time("30d", NOW) == NOW + timedelta(days=30)
+
+
+def test_dry_run_log_keeps_every_message_without_the_chat_id(tmp_path):
+    import json
+
+    from homeguard.bot.transport import Button
+
+    log = tmp_path / "logs" / "bot_dry_run.jsonl"
+    t = FakeTransport(log_path=log)
+    t.send(123456, "alert", photo=tmp_path / "s.jpg", buttons=[[Button("Intruder", "intruder:e1")]])
+    t.send(123456, "summary")
+    rows = [json.loads(line) for line in log.read_text().splitlines()]
+    assert [r["text"] for r in rows] == ["alert", "summary"]
+    assert rows[0]["photo"].endswith("s.jpg") and rows[0]["buttons"] == [["Intruder"]] and rows[1]["photo"] is None
+    assert "123456" not in log.read_text()

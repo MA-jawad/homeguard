@@ -20,7 +20,7 @@
   nav button.on { background: var(--ink); color: var(--bg); }
   main { padding: 16px; max-width: 1200px; margin: 0 auto; }
   section { display: none; } section.on { display: block; }
-  .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(320px, 1fr)); gap: 12px; }
+  .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); gap: 12px; }
   .card { background: var(--panel); border: 1px solid var(--line); border-radius: 8px; padding: 10px; }
   .card img { width: 100%; border-radius: 4px; display: block; }
   table { width: 100%; border-collapse: collapse; background: var(--panel); }
@@ -99,7 +99,7 @@ function show(tab) {
 
 async function loadLive() {
   const cams = await api("/api/cameras");
-  $("liveGrid").innerHTML = cams.map(c => `<div class="card"><b>${esc(c)}</b><img src="/stream/${encodeURIComponent(c)}" alt="${esc(c)} live"></div>`).join("")
+  $("liveGrid").innerHTML = cams.map(c => `<div class="card"><b>${esc(c)}</b><img src="/stream/${encodeURIComponent(c)}?overlay=true" alt="${esc(c)} live"></div>`).join("")
     || "<p class='muted'>No cameras.</p>";
 }
 async function loadEvents() {

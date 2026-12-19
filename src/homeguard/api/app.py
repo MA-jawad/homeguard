@@ -23,6 +23,7 @@ from fastapi import FastAPI, HTTPException
 from fastapi.responses import FileResponse, HTMLResponse, Response, StreamingResponse
 from pydantic import BaseModel
 
+from homeguard.api.live import LiveViews, draw_live
 from homeguard.config import CONFIG_DIR, load_yaml
 from homeguard.storage import atomic
 
@@ -40,6 +41,8 @@ class DashboardState:
     zones_path: Path = CONFIG_DIR / "zones.yaml"
     on_zones_changed: Callable[[], None] | None = None  # e.g. reload the rule engine's geometry
     started: float = field(default_factory=time.monotonic)
+    live: LiveViews | None = None                    # processed frames + tracks (api/live.py), for ?overlay=1
+    count_totals: Callable[[str], dict] | None = None  # camera -> {line: {"in": n, "out": m}} today
 
 
 class StatusBody(BaseModel):
@@ -100,29 +103,46 @@ def create_app(state: DashboardState) -> FastAPI:
     def cameras() -> list[str]:
         return sorted(state.readers)
 
-    def jpeg(cam: str, width: int = 960) -> bytes:
-        reader = state.readers.get(cam)
-        item = reader.read_latest() if reader else None
-        if item is None:
-            raise HTTPException(404, f"no frame from camera {cam!r}")
-        frame = item[0]
+    geometry_cache: dict = {}  # zones.yaml read again only when it changes (the stream asks 5 times a second)
+
+    def geometry(cam: str) -> dict:
+        try:
+            mtime = state.zones_path.stat().st_mtime
+        except OSError:
+            return {}
+        if geometry_cache.get("mtime") != mtime:
+            geometry_cache.update(mtime=mtime, cameras=load_yaml(state.zones_path).get("cameras") or {})
+        return geometry_cache["cameras"].get(cam) or {}
+
+    def jpeg(cam: str, width: int = 960, overlay: bool = False) -> bytes:
+        view = state.live.get(cam) if overlay and state.live is not None else None
+        if view is not None:  # what the pipeline saw: boxes, ids, zones, lines and today's counts
+            geo = geometry(cam)
+            totals = state.count_totals(cam) if state.count_totals is not None else {}
+            frame = draw_live(view, geo.get("zones"), geo.get("lines"), totals)
+        else:
+            reader = state.readers.get(cam)
+            item = reader.read_latest() if reader else None
+            if item is None:
+                raise HTTPException(404, f"no frame from camera {cam!r}")
+            frame = item[0]
         if frame.shape[1] > width:
             frame = cv2.resize(frame, (width, int(frame.shape[0] * width / frame.shape[1])))
         return cv2.imencode(".jpg", frame, [cv2.IMWRITE_JPEG_QUALITY, 80])[1].tobytes()
 
     @app.get("/snapshot/{cam}")
-    def snapshot(cam: str) -> Response:
-        return Response(jpeg(cam), media_type="image/jpeg")
+    def snapshot(cam: str, overlay: bool = False) -> Response:
+        return Response(jpeg(cam, overlay=overlay), media_type="image/jpeg")
 
     @app.get("/stream/{cam}")
-    def stream(cam: str) -> StreamingResponse:
+    def stream(cam: str, overlay: bool = False) -> StreamingResponse:
         if cam not in state.readers:
             raise HTTPException(404, f"unknown camera {cam!r}")
 
         def frames():  # MJPEG: a never-ending multipart response, ~5 frames per second
             while True:
                 try:
-                    data = jpeg(cam)
+                    data = jpeg(cam, overlay=overlay)
                 except HTTPException:
                     time.sleep(0.5)
                     continue

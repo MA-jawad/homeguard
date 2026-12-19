@@ -8,9 +8,11 @@
 from __future__ import annotations
 
 import asyncio
+import json
 import logging
 import threading
 from dataclasses import dataclass, field
+from datetime import datetime
 from pathlib import Path
 from typing import Callable, Protocol
 
@@ -42,14 +44,24 @@ class Sent:
 
 @dataclass
 class FakeTransport:
-    """Pretend Telegram: keeps what would have been sent. `echo` logs it (dry-run mode)."""
+    """Pretend Telegram: keeps what would have been sent. `echo` logs it (dry-run mode); `log_path` also
+    appends one JSON line per message (time, text, photo/video paths, button labels), so a dry run can be
+    checked or shown afterwards without a phone."""
     echo: bool = False
     sent: list[Sent] = field(default_factory=list)
     removed_buttons: list[int] = field(default_factory=list)
+    log_path: Path | None = None
 
     def send(self, chat_id, text, photo=None, video=None, buttons=None) -> int:
         msg = Sent(chat_id, text, photo, video, buttons, len(self.sent) + 1)
         self.sent.append(msg)
+        if self.log_path is not None:
+            row = {"time": datetime.now().isoformat(timespec="seconds"), "message_id": msg.message_id,  # no chat id: it is personal
+                   "text": text, "photo": str(photo) if photo else None, "video": str(video) if video else None,
+                   "buttons": [[b.text for b in r] for r in buttons] if buttons else None}
+            self.log_path.parent.mkdir(parents=True, exist_ok=True)
+            with open(self.log_path, "a", encoding="utf-8") as f:
+                f.write(json.dumps(row, ensure_ascii=False) + "\n")
         if self.echo:
             extra = [f"photo={photo}" if photo else "", f"video={video}" if video else "",
                      "buttons=" + " | ".join(b.text for row in buttons for b in row) if buttons else ""]
