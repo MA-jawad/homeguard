@@ -71,6 +71,7 @@
       <button id="newZone">New zone</button><button id="newLine">New line</button>
       <input id="shapeName" placeholder="name (e.g. driveway)">
       <label>line inside is <select id="inSide"><option>left</option><option>right</option></select></label>
+      <label>line counts <input id="countClasses" value="person" size="12" title="classes to count IN/OUT, e.g. person,car; empty = no counting"></label>
       <button id="finishShape">Finish shape</button><button id="undoShape">Undo last point</button>
       <button id="saveZones"><b>Save to zones.yaml</b></button>
     </div>
@@ -161,7 +162,7 @@ function draw() {
   }
   for (const [n, ln] of Object.entries(geo[cam].lines)) {
     ctx.strokeStyle = ctx.fillStyle = "#e04040"; ctx.beginPath(); ctx.moveTo(...P(ln.a)); ctx.lineTo(...P(ln.b)); ctx.stroke();
-    ctx.fillText(`${n} (in: ${ln.in_side})`, ...P(ln.b));
+    ctx.fillText(`${n} (in: ${ln.in_side}${ln.count ? "; counts " + ln.count.join(", ") : ""})`, ...P(ln.b));
   }
   ctx.strokeStyle = "#20a0f0"; ctx.beginPath(); points.forEach((p, i) => ctx[i ? "lineTo" : "moveTo"](...P(p))); ctx.stroke();
   points.forEach(p => { ctx.fillStyle = "#20a0f0"; ctx.fillRect(P(p)[0] - 4, P(p)[1] - 4, 8, 8); });
@@ -182,7 +183,10 @@ function finish() {
   const name = $("shapeName").value.trim().replace(/[^A-Za-z0-9_]/g, "_");
   if (!name) { alert("Give the shape a name first."); return; }
   if (mode === "zone" && points.length >= 3) geo[cam].zones[name] = points;
-  else if (mode === "line" && points.length === 2) geo[cam].lines[name] = {a: points[0], b: points[1], in_side: $("inSide").value};
+  else if (mode === "line" && points.length === 2) {
+    const count = $("countClasses").value.split(/[\s,]+/).filter(Boolean);   // empty: a rule line that counts nothing
+    geo[cam].lines[name] = {a: points[0], b: points[1], in_side: $("inSide").value, ...(count.length ? {count} : {})};
+  }
   else { alert("A zone needs 3+ points, a line exactly 2."); return; }
   mode = null; points = []; draw();
 }

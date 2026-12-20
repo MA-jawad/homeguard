@@ -1014,3 +1014,15 @@ Pre-registration: `configs/eval/batch_2026_12.yaml`, committed before training a
   pan-tilt moves; the camera moves far more often than it alerts, one alert per clip, and the moves were never
   counted). "6/6" is removed where it read as recall.
 
+### 2026-12-21: Three dashboard / digest bugs found while preparing the demos, fixed
+
+- **Saving zones dropped the camera's other settings.** `PUT /api/zones/<cam>` rebuilt the camera entry from zones
+  and lines only, so redrawing a zone silently removed `view: eye_level` and sent that camera's falls to the review
+  list. It now keeps every other key. Test: `test_zone_drawing_keeps_the_camera_view_and_sets_count` (fails without
+  the fix, checked).
+- **A line drawn in the dashboard never counted.** Counting needs a `count:` list and the page had no way to set one,
+  so only hand-edited lines counted. The Zones tab now has "line counts" (default `person`; empty = a rule-only line),
+  validated as a list of class names.
+- **The digest called every review item a "possible fight".** Since 2026-12 the review list also holds falls on
+  cameras not marked eye-level and the experimental rules; the line says so.
+

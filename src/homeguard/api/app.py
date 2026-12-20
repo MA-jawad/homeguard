@@ -69,6 +69,9 @@ def validate_geometry(body: ZonesBody) -> None:
             raise HTTPException(400, f"line name {name!r}: letters, digits and _ only")
         if not (_in_unit(ln.get("a", [])) and _in_unit(ln.get("b", []))) or ln.get("in_side") not in ("left", "right"):
             raise HTTPException(400, f"line {name}: needs a, b in 0..1 and in_side left/right")
+        count = ln.get("count")
+        if count is not None and (not isinstance(count, list) or not all(isinstance(c, str) and c.isalpha() for c in count)):
+            raise HTTPException(400, f"line {name}: count must be a list of class names, e.g. [person, car]")
 
 
 def create_app(state: DashboardState) -> FastAPI:
@@ -207,12 +210,17 @@ def create_app(state: DashboardState) -> FastAPI:
         for name, ln in body.lines.items():
             entry = {"a": [round(float(v), 4) for v in ln["a"]], "b": [round(float(v), 4) for v in ln["b"]],
                      "in_side": ln["in_side"]}
+            # The classes this line counts: what the drawing page sent, else what the line counted before.
             count = ln.get("count", old_lines.get(name, {}).get("count"))
             if count:
                 entry["count"] = list(count)
             lines[name] = entry
-        cameras[cam] = {"zones": {n: [[round(float(x), 4), round(float(y), 4)] for x, y in poly]
-                                  for n, poly in body.zones.items()}, "lines": lines}
+        # Keep the camera's other settings (e.g. `view: eye_level`, which decides where falls go): the page only
+        # edits zones and lines.
+        entry = dict(cameras.get(cam) or {})
+        entry["zones"] = {n: [[round(float(x), 4), round(float(y), 4)] for x, y in poly] for n, poly in body.zones.items()}
+        entry["lines"] = lines
+        cameras[cam] = entry
         data["cameras"] = cameras
         if state.zones_path.exists():
             shutil.copy2(state.zones_path, state.zones_path.with_suffix(f".yaml.bak_{datetime.now():%Y%m%d_%H%M%S}"))

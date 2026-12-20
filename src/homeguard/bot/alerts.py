@@ -103,7 +103,7 @@ class AlertBot:
             lines += [f"  {rule}: {n}" for rule, n in sorted(digest.items())]
         if events_by_severity.get("review"):
             lines.append(f"{events_by_severity['review']} detection(s) waiting for review on the dashboard "
-                         "(possible fights; not sent as alerts).")
+                         "(possible fights, falls on cameras not marked eye-level, experimental rules; not sent as alerts).")
         if self.outbox is not None:
             self.outbox.enqueue(self.chat_id, "summary", "\n".join(lines))
             self.outbox.deliver_due()

@@ -94,6 +94,19 @@ def test_zone_drawing_writes_yaml_keeps_count_and_reloads(setup):
     assert reloaded == [1] and list(zones.parent.glob("zones.yaml.bak_*"))
 
 
+def test_zone_drawing_keeps_the_camera_view_and_sets_count(setup):
+    client, db, zones, reloaded = setup
+    data = yaml.safe_load(zones.read_text())
+    data["cameras"]["gate"]["view"] = "eye_level"          # decides where falls go: must survive a redraw
+    zones.write_text(yaml.safe_dump(data))
+    body = {"zones": {}, "lines": {"new": {"a": [0, 0.5], "b": [1, 0.5], "in_side": "left", "count": ["person", "car"]}}}
+    assert client.put("/api/zones/gate", json=body).status_code == 200
+    saved = yaml.safe_load(zones.read_text())["cameras"]["gate"]
+    assert saved["view"] == "eye_level" and saved["lines"]["new"]["count"] == ["person", "car"]
+    bad = {"lines": {"l": {"a": [0, 0], "b": [1, 1], "in_side": "left", "count": "person"}}}
+    assert client.put("/api/zones/gate", json=bad).status_code == 400
+
+
 def test_zone_validation(setup):
     client, *_ = setup
     assert client.put("/api/zones/gate", json={"zones": {"z": [[0, 0], [1, 1]]}}).status_code == 400        # 2 points

@@ -2,7 +2,8 @@
 
 Short status for reading on a phone. Detailed numbers: `docs/metrics.md`; choices: `docs/decisions.md`.
 
-_Last update: 2026-12-21 02:56 (More demos: selftest terminal GIF done; routing, zone-drawing and night clips next)_
+_Last update: 2026-12-21 03:00 (dashboard fixes found while preparing the demos: zones save keeps `view`, drawn lines can count, digest wording)_
+
 
 
 
@@ -81,6 +82,7 @@ Pushed history is never rewritten (other clones would break), so the corrections
 | # | Clip | Status |
 |---|---|---|
 | 2 | `homeguard selftest --recall` terminal GIF (`scripts/demo_selftest_gif.py`) | done 02:56: `docs/images/demo/selftest_recall.gif`, 52 KB, 951x623; the real run (12.7 s, exit 0) re-drawn line by line at its own timing; 27 scenarios (26 PASS + 1 known limit), not 19 |
+| 0 | Fixes found on the way (decisions.md): zones save kept only zones / lines (dropped `view: eye_level`); drawn lines could not count; digest wording | done 03:00, tests added |
 | 1 | Severity routing (MEVA) | to do |
 | 3 | Zone and line drawing (MEVA) | to do |
 | 4 | Night model | licence check done: LLVIP not clearly redistributable (academic / non-commercial, gated form) -> not for YouTube; CAUCAFall's 0-lux clips (subjects 6 and 8) are redistributable IR night video (CC BY 4.0) |
