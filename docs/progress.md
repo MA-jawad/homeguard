@@ -2,7 +2,8 @@
 
 Short status for reading on a phone. Detailed numbers: `docs/metrics.md`; choices: `docs/decisions.md`.
 
-_Last update: 2026-12-21 02:37 (new tagline; clean-test date, commit and bound beside the headline; ride-offs and camera moves worded as found-not-counted; README checked mechanically)_
+_Last update: 2026-12-21 02:56 (More demos: selftest terminal GIF done; routing, zone-drawing and night clips next)_
+
 
 
 
@@ -74,6 +75,15 @@ Pushed history is never rewritten (other clones would break), so the corrections
 | `c835684` (2026-11-08 03:24) | "Power-cut simulator (strace replay), guarded after it damaged real model weights" | **Incident, my fault.** At ~03:10 the first, never-committed version of the simulator followed the test folder's link to `~/hg-data/weights` and truncated or deleted the files the system had open: `yolo26s-pose.pt`, `actions/fight_gru_hardneg.pt` and the TensorRT engines. It also broke the fresh-days run going on at that moment (stopped at clip 11; that partial output was thrown away). | Same commit: the simulator only touches files really inside its folder (`inside()` + symlink checks, `tests/test_power_cut_sim.py`). Restored: pose model re-downloaded and bit-identical on a dev clip (6,120 skeletons, 0.0 px difference); fight GRU retrained with its seeded script, identical training results and dev counts; engines rebuilt on first use. Since then the weights' checksums are compared after every simulation. The fresh run was restarted unchanged: results in `60496ad`. No data outside the weights folder was touched; nothing private exists on this PC. |
 | `20e040b` (2026-11-08) | "Power cut (simulated): database survives, clips mostly do not" | **Its clip numbers were wrong** ("31-49 % of events keep a clip"). The simulator dropped every file call that strace splits over two lines (common with several threads), so it under-counted losses; with the parser fixed, the same code keeps 0 % in the worst case (67-81 of ~160 events in the typical ext4 case). | `5ef49c3`: parser fixed and tested, before/after re-run with the same simulator (0/157 -> 146/146), correction noted in `docs/metrics.md`. |
 | `6a7cd8d` (2026-11-08) | "Fall recall on the held-out set ... 27/76 -> shipped 28/76" | Correct, but the shipped fall model is NOT in the repository or the download (weights stay out of git), so a fresh install uses the rule alone (27/76). | `docs/limitations.md`, start-up log line (`182106f`). |
+
+## More demos 2026-12-21
+
+| # | Clip | Status |
+|---|---|---|
+| 2 | `homeguard selftest --recall` terminal GIF (`scripts/demo_selftest_gif.py`) | done 02:56: `docs/images/demo/selftest_recall.gif`, 52 KB, 951x623; the real run (12.7 s, exit 0) re-drawn line by line at its own timing; 27 scenarios (26 PASS + 1 known limit), not 19 |
+| 1 | Severity routing (MEVA) | to do |
+| 3 | Zone and line drawing (MEVA) | to do |
+| 4 | Night model | licence check done: LLVIP not clearly redistributable (academic / non-commercial, gated form) -> not for YouTube; CAUCAFall's 0-lux clips (subjects 6 and 8) are redistributable IR night video (CC BY 4.0) |
 
 ## README follow-ups 2026-12-21 (done 02:37)
 
