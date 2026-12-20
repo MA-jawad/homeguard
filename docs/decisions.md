@@ -965,3 +965,13 @@ Pre-registration: `configs/eval/batch_2026_12.yaml`, committed before training a
 - The MP4 was already pushed in ba285a3, so it stays in the history (+7.9 MB) until a rewrite. The owner asked not to
   rewrite yet. A rewrite should take it out together with the three older figures (Market-1501 and MOT17 frames), in
   one pass before any public release (licenses.md "What blocks a release", 3b).
+
+### 2026-12-21: crouching_at_door becomes experimental (review list), as the owner wrote
+
+- Resolves the 2026-12-19 flag ("crouch routing, flagged not changed"). The owner described crouching at a lock as
+  review-only twice (2026-12-19, and in the README evidence groups of 2026-12-21: "Not validated, routed to review:
+  ... crouching at a lock"), while `configs/rules.yaml` still sent it to the phone. It now carries
+  `experimental: true`, like climbing, bike_moved and vandalism, which share its evidence status (no real video of the
+  event). `tests/test_events.py` checks it. Selftest unchanged (PASS): the rule still fires; only the route changes.
+- Alternative: keep it instant and write the README group as "not validated, still instant"; rejected because the
+  owner's wording twice says review, and an unvalidated rule on the phone is what the experimental flag exists to stop.

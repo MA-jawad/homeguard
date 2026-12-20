@@ -2,7 +2,8 @@
 
 Short status for reading on a phone. Detailed numbers: `docs/metrics.md`; choices: `docs/decisions.md`.
 
-_Last update: 2026-12-21 01:39 (demo MP4 moved out of the tree to a release asset link; history not rewritten: what that would involve is below)_
+_Last update: 2026-12-21 02:18 (GitHub release with the demo MP4, repo description and topics; crouching_at_door to the review list; README rewrite next)_
+
 
 ## Long jobs: how they run, how to restart them (read this first)
 
@@ -72,12 +73,20 @@ Pushed history is never rewritten (other clones would break), so the corrections
 | `20e040b` (2026-11-08) | "Power cut (simulated): database survives, clips mostly do not" | **Its clip numbers were wrong** ("31-49 % of events keep a clip"). The simulator dropped every file call that strace splits over two lines (common with several threads), so it under-counted losses; with the parser fixed, the same code keeps 0 % in the worst case (67-81 of ~160 events in the typical ext4 case). | `5ef49c3`: parser fixed and tested, before/after re-run with the same simulator (0/157 -> 146/146), correction noted in `docs/metrics.md`. |
 | `6a7cd8d` (2026-11-08) | "Fall recall on the held-out set ... 27/76 -> shipped 28/76" | Correct, but the shipped fall model is NOT in the repository or the download (weights stay out of git), so a fresh install uses the rule alone (27/76). | `docs/limitations.md`, start-up log line (`182106f`). |
 
+## README rewrite from an external review 2026-12-21
+
+| # | Step | Status |
+|---|---|---|
+| 1 | GitHub: release `demo-2026-12-19` with the MP4, repo description = tagline, 8 topics | done 02:13: asset uploaded and downloaded back, sha256 equal (54b35882...); the README link works for people with access; repo still private |
+| 1b | `crouching_at_door` to the review list (`experimental: true`), as the owner wrote twice | done 02:18 (decisions.md); selftest PASS, tests updated |
+| 2-11 | README rewritten (tagline, headline numbers, evidence groups, diagram, highlights, quick start, About); internal parts moved to docs/install.md, development.md, operations.md | to do |
+
 ## Demo MP4 to a release asset 2026-12-21 (done 01:39)
 
 | Step | Status |
 |---|---|
 | Remove `docs/images/demo/homeguard_demo.mp4` from the tree, `*.mp4` ignore without exception, README links the release asset | done; GIF and stills unchanged; the file stays in `~/hg-data/demo/` |
-| Upload it (owner) | to do: `gh release create demo-2026-12-19 ~/hg-data/demo/homeguard_demo.mp4 --repo MA-jawad/homeguard --target main --title "README demo video (2026-12-19)" --notes "..."`; the README link is dead until then |
+| Upload it | done 2026-12-21 02:13 by Claude at the owner's request (section above); was: `gh release create demo-2026-12-19 ~/hg-data/demo/homeguard_demo.mp4 --repo MA-jawad/homeguard --target main --title "README demo video (2026-12-19)" --notes "..."`; the README link is dead until then |
 | Rewrite the history (owner's call, not done) | the MP4 (ba285a3) and three figures with Market-1501 / MOT17 frames (`phase5_market_ranked.png`, `phase5_identity_demo.png`, `phase6_mot17_zones.png`) are still in it |
 
 What a rewrite involves (written down, not done):

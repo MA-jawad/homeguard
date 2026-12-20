@@ -125,6 +125,10 @@ rules:
     ignore_known: true        # only a fresh face match silences it (HIGH)
     debounce_s: 5.0           # someone tying a shoe briefly is fine; 5 s at the lock is not
     cooldown_s: 600
+    # EXPERIMENTAL (2026-12-21, the owner: "crouch stays review-only"): no real video of a crouch at a lock exists in
+    # any public set (synthetic 19/20, one re-timed real squat 10/10; docs/evidence_map.md); its events go to the
+    # dashboard review list, not your phone. Set false to get phone alerts again.
+    experimental: true
 
   - id: fall
     type: action

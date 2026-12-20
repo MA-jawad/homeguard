@@ -205,7 +205,7 @@ def test_experimental_rule_goes_to_the_review_list_not_the_phone():
 def test_shipped_unproven_rules_are_experimental():
     """Climbing, bike theft and vandalism have no real-video recall (docs/evidence_map.md): review list only."""
     rules = {r.id: r for r in load_rules()[0]}
-    assert all(rules[r].experimental for r in ("climbing", "bike_moved", "vandalism"))
+    assert all(rules[r].experimental for r in ("climbing", "bike_moved", "vandalism", "crouching_at_door"))
     assert not any(rules[r].experimental for r in ("fall", "fight", "camera_offline"))
 
 

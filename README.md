@@ -186,9 +186,9 @@ development are for non-commercial research only, which is why the models traine
 
 | Severity | Examples | Telegram |
 |---|---|---|
-| HIGH | someone at the gate at night, crouching at a door, a fall on a camera marked `view: eye_level`, camera covered | Instant alert |
+| HIGH | someone at the gate at night, a fall on a camera marked `view: eye_level`, camera covered | Instant alert |
 | LOW | a person in the driveway by day, loitering | Daily digest only (one line per rule) |
-| REVIEW | possible fight (the model is weak); the **experimental** rules: climbing, a parked bike taken, vandalism (no real-video evidence that they catch the real thing) | Dashboard only; the digest says how many wait |
+| REVIEW | possible fight (the model is weak); the **experimental** rules: climbing, a parked bike taken, vandalism, crouching at a door (no real-video evidence that they catch the real thing) | Dashboard only; the digest says how many wait |
 
 Every event is stored and shown on the dashboard, whatever its route. The table lives in `src/homeguard/events/policy.py`, and each rule's severity in `configs/rules.yaml`. A rule marked `experimental: true` there always goes to the review list; set it to `false` to get phone alerts from it. The "allow as guest" buttons come with instant alerts only.
 
