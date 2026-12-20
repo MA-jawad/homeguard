@@ -50,7 +50,7 @@ demo, not a measurement: these clips were already used in the evaluations (`docs
 The rules are the evaluation rules with one change: the recording was made at 23:12 and the clips are daytime, so
 their night hours were moved away from the recording time (otherwise every passer-by would be a night intruder).
 
-**Full run, 59 s ([MP4, 7.9 MB](docs/images/demo/homeguard_demo.mp4))**: about four minutes of the two cameras,
+**Full run, 59 s ([MP4, 7.9 MB, release asset](https://github.com/MA-jawad/homeguard/releases/download/demo-2026-12-19/homeguard_demo.mp4))**: about four minutes of the two cameras,
 the quiet stretches 8x faster and the alert and the digest at real speed (a badge in the corner says which).
 
 ![The dashboard's Live tab: both cameras with boxes and track numbers, the drawn zones, and the counting lines with their IN / OUT totals](docs/images/demo/live_tracks_and_counting.png)

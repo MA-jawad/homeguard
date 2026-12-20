@@ -2479,8 +2479,10 @@ time (the footage is daytime; decisions.md), zones `configs/demo/meva_demo_zones
 - Re-composed 2026-12-20 00:15 from the same captured frames (`--compose`; MP4 58.7 s, 7.9 MB; GIF unchanged in
   size): still 4 was taken 3 s after the digest, when a bicycle had already crossed again, so its table showed bicycle
   OUT 2 against the message's OUT 1. It is now the first Counts-tab frame after the digest (220.9 s, 0.2 s after), where
-  every total in the table equals the message (checked by eye). The GIF, the MP4 and stills 1 and 4 are in the repo
-  since 2026-12-20 (`docs/images/demo/`, for the README).
+  every total in the table equals the message (checked by eye). The GIF and stills 1 and 4 are in the repo since
+  2026-12-20 (`docs/images/demo/`, for the README). The MP4 was committed the same day (ba285a3) and taken out of the
+  tree on 2026-12-21: it is meant to be a release asset (tag `demo-2026-12-19`, sha256 54b35882...); it is still in the
+  git history.
 
 ## Still-image climbing posture cue from Roboflow photos (2026-12-19: does NOT ship, fails the CCTV rule)
 

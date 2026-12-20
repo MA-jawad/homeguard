@@ -955,3 +955,13 @@ Pre-registration: `configs/eval/batch_2026_12.yaml`, committed before training a
   (LLVIP model 2026-12-14, BDD100K router 2026-12-19), but no home camera at night and no infrared video was tested.
   No setting changes: every camera stays always_day by default (decisions 2026-12-14 and 2026-12-19).
 
+### 2026-12-21: The demo MP4 becomes a release asset; history not rewritten yet (owner's decision)
+
+- Amends the first point of 2026-12-20 (left as written). `docs/images/demo/homeguard_demo.mp4` is removed from the
+  tree, the `*.mp4` ignore has no exception again, and the README links
+  `https://github.com/MA-jawad/homeguard/releases/download/demo-2026-12-19/homeguard_demo.mp4`. The file stays in `~/hg-data/demo/` for the owner to upload
+  (`gh release create`, progress.md). Until it is uploaded the link is dead. The repo is private, so the link works
+  only for people with access to it, the same as the repo itself.
+- The MP4 was already pushed in ba285a3, so it stays in the history (+7.9 MB) until a rewrite. The owner asked not to
+  rewrite yet. A rewrite should take it out together with the three older figures (Market-1501 and MOT17 frames), in
+  one pass before any public release (licenses.md "What blocks a release", 3b).
