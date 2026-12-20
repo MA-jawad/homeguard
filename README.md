@@ -128,3 +128,15 @@ Backups are local archives with a SHA-256 manifest: `homeguard backup` / `homegu
 HomeGuard is my final-year project: Mohammed Abdul Jawad Ali Khan. Contact: [I'll send this separately — leave the placeholder for now].
 I'm looking for work in applied computer vision and ML systems — models that run on real hardware, measured honestly.
 The implementation was written with AI-assisted coding; the design, experiments and evaluation decisions are mine.
+
+## More demos
+
+These run the real pipeline on **replayed public footage, not a live camera**; the bot is in dry-run.
+
+`homeguard selftest --recall` runs 27 synthetic scenarios through the rules and checks that each one fires, or stays quiet, as expected (a real run, 12.7 s):
+
+<img src="docs/images/demo/selftest_recall.gif" alt="Terminal: homeguard selftest --recall prints PASS for 26 scenarios and one known limit" width="70%">
+
+- **Severity routing (70 s):** the same footage gives a HIGH phone alert, a REVIEW item and LOW digest entries, side by side. [YouTube link - to add] · MEVA, Kitware, CC BY 4.0
+- **Drawing a zone and a counting line (53 s):** the rules use them as soon as they are saved, no restart. [YouTube link - to add] · MEVA, Kitware, CC BY 4.0
+- **Night model, side by side (40 s):** day vs night detector on 0-lux infrared video; on these bright IR frames both find the person equally often (390 vs 388 of 403 frames): the measured gain is on visible-light low light (LLVIP 0.495 -> 0.560). [YouTube link - to add] · CAUCAFall, Universidad del Cauca, CC BY 4.0

@@ -83,9 +83,10 @@ Pushed history is never rewritten (other clones would break), so the corrections
 |---|---|---|
 | 2 | `homeguard selftest --recall` terminal GIF (`scripts/demo_selftest_gif.py`) | done 02:56: `docs/images/demo/selftest_recall.gif`, 52 KB, 951x623; the real run (12.7 s, exit 0) re-drawn line by line at its own timing; 27 scenarios (26 PASS + 1 known limit), not 19 |
 | 0 | Fixes found on the way (decisions.md): zones save kept only zones / lines (dropped `view: eye_level`); drawn lines could not count; digest wording | done 03:00, tests added |
-| 1 | Severity routing (MEVA) | to do |
-| 3 | Zone and line drawing (MEVA) | to do |
-| 4 | Night model | licence check done: LLVIP not clearly redistributable (academic / non-commercial, gated form) -> not for YouTube; CAUCAFall's 0-lux clips (subjects 6 and 8) are redistributable IR night video (CC BY 4.0) |
+| 1 | Severity routing (MEVA) `scripts/demo_routing.py` | done 03:12: `~/hg-data/demo/homeguard_routing.mp4`, 70 s, 9.5 MB, 1920x1080. Two MEVA cameras (G339 + G638, 2018-03-15 14:55): camera_moved HIGH -> phone at 39 s, bike_moved (shipped as experimental) -> review list at 199 s, 18 LOW -> digest, which the clip ends on. Same three routes in two runs (1 / 1 / 23). Not a measurement |
+| 3 | Zone and line drawing (MEVA) `scripts/demo_zones.py` | done 03:18: `~/hg-data/demo/homeguard_zones.mp4`, 53 s, 4.5 MB. Camera starts with nothing drawn; the headless browser draws a zone + a counting line, saves; the first zone event 3 s after the save, no restart. Found on the way: the click plan ran before the first frame (models load ~18 s), now counted from page load |
+| 4 | Night model `scripts/demo_night.py` | done 03:12: LLVIP NOT published (its README grants no licence; academic / non-commercial terms; licenses.md). Public clip on CAUCAFall 0-lux infrared (CC BY 4.0): `~/hg-data/demo/homeguard_night.mp4`, 40 s, 4.4 MB. **It shows no gain:** day model finds a person in 390 of 403 frames, night model 388 (the IR frames are bright); the caption says so. Private LLVIP version `homeguard_night_llvip_NOT_FOR_PUBLICATION.mp4` (160 frames: 154 vs 158) |
+| 5 | README "More demos" section | done 03:21: at the end of the README (142 lines): the selftest GIF inline, three clips with `[YouTube link - to add]` placeholders and their dataset credit, "replayed public footage, not a live camera" |
 
 ## README follow-ups 2026-12-21 (done 02:37)
 
