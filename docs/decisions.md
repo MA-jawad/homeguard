@@ -975,3 +975,26 @@ Pre-registration: `configs/eval/batch_2026_12.yaml`, committed before training a
   event). `tests/test_events.py` checks it. Selftest unchanged (PASS): the rule still fires; only the route changes.
 - Alternative: keep it instant and write the README group as "not validated, still instant"; rejected because the
   owner's wording twice says review, and an unvalidated rule on the phone is what the experimental flag exists to stop.
+
+### 2026-12-21: README rewritten from an external review (owner's outline)
+
+- **Order and length** as the owner set them (130 lines, was 247). Internal parts moved, not deleted: shutdowns,
+  recovery and the long-job resume table to `docs/development.md`; backup / restore to `docs/operations.md`; the full
+  command list, the `uv run --no-sync` CPU trap, first-run timings, zones after `init` and the `git stash` advice to
+  `docs/install.md`. The drawn-yard zones picture left the README (still in `docs/images/`, used by concepts/phase6).
+- **Two reviewer numbers corrected for the shipped accuracy profile:** "4.6 ms per frame (TensorRT)" is yolo26m at 640
+  in the `nvidia_tensorrt` light profile (metrics.md "Runtime profiles"), not the accuracy profile's yolo26x at 960; it
+  stays only in the profile table, and the headline uses the accuracy profile's own measured speed (2026-12-19 demo
+  run: ~8 processed fps per camera on two cameras, p50 117-123 ms; the only speed measured with today's models).
+  "Line counting within 3-8 %" mixed two older detectors (-3 % stock x@960 against 40 crossings, -8 % m@640 against
+  an older 38-crossing truth); the shipped fine-tuned detector gives 38 vs 40 (-5 %), 34/40 crossings found.
+- **The 4.75 h headline is labelled "the profile as of 2026-11-16":** the clean final test ran with the stock yolo26x
+  and the first video models; today's profile (fine-tuned detector, large fight / climb model) has not been run on an
+  unseen split (that split is spent). Its December numbers are on seen MEVA (0 false in 7.67 h) and on UCF-Crime /
+  Street Scene (0.83 and 0 per hour).
+- **Tagline used verbatim** (owner's text) in the README and as the GitHub description; the words that are weaker
+  than the numbers behind them were reported to the owner with a proposed wording, not changed silently.
+- **Evidence groups:** bike theft is listed under "not validated" with burglary (0/18 real burglaries and thefts),
+  since its rule is experimental; crouching at a lock moved to the review list first (entry above) so the group is
+  true.
+

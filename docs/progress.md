@@ -2,7 +2,8 @@
 
 Short status for reading on a phone. Detailed numbers: `docs/metrics.md`; choices: `docs/decisions.md`.
 
-_Last update: 2026-12-21 02:18 (GitHub release with the demo MP4, repo description and topics; crouching_at_door to the review list; README rewrite next)_
+_Last update: 2026-12-21 02:20 (README rewritten from an external review: 130 lines; install, development and operations guides split out)_
+
 
 
 ## Long jobs: how they run, how to restart them (read this first)
@@ -79,7 +80,7 @@ Pushed history is never rewritten (other clones would break), so the corrections
 |---|---|---|
 | 1 | GitHub: release `demo-2026-12-19` with the MP4, repo description = tagline, 8 topics | done 02:13: asset uploaded and downloaded back, sha256 equal (54b35882...); the README link works for people with access; repo still private |
 | 1b | `crouching_at_door` to the review list (`experimental: true`), as the owner wrote twice | done 02:18 (decisions.md); selftest PASS, tests updated |
-| 2-11 | README rewritten (tagline, headline numbers, evidence groups, diagram, highlights, quick start, About); internal parts moved to docs/install.md, development.md, operations.md | to do |
+| 2-11 | README rewritten (tagline, headline numbers, evidence groups, diagram, highlights, quick start, About); internal parts moved to docs/install.md, development.md, operations.md | done 02:20: 130 lines; reviewer's 4.6 ms (light TensorRT profile) and 3-8 % (older detectors) corrected to the shipped accuracy profile's numbers (decisions.md); About has a contact placeholder for the owner |
 
 ## Demo MP4 to a release asset 2026-12-21 (done 01:39)
 
