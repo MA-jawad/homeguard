@@ -998,3 +998,19 @@ Pre-registration: `configs/eval/batch_2026_12.yaml`, committed before training a
   since its rule is experimental; crouching at a lock moved to the review list first (entry above) so the group is
   true.
 
+### 2026-12-21: New tagline; how the 4.75 h number is bounded; "found, never counted" wording
+
+- **Tagline** replaced with the owner's (README and GitHub description): fall, fight and night are now said to need an
+  NVIDIA GPU, and the CPU claim covers detection, tracking, counting and intrusions only.
+- **The 4.75 h headline now names its run** (2026-11-16, commit `4861033`) and says what changed since. Every routing
+  change since then sends events to the review list (climbing, bike, vandalism 2026-12-09; fall 2026-12-19; crouch
+  2026-12-21), so with that run's models the phone count cannot go up: 0 stays an upper bound under today's routing.
+  It is NOT written as an upper bound for today's build as a whole: the detector (fine-tune 2026-12-14) and the fight /
+  climb video model changed, and a different detector can change which events happen at all (e.g. a bike or a person
+  at night found or not); the night model is new but off by default. The owner's wording was "0 remains an upper bound
+  for the current build"; narrowed for that reason and reported.
+- **Verified true positives without a denominator** are written as such, never as a rate: bike_moved (4 real ride-offs
+  on MEVA test, checked by eye; the ride-offs in that footage were never counted) and camera_moved (6 alerts, all real
+  pan-tilt moves; the camera moves far more often than it alerts, one alert per clip, and the moves were never
+  counted). "6/6" is removed where it read as recall.
+

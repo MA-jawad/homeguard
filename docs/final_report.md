@@ -106,13 +106,13 @@ Older figures, kept for the record: UCF normal 7.3 clearly false phone alerts an
 | Fall, video model (accuracy profile) | **74/76** real falls; but **9/81** daily activities (lying down, sitting) also flagged | GMDCSA-24 (test, seen once before) | 2026-11-11 |
 | Fall, rule (+ GRU) (light profiles) | 28/76 real falls, 0/81 daily activities | GMDCSA-24 (held-out test at the time) | 2026-11-08 |
 | Fall, rule with the accuracy models' skeletons | 31/76 (test, seen), 13/50 (dev); 0/131 daily activities | GMDCSA-24, CAUCAFall | 2026-11-15 |
-| Bike taken | 4 ride-offs found with the accuracy models, 1 with the light ones (all checked by eye; total unknown) | MEVA test (seen) | 2026-11-15 |
+| Bike taken | 4 ride-offs found with the accuracy models, 1 with the light ones (all checked by eye; no recall figure: the ride-offs were never counted) | MEVA test (seen) | 2026-11-15 |
 | Fight, video model | cross-validated F1 0.844 (GRU 0.687) on short YouTube clips; false review items on CCTV 14.2 → 0.75/h | Surveillance Camera Fight (5 folds); MEVA test (seen) | 2026-11-11 |
 | **Climbing** | rule: **0 of 100 real climbing videos** (2026-11-17). Large video model (2026-12): 28/30 test climbs scored alone, **14/30 through the whole pipeline** (all 16 misses were filmed with a moving camera, which the pipeline ignores on purpose; sport climbing, not wall or fence intrusion, which is untested); 0 look-alikes, 0 climbing alerts in 7 h of normal video | HMDB-51 "climb", official split 1, pre-registered | 2026-11-17 / 12-14 |
 | Vandalism, stealing, burglary | **0 of 23 real crimes** by the rules meant for them; the fight model fires during about half of them under the wrong name | UCF-Crime test, pre-registered, run once | 2026-11-17 |
 | Fights and robberies (review list) | 5/5 real fights, 3/5 robberies with a struggle (2026-11-17); with the large video model 5/5 and 2/5 (2026-12-14) | UCF-Crime test | 2026-11-17 / 12-14 |
 | Crouching at a lock | no real video exists; synthetic (19/20) and one re-timed real squat (10/10) only | recall suite | 2026-11-15 |
-| Camera moved | 6/6 real pan-tilt moves alerted, 0 false | MEVA test + fresh (seen) | 2026-11-16 |
+| Camera moved | 6 alerts, all real pan-tilt moves (checked by eye), 0 false; no recall figure (the moves were never counted) | MEVA test + fresh (seen) | 2026-11-16 |
 
 ### The parts
 
@@ -192,8 +192,8 @@ cameras that look down, now on the review list.
 | Following people on a fixed camera | **yes**, clearly better since December (HOTA 42.5 → 53.4) | MOT17 static, 2026-12-14 |
 | A fight in view | **found** (5/5 real fights) as a review item, 2.2 false reviews / h on busy indoor CCTV | UCF-Crime test, 2026-12-14 |
 | A person knocked down in a fight | **on the review list** since 2026-12-19 (3 real knock-downs were phone alerts before), next to the fight's own review item | UCF-Crime test, 2026-12-19 |
-| A parked bike ridden away in plain view | **found** (4 real ride-offs on MEVA); total recall unknown; experimental, review list | MEVA, 2026-11-15 |
-| A camera turned or covered | **found** (6/6 real moves) | MEVA, 2026-11-16 |
+| A parked bike ridden away in plain view | **found**: 4 real ride-offs detected and checked by eye on MEVA test; no recall figure (ride-offs never counted); experimental, review list | MEVA, 2026-11-15 |
+| A camera turned or covered | **found**: 6 alerts, all real moves; recall not measured (moves never counted) | MEVA, 2026-11-16 |
 | Someone climbing, on a fixed camera | **unknown for intrusion**: 14/30 HMDB-51 sport climbs (3/3 fixed-camera, 11/27 moving-camera; the 16 misses are all moving-camera clips, ignored by design). No wall or fence intrusion footage tested; review list only | HMDB-51, 2026-12-14 |
 | A fall in a room at eye level | **found** (74/76) but lying down / sitting also flags (9/81); a phone alert only from a camera marked `view: eye_level`, else the review list | GMDCSA-24, 2026-11-11; policy 2026-12-19 |
 | Burglary, stealing, vandalism | **no**: 0/23 by their rules; the fight model sometimes fires during them under the wrong name | UCF-Crime, 2026-12-14 |

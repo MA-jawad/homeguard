@@ -1,6 +1,6 @@
 # HomeGuard
 
-**Self-hosted AI CCTV that detects, tracks and counts people and vehicles, and flags intrusions, fights and falls — day or night, from a CPU to a TensorRT GPU.**
+**Self-hosted AI CCTV that detects, tracks and counts people and vehicles and flags intrusions — from a CPU to a TensorRT GPU. On an NVIDIA GPU it adds fall and fight detection and an opt-in night model.**
 *Built to stay quiet: 0 false phone alerts across 4.75 hours of unseen, pre-registered footage.*
 
 [![tests](https://github.com/MA-jawad/homeguard/actions/workflows/tests.yml/badge.svg)](https://github.com/MA-jawad/homeguard/actions/workflows/tests.yml) [![docker](https://github.com/MA-jawad/homeguard/actions/workflows/docker.yml/badge.svg)](https://github.com/MA-jawad/homeguard/actions/workflows/docker.yml) ![Python 3.12](https://img.shields.io/badge/python-3.12-blue) ![License: AGPL-3.0-or-later](https://img.shields.io/badge/license-AGPL--3.0--or--later-green)
@@ -18,7 +18,7 @@ The `accuracy_cuda` profile watched two MEVA campus clips replayed as RTSP camer
 
 GPU `accuracy` profile, lab PC with an RTX 2000 Ada 16 GB; details and commands in [`docs/metrics.md`](docs/metrics.md).
 
-- **0 phone alerts in 4.75 h** of campus footage registered before download and run once with frozen code (MEVA clean final test, 57 clips; the profile as of 2026-11-16).
+- **0 phone alerts in 4.75 h** of campus footage registered before download and run once with frozen code (MEVA clean final test, 57 clips; run 2026-11-16 at commit `4861033`). Every routing change since (climbing, bike and vandalism 2026-12-09, fall 2026-12-19, crouch 2026-12-21: all to the review list) can only remove phone alerts, so with that run's models 0 stays an upper bound under today's routing; the detector (fine-tuned 2026-12-14), the fight / climb video model and the night model did change, and today's build has not been run on unseen footage.
 - **0.83 clearly false phone alerts an hour** on 6 h of ordinary shop and office CCTV (UCF-Crime normal test videos) and **0** on a street seen from above (Street Scene dev, 1.04 h); every alert checked by eye.
 - **Line counting:** daily total 38 against 40 real crossings (−5 %), 34 of 40 single crossings found (MOT17, 3 lines).
 - **Speed:** two cameras at ~8 processed frames a second each, 117-123 ms from frame to result (p50), with the pose and video fall / fight / climb models on (2026-12-19 demo run).
@@ -72,9 +72,9 @@ flowchart LR
 
 Measured on public footage only; no home has been tested. Read **[what it cannot do yet](docs/limitations.md)** before installing; per rule, with data, split and date: **[evidence map](docs/evidence_map.md)**.
 
-- **Validated, reaches your phone:** people and vehicles (MOT17 person mAP50-95 0.481), zones and line counting (34/40 crossings), camera moved (6/6 real moves), night (LLVIP 0.495 → 0.560, day/night clock right on 97.88 % of BDD100K; opt-in per camera).
+- **Validated, reaches your phone:** people and vehicles (MOT17 person mAP50-95 0.481), zones and line counting (34/40 crossings), camera moved (6 alerts on MEVA, all real moves checked by eye; no recall figure, the camera's moves were never counted), night (LLVIP 0.495 → 0.560, day/night clock right on 97.88 % of BDD100K; opt-in per camera).
 - **Validated, routed to review by design:** falls (74/76 real falls) and fights (5/5 real CCTV fights), demoted deliberately to cut false alerts; falls still ring the phone from cameras you mark eye-level.
-- **Not validated, routed to review:** climbing (14/30 sport clips, no intrusion footage), burglary and theft (0/18 real crimes), vandalism (0/5), crouching at a lock (no real video exists).
+- **Not validated, routed to review:** climbing (14/30 sport clips, no intrusion footage), burglary and theft (0/18 real crimes), vandalism (0/5), crouching at a lock (no real video exists). A bike taken: 4 real ride-offs detected and checked by eye on MEVA test footage, but no recall figure, because the ride-offs in that footage were never counted; review list.
 
 ## Quick start
 
@@ -125,6 +125,6 @@ Backups are local archives with a SHA-256 manifest: `homeguard backup` / `homegu
 
 ## About
 
-HomeGuard is my final-year project: Mohammed Abdul Jawad Ali Khan. Contact: **[add your email or LinkedIn here]**.
-I'd like to work on applied computer vision and ML systems: models that run on real hardware, measured honestly.
+HomeGuard is my final-year project: Mohammed Abdul Jawad Ali Khan. Contact: [I'll send this separately — leave the placeholder for now].
+I'm looking for work in applied computer vision and ML systems — models that run on real hardware, measured honestly.
 The implementation was written with AI-assisted coding; the design, experiments and evaluation decisions are mine.
