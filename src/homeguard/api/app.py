@@ -163,7 +163,7 @@ def create_app(state: DashboardState) -> FastAPI:
     def events(status: str | None = None, limit: int = 100) -> list[dict]:
         rows = need_db().list_events(status=status, limit=min(limit, 500))
         return [{"id": r.id, "time": r.time.isoformat(timespec="seconds"), "camera": r.camera_id, "rule": r.rule_id,
-                 "severity": r.severity, "message": r.message, "identity": r.identity, "status": r.status,
+                 "severity": r.severity, "edge": r.edge, "message": r.message, "identity": r.identity, "status": r.status,
                  "snapshot": _media_url(state, r.snapshot), "clip": _media_url(state, r.clip)} for r in rows]
 
     @app.post("/api/events/{event_id}/status")

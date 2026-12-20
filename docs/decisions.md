@@ -1026,3 +1026,23 @@ Pre-registration: `configs/eval/batch_2026_12.yaml`, committed before training a
 - **The digest called every review item a "possible fight".** Since 2026-12 the review list also holds falls on
   cameras not marked eye-level and the experimental rules; the line says so.
 
+
+### 2026-12-21: "More demos" clips: what each one shows, and the night clip shows no gain
+
+- **Night clip on CAUCAFall infrared, not LLVIP.** LLVIP's own README grants no licence and the recorded terms are
+  academic / non-commercial behind an access form: nothing permits putting its frames on public YouTube, so they are
+  not published (a side-by-side for the owner's eyes only is named `*_NOT_FOR_PUBLICATION`). CAUCAFall (CC BY 4.0) has
+  real night video: subjects 6 and 8 were filmed at 0 lux by an infrared camera. Clips fixed before either model ran
+  on them (walk + fall forward of both subjects). Alternative: LLVIP stills, rejected (licence); a home camera at
+  night, not available (privacy rule: no home footage on the lab PC).
+- **The night clip shows no gain, and says so.** Day model found a person in 390 of 403 frames, night model in 388.
+  The infrared frames are bright and clear; the night model's measured gain (LLVIP 0.495 -> 0.560) is for
+  visible-light low light. The caption carries the clip's own tally next to the measured figures, so the clip cannot
+  be read as showing an improvement. This is consistent with "never tested on infrared" in limitations.md and is a
+  demonstration on 4 clips, not a measurement.
+- **Routing clip uses the shipped routing.** `scripts/demo_routing.py` runs `configs/eval/meva_rules.yaml` with the
+  `experimental:` flags copied from `configs/rules.yaml`, so `bike_moved` goes to the review list as it would in a
+  real install. The night window is moved off the run time (the footage is daytime; the run was at 03:00).
+- **Review tab text named only fights.** It now lists what the review list holds (fights, falls on cameras not marked
+  eye-level, the experimental rules). `/api/events` also returns `edge` (fired / cleared) so the demo counts alerts,
+  not "back to normal" rows.

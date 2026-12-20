@@ -1,0 +1,13 @@
+# Zones and counting lines for the routing demo (scripts/demo_routing.py) on two PUBLIC MEVA cameras (Kitware,
+# CC BY 4.0) filmed at the same school at the same time (2018-03-15 14:55). The zones are the evaluation's
+# (configs/eval/meva_zones.yaml, drawn 2026-11-03 before any pipeline result); the door line is the README demo's
+# (configs/demo/meva_demo_zones.yaml). Nothing here is used for a measured number. Normalised (0..1).
+cameras:
+  meva_front:   # G638: school front door (home analogue: front door and porch)
+    zones:
+      porch: [[0.20, 0.45], [0.75, 0.45], [0.80, 0.75], [0.25, 0.75]]
+    lines:
+      door: {a: [0.20, 0.62], b: [0.78, 0.62], in_side: left, count: [person, bicycle]}   # IN = towards the doors
+  meva_ptz:     # G339: pan-tilt camera over a driveway and a car park (it moves on its own: "camera moved")
+    zones:
+      driveway: [[0.0, 0.0], [0.3, 0.0], [1.0, 0.35], [1.0, 1.0], [0.5, 1.0], [0.5, 0.5], [0.0, 0.2]]

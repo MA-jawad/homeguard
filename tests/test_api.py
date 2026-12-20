@@ -70,6 +70,7 @@ def test_review_list_and_marking(setup):
     client, db, *_ = setup
     rows = client.get("/api/events?status=review").json()
     assert [r["id"] for r in rows] == ["ev1"] and rows[0]["snapshot"] == "/media/2026-11-03/ev1.jpg"
+    assert rows[0]["edge"] == "fired"  # the demos count only fired events (a "cleared" row is not a new alert)
     assert client.post("/api/events/ev1/status", json={"status": "reviewed"}).status_code == 200
     assert db.get_event("ev1").status == "reviewed"
     assert client.post("/api/events/ev1/status", json={"status": "deleted!"}).status_code == 400

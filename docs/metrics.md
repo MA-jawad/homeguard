@@ -2484,6 +2484,32 @@ time (the footage is daytime; decisions.md), zones `configs/demo/meva_demo_zones
   tree on 2026-12-21: it is meant to be a release asset (tag `demo-2026-12-19`, sha256 54b35882...); it is still in the
   git history.
 
+## "More demos" clips (2026-12-21: not a measurement)
+
+Lab PC (RTX 2000 Ada 16 GB), code 49c5dfe + this commit's demo scripts, outputs outside the repo in `~/hg-data/demo/`.
+Already-used evaluation clips and single runs: **nothing here is evidence of accuracy**.
+
+- **Severity routing** (`TMPDIR=~/hg-data/demo/tmp uv run --no-sync --with playwright python scripts/demo_routing.py`,
+  cameras started 2026-12-21 03:08:20, stopped ~03:12:26; raw `routing_20261221_030736/`). MEVA G339 (pan-tilt) + G638, 2018-03-15 14:55, profile
+  accuracy_cuda, rules = eval rules + shipped `experimental:` flags. Fired: camera_moved HIGH on meva_ptz at 38.7 s
+  (phone message + its clip), bike_moved REVIEW on meva_front at 198.8 s (no phone message), 23 LOW
+  (person_in_driveway_day 21, loitering_at_porch 2; 18 of them before the digest at 220.9 s, which says "1 high,
+  18 low" and "1 detection(s) waiting for review"). A first run at 03:02 gave the same 1 / 1 / 23 (HIGH 38.8 s, REVIEW
+  197.9 s). Speed, second run, **GPU shared** with the night clip below: 6.97 processed fps per camera of 29.9,
+  latency p50 115 / 123 ms, p95 410 / 414 ms, 0 reconnects (first run, GPU not shared: 8.42 fps, p95 198 ms on
+  meva_ptz). MP4 `homeguard_routing.mp4`: 1920x1080, 70.2 s, 9.5 MB.
+- **Zone and line drawing** (`scripts/demo_zones.py`, cameras started 03:16:20, ran ~2 min; raw `zones_20261221_031546/`). One camera (G638)
+  started with nothing drawn. The browser saved 1 zone + 1 line at 44.2 s; the first zone event came at 03:17:06,
+  i.e. ~2 s later (the page's "Rules now use them" message, no restart); 14 person_in_driveway_day LOW events in the
+  remaining ~70 s; the line drew IN / OUT totals on the Live tab. 24.9 processed fps of 29.9 (one camera), p95 105 ms.
+  MP4 `homeguard_zones.mp4`: 1920x1080, 52.6 s, 4.5 MB.
+- **Night model side by side** (`uv run --no-sync python scripts/demo_night.py`, 03:11, detector only, 960 px FP16,
+  conf 0.35). CAUCAFall subjects 6 and 8, walk + fall forward, 0 lux (infrared), 403 frames shown: a person found in
+  **390 (accuracy_day.pt) vs 388 (accuracy_night.pt)** frames: **no gain on these infrared clips** (decisions.md).
+  `--source llvip` (first 160 LLVIP visible test frames in file order, one scene; NOT for publication): 154 vs 158.
+  MP4 `homeguard_night.mp4`: 1920x1080, 40.4 s, 4.4 MB; `homeguard_night_llvip_NOT_FOR_PUBLICATION.mp4`: 16 s, 18.2 MB.
+- **Selftest GIF**: `homeguard selftest --recall`, 12.7 s, exit 0, 27 scenarios (26 PASS + 1 known limit); GIF 52 KB.
+
 ## Still-image climbing posture cue from Roboflow photos (2026-12-19: does NOT ship, fails the CCTV rule)
 
 **What these data are:** STILL web photographs from four CC BY 4.0 Roboflow Universe sets (licenses.md), most of
