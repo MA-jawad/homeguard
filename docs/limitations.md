@@ -77,7 +77,10 @@ night, fight and climb models in the GPU profile; real-video re-runs).
   lose day accuracy (0.481 -> 0.429 on street frames); a lit indoor camera should stay on the day model all the time
   (choosing by brightness was tried and rejected in November because dim indoor cameras were switched to "night"
   for a third of the day or more). It was never tested on a real home camera at night or on black-and-white infrared
-  images.
+  images. **One look at infrared (2026-12-21, a demonstration, not a measurement):** on CAUCAFall's 0-lux infrared
+  clips (subjects 6 and 8, walk and fall forward; CC BY 4.0) the night model found a person in 388 of 403 frames and
+  the day model in 390: no gain. Those infrared frames are bright and clear; the night model's measured improvement is
+  on low-light colour pictures (LLVIP), and it remains untested on a home camera or on an infrared camera at a home.
 - **Fight (video model, from 2026-12-10 the large one):** 2.2 false review items per hour on 6 hours of busy shop and
   office CCTV (19.3 with the previous model) while all 5 real test fights were still listed. Review-only, never on
   your phone.

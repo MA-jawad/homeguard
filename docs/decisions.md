@@ -1046,3 +1046,13 @@ Pre-registration: `configs/eval/batch_2026_12.yaml`, committed before training a
 - **Review tab text named only fights.** It now lists what the review list holds (fights, falls on cameras not marked
   eye-level, the experimental rules). `/api/events` also returns `edge` (fired / cleared) so the demo counts alerts,
   not "back to normal" rows.
+
+### 2026-12-21: The night clip is not published (owner's decision)
+
+- The CAUCAFall comparison tests bright 0-lux infrared, not the low-light colour pictures the night model was built
+  for and measured on, so publishing it would mislead rather than inform. It is out of the README; both files stay in
+  `~/hg-data/demo/` for interviews. The finding (388 vs 390 of 403 frames, no gain) is in limitations.md as text.
+- The demo's dashboard bugs are written up as a methodology lesson (interview_pack.md section 3,
+  `docs/concepts/demos_2026_12.md`): the harness never drove the UI path, so it could not find UI-path bugs. The
+  owner's note said the dropped `view: eye_level` "re-enables fall phone alerts"; it is the other way round (without
+  it falls go to the review list, so the phone alerts silently stop), and the docs say that.

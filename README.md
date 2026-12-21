@@ -139,4 +139,3 @@ These run the real pipeline on **replayed public footage, not a live camera**; t
 
 - **Severity routing (70 s):** the same footage gives a HIGH phone alert, a REVIEW item and LOW digest entries, side by side. [YouTube link - to add] · MEVA, Kitware, CC BY 4.0
 - **Drawing a zone and a counting line (53 s):** the rules use them as soon as they are saved, no restart. [YouTube link - to add] · MEVA, Kitware, CC BY 4.0
-- **Night model, side by side (40 s):** day vs night detector on 0-lux infrared video; on these bright IR frames both find the person equally often (390 vs 388 of 403 frames): the measured gain is on visible-light low light (LLVIP 0.495 -> 0.560). [YouTube link - to add] · CAUCAFall, Universidad del Cauca, CC BY 4.0

@@ -2507,7 +2507,7 @@ Already-used evaluation clips and single runs: **nothing here is evidence of acc
   conf 0.35). CAUCAFall subjects 6 and 8, walk + fall forward, 0 lux (infrared), 403 frames shown: a person found in
   **390 (accuracy_day.pt) vs 388 (accuracy_night.pt)** frames: **no gain on these infrared clips** (decisions.md).
   `--source llvip` (first 160 LLVIP visible test frames in file order, one scene; NOT for publication): 154 vs 158.
-  MP4 `homeguard_night.mp4`: 1920x1080, 40.4 s, 4.4 MB; `homeguard_night_llvip_NOT_FOR_PUBLICATION.mp4`: 16 s, 18.2 MB.
+  MP4 `homeguard_night.mp4`: 1920x1080, 40.4 s, 4.4 MB (not published, decisions.md); `homeguard_night_llvip_NOT_FOR_PUBLICATION.mp4`: 16 s, 18.2 MB.
 - **Selftest GIF**: `homeguard selftest --recall`, 12.7 s, exit 0, 27 scenarios (26 PASS + 1 known limit); GIF 52 KB.
 
 ## Still-image climbing posture cue from Roboflow photos (2026-12-19: does NOT ship, fails the CCTV rule)

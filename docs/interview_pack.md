@@ -113,6 +113,15 @@ Two results I am asked about most, and the honest answers:
   reported but did not change the rule.
 - **Mutation checks.** Key tests were checked to fail when the fix is removed.
 - **Real runs only**: every number in metrics.md has machine, command and date; "GPU shared" when it was.
+- **The blind spot (found 2026-12-21).** Making a demo video, the first time the system was driven through the
+  dashboard the way a user would, exposed four bugs that the 368 tests then in the suite and every evaluation run had
+  missed: (1) saving zones from the dashboard dropped the camera's `view: eye_level` flag, which silently sends that
+  camera's falls to the review list instead of the phone; (2) lines drawn in the dashboard never counted (no way to
+  set `count:`); (3) the digest called every review item a possible fight; (4) the Review tab mentioned only fights.
+  All four were on the UI path; the tests and evaluations all drove the system through config files.
+  **Lesson: an evaluation harness that never exercises the path a user actually takes will not find user-path bugs.**
+  Fixed in 49c5dfe and 41db314; regression test `test_zone_drawing_keeps_the_camera_view_and_sets_count` (fails
+  with the fix removed, re-checked 2026-12-21). Concepts: `docs/concepts/demos_2026_12.md`.
 
 ## 4. Experiments that failed (and were kept out)
 
@@ -166,3 +175,8 @@ Two results I am asked about most, and the honest answers:
 2. *How do you know the alert rate will hold at my house?* I don't; MEVA is a campus. The held-out numbers show
    the method generalises across days and cameras it never saw, not across every home.
 3. *Why report a worse number?* Because tuning after seeing a test number turns it into a dev number.
+4. *What did your tests miss?* Four dashboard bugs, found only when I recorded a demo through the dashboard: a zone
+   save dropped the camera's `view: eye_level` flag (its falls quietly stopped reaching the phone), drawn lines never
+   counted, and two labels said "fight" for everything in the review list. Every test and evaluation fed config files
+   straight in, so the page a user actually clicks was never exercised. Now there is a regression test on the save,
+   and the lesson is: test the path the user takes, not only the path the harness takes.
